@@ -130,6 +130,14 @@ final class SessionStore: ObservableObject {
 
     func count(in list: AgentList) -> Int { sessions.filter { list.includes(isMarkedFinished: $0.isMarkedFinished) }.count }
 
+    var sessionsToFinish: [AgentSession] { visibleSessions.filter(\.canMarkFinished) }
+
+    func markAllFinished() {
+        for session in sessionsToFinish {
+            markFinished(session, finished: true)
+        }
+    }
+
     func markFinished(_ session: AgentSession, finished: Bool) {
         guard !session.isArchiving else { return }
         guard !finished || session.canMarkFinished else { return }

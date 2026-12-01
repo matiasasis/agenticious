@@ -130,6 +130,9 @@ private struct Sidebar: View {
                     Spacer(minLength: 0)
                 }
                 AgentCounters()
+                Button("Mark all as finished", systemImage: "checkmark.circle", action: store.markAllFinished)
+                    .disabled(store.sessionsToFinish.isEmpty)
+                    .help("Move all done agents across workspaces to History")
             }
             .padding(16)
         }
