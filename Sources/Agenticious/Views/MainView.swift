@@ -122,7 +122,13 @@ private struct Sidebar: View {
             VStack(alignment: .trailing, spacing: 8) {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("AGENTICIOUS").scaledFont(.system(size: 17, weight: .black, design: .rounded))
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text("AGENTICIOUS").scaledFont(.system(size: 17, weight: .black, design: .rounded))
+                            Text(store.updater.version)
+                                .scaledFont(.caption)
+                                .foregroundStyle(.secondary)
+                                .accessibilityLabel("Version \(store.updater.version)")
+                        }
                         Text("A LITTLE CHAOS. A LOT DONE.")
                             .scaledFont(.system(size: 8, weight: .bold, design: .monospaced))
                             .tracking(1).foregroundStyle(AgenticiousStyle.lime)
