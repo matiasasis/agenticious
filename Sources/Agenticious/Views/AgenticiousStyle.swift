@@ -88,13 +88,15 @@ struct AgenticiousButtonStyle: ButtonStyle {
 /// Small secondary actions beside the status pill, like Archive. A tint colours the text and fill; none is plain gray.
 struct PillButtonStyle: ButtonStyle {
     var tint: Color?
+    var fillsWidth = false
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaledFont(.system(size: 10, weight: .semibold))
             .lineLimit(1)
-            .fixedSize()
+            .fixedSize(horizontal: !fillsWidth, vertical: true)
+            .frame(maxWidth: fillsWidth ? .infinity : nil)
             .padding(.horizontal, 8).padding(.vertical, 5)
             .foregroundStyle(tint.map(AnyShapeStyle.init) ?? AnyShapeStyle(.secondary))
             .background((tint ?? .gray).opacity(0.15), in: Capsule())
