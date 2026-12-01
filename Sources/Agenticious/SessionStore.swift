@@ -68,6 +68,7 @@ final class SessionStore: ObservableObject {
     let promptHistory: PromptHistory
     let skillLocations = SkillLocations()
     let summon = SummonHotkeys()
+    let updater = AppUpdater()
     private var server: EventServer?
     /// Where the event server really listens, which differs from `port` only when a test asked for any free one.
     var listeningPort: UInt16? { server?.boundPort }
@@ -104,6 +105,21 @@ final class SessionStore: ObservableObject {
         if registersHotkeys {
             summon.start(self)
             watchTerminalKeys()
+            updater.isBusy = { [weak self] in self?.blocksUpdateRestart ?? true }
+            updater.onReady = { [notifications] version in
+                notifications.announce("Agenticious \(version) is ready. It installs when no agent is working, or on Restart now.",
+                                       id: "update.\(version)")
+            }
+            updater.start()
+        }
+    }
+
+    /// Restarting to update now would cut off work: an agent starting, working or running background work, the app
+    /// busy with one (archiving), or a new task being written.
+    var blocksUpdateRestart: Bool {
+        composer != nil || summon.isPanelOpen || sessions.contains { session in
+            session.isArchiving || session.backgroundTask != nil
+                || (session.isRunning && [.starting, .working, .waiting].contains(session.presentedStatus))
         }
     }
 

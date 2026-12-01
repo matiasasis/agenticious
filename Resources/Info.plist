@@ -11,5 +11,10 @@
     <key>CFBundleVersion</key><string>3</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>NSHighResolutionCapable</key><true/>
+    <key>SUFeedURL</key><string>https://github.com/matiasasis/agenticious/releases/latest/download/appcast.xml</string>
+    <key>SUPublicEDKey</key><string>MXPzNJj76SjxzEYt00ZIw386JEkJRN4ahzfANryFIDU=</string>
+    <key>SUEnableAutomaticChecks</key><true/>
+    <key>SUAutomaticallyUpdate</key><true/>
+    <key>SUScheduledCheckInterval</key><integer>21600</integer>
 </dict>
 </plist>

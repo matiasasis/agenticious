@@ -8,8 +8,10 @@ if [ -x "$XCODE/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-build" ]; then
   export DEVELOPER_DIR="${DEVELOPER_DIR:-$XCODE}"
   export SDKROOT="${SDKROOT:-$XCODE/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk}"
   SWIFT_BUILD="$XCODE/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-build"
+  INSTALL_NAME_TOOL="$XCODE/Toolchains/XcodeDefault.xctoolchain/usr/bin/install_name_tool"
 else
   SWIFT_BUILD="swift build"
+  INSTALL_NAME_TOOL="install_name_tool"
 fi
 
 # Build per product: building everything also compiles an unused swift-argument-parser plugin that fails on newer toolchains.
@@ -19,8 +21,12 @@ BINARY_DIR=$($SWIFT_BUILD --show-bin-path "$@")
 APP_DIR="$PWD/.build/Agenticious.app"
 # Start from an empty bundle, so nothing from an earlier build (a resource since removed) ships again.
 rm -rf "$APP_DIR"
-mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
+mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources" "$APP_DIR/Contents/Frameworks"
 cp "$BINARY_DIR/Agenticious" "$BINARY_DIR/agenticious-mcp" "$APP_DIR/Contents/MacOS/"
+# Sparkle, the updater: the app looks for it in Contents/Frameworks.
+ditto "$BINARY_DIR/Sparkle.framework" "$APP_DIR/Contents/Frameworks/Sparkle.framework"
+"$INSTALL_NAME_TOOL" -add_rpath @executable_path/../Frameworks "$APP_DIR/Contents/MacOS/Agenticious"
+install -m 644 .build/checkouts/Sparkle/LICENSE "$APP_DIR/Contents/Resources/Sparkle-LICENSE.txt"
 ditto "$BINARY_DIR/Agenticious_Agenticious.bundle" "$APP_DIR/Contents/Resources/Agenticious_Agenticious.bundle"
 cp Resources/Info.plist "$APP_DIR/Contents/Info.plist"
 install -m 644 .build/checkouts/SwiftTerm/LICENSE "$APP_DIR/Contents/Resources/SwiftTerm-LICENSE.txt"

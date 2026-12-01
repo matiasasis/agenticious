@@ -68,6 +68,8 @@ final class SummonPanelController {
         return true
     }
 
+    var isOpen: Bool { panel != nil }
+
     func close() {
         guard let panel else { return }
         self.panel = nil

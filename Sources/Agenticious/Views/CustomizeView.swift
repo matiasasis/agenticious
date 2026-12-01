@@ -45,6 +45,7 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
     case appearance
     case notifications
     case refresh
+    case updates
 
     var id: String { rawValue }
 
@@ -54,6 +55,7 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
         case .appearance: "Appearance"
         case .notifications: "Notifications"
         case .refresh: "Background refresh"
+        case .updates: "Updates"
         }
     }
 
@@ -63,6 +65,7 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
         case .appearance: "textformat.size"
         case .notifications: "bell.badge"
         case .refresh: "arrow.triangle.2.circlepath"
+        case .updates: "arrow.down.circle"
         }
     }
 }
@@ -100,6 +103,7 @@ private struct PreferencesView: View {
                     case .appearance: AppearancePreferencesView()
                     case .notifications: NotificationPreferencesView()
                     case .refresh: RefreshPreferencesView()
+                    case .updates: UpdatePreferencesView()
                     }
                 }
                 .padding(28).frame(maxWidth: 760, alignment: .leading)

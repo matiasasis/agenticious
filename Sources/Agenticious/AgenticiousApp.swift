@@ -45,6 +45,10 @@ struct AgenticiousApp: App {
                 Button("Summon agent") { store.composer = Composer(project: store.composerProject) }
                     .keyboardShortcut("n")
             }
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…", action: store.updater.checkForUpdates)
+                    .disabled(!store.updater.isAvailable)
+            }
             CommandGroup(replacing: .appSettings) {
                 Button("Settings…") { store.selection = .settings }
                     .keyboardShortcut(",")
@@ -80,6 +84,7 @@ extension View {
             .environmentObject(store.promptHistory)
             .environmentObject(store.skillLocations)
             .environmentObject(store.summon)
+            .environmentObject(store.updater)
             .textScaled()
     }
 }

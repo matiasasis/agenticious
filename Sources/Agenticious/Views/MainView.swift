@@ -135,6 +135,7 @@ private struct Sidebar: View {
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
+                UpdateReadyCard()
                 Button { store.selection = .history } label: {
                     HStack(spacing: 12) {
                         Label("History", systemImage: "clock.arrow.circlepath")

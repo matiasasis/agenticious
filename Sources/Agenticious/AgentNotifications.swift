@@ -152,6 +152,18 @@ final class AgentNotifications: NSObject, ObservableObject, UNUserNotificationCe
         }
     }
 
+    /// A banner about the app itself rather than an agent, when banners are on.
+    func announce(_ message: String, id: String) {
+        Task {
+            await refreshAuthorization()
+            guard bannersEnabled, authorization == .authorized, let center else { return }
+            let content = UNMutableNotificationContent()
+            content.title = "AGENTICIOUS"
+            content.body = message
+            try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+        }
+    }
+
     func playSummonSound() {
         guard soundsEnabled else { return }
         summonSound?.volume = 0.5
