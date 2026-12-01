@@ -8,11 +8,21 @@ fi
 script/build-app -c release
 codesign --verify --deep --strict .build/Agenticious.app
 mkdir -p .build/release
-rm -f .build/release/Agenticious-macOS-arm64.zip .build/release/Agenticious.streamDeckPlugin
+rm -f .build/release/Agenticious-macOS-arm64.zip .build/release/Agenticious.streamDeckPlugin .build/release/appcast.xml
 COPYFILE_DISABLE=1 ditto -c -k --sequesterRsrc --keepParent .build/Agenticious.app .build/release/Agenticious-macOS-arm64.zip
 # The Stream Deck plugin: a .streamDeckPlugin is a ZIP of the .sdPlugin folder, installed by opening it.
 (cd streamdeck && npm ci --ignore-scripts && npm test && node build.js)
 (cd streamdeck/dist && COPYFILE_DISABLE=1 ditto -c -k --norsrc --keepParent com.mati.agenticious.sdPlugin ../../.build/release/Agenticious.streamDeckPlugin)
+# The update feed. Installed copies read it from the latest release, so it goes live with the release it describes.
+# Signing reads the private key "agenticious" from the login Keychain (see the README).
+VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Resources/Info.plist)
+STAGE=.build/appcast-staging
+rm -rf "$STAGE" && mkdir -p "$STAGE"
+cp .build/release/Agenticious-macOS-arm64.zip "$STAGE/"
+.build/artifacts/sparkle/Sparkle/bin/generate_appcast --account agenticious \
+  --download-url-prefix "https://github.com/matiasasis/agenticious/releases/download/v$VERSION/" \
+  --full-release-notes-url "https://github.com/matiasasis/agenticious/releases/tag/v$VERSION" \
+  --link https://matiasasis.github.io/agenticious/ -o .build/release/appcast.xml "$STAGE"
 cd .build/release
 shasum -a 256 Agenticious-macOS-arm64.zip Agenticious.streamDeckPlugin > SHA256SUMS.txt
 printf 'Release files: %s\n' "$PWD"

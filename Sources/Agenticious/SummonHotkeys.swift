@@ -33,6 +33,8 @@ final class SummonHotkeys: ObservableObject {
     @discardableResult
     func show(presetID: String, in store: SessionStore) -> Bool { panel.show(presetID: presetID, store: store) }
 
+    var isPanelOpen: Bool { panel.isOpen }
+
     private func register() {
         var problems = plan.problems
         let refused = center.register(isRecording ? [] : plan.bindings.map(\.hotkey))

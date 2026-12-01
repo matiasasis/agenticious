@@ -38,8 +38,8 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 
 Run `script/release` on an Apple silicon Mac with Xcode installed. It builds an optimized app,
 verifies its ad-hoc signature, builds and tests the Stream Deck plugin (it needs Node.js and npm), and writes
-`Agenticious-macOS-arm64.zip`, `Agenticious.streamDeckPlugin` and `SHA256SUMS.txt` to `.build/release/`.
-Set the version in `Resources/Info.plist` and `streamdeck/build.js` first. Upload all three files to a versioned GitHub Release. No Apple Developer membership is required.
+`Agenticious-macOS-arm64.zip`, `Agenticious.streamDeckPlugin`, `appcast.xml` and `SHA256SUMS.txt` to `.build/release/`.
+Set the version in `Resources/Info.plist` and `streamdeck/build.js` first, and increment `CFBundleVersion` so installed copies recognize the update. Feed generation uses the Sparkle signing key under the `agenticious` account in the login Keychain. Upload all four files to the versioned GitHub Release. No Apple Developer membership is required.
 The static download website is in `docs/`; configure GitHub Pages to serve that directory.
 
 A native macOS dashboard for running many coding agents (Claude Code and Codex) at once without juggling terminal windows.
