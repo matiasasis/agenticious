@@ -231,7 +231,7 @@ final class AgentSession: ObservableObject, Identifiable {
     var canEndChat: Bool { isChat && !isMarkedFinished && !isArchiving && backgroundTask == nil }
 
     var canMarkFinished: Bool {
-        guard !isMarkedFinished, !isArchiving else { return false }
+        guard !isMarkedFinished, !isArchiving, backgroundTask == nil else { return false }
         if case .done = status { return true }
         return false
     }
