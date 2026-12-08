@@ -16,14 +16,14 @@ enum BackgroundCheck: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
-        case .providers: "Sign-in and MCP server status for Claude Code and Codex, shown in the Providers button."
+        case .providers: "Sign-in and MCP server status for the coding agents you use, shown in the Providers button."
         case .usage: "Codex limits and today's Claude tokens, read from local session logs. Claude limits also update whenever a Claude agent started here replies."
         }
     }
 
     var reason: String {
         switch self {
-        case .providers: "Servers and sign-ins rarely change, and each check runs both provider CLIs."
+        case .providers: "Servers and sign-ins rarely change, and each check runs the provider CLIs."
         case .usage: "Codex usage moves quickly while agents run, and reading the logs is cheap."
         }
     }

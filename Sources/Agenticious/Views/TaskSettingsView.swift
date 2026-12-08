@@ -5,6 +5,7 @@ struct TaskSettingsView: View {
     @EnvironmentObject private var presets: TaskPresetStore
     @EnvironmentObject private var hotkeys: SummonHotkeys
     @Environment(\.textScale) private var textScale
+    @AppStorage("presetGuideExpanded") private var showsGuide = true
     @State private var editing: TaskTemplate?
     @State private var deleting: TaskTemplate?
     @State private var dropTarget: String?
@@ -16,7 +17,7 @@ struct TaskSettingsView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Your agents. Your rules.").scaledFont(.system(size: 30, weight: .bold, design: .rounded))
-                        Text("Configure the task presets shown when you summon an agent.").foregroundStyle(.secondary)
+                        Text("Reusable missions, offered at the top of the Summon sheet.").foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button("New preset", systemImage: "plus") { editing = TaskTemplate(name: "New preset") }
@@ -28,6 +29,7 @@ struct TaskSettingsView: View {
                         Text("Show saved presets").scaledFont(.body)
                     }
                 }
+                guide
                 orderPicker
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 280 * textScale), spacing: 16)], spacing: 16) {
                     ForEach(Array(presets.presets.enumerated()), id: \.element.id) { index, preset in
@@ -99,6 +101,16 @@ struct TaskSettingsView: View {
             }
         } message: { Text("Existing agent sessions will be kept.") }
         .alert(error ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) { Button("OK") {} }
+    }
+
+    private var guide: some View {
+        DisclosureGroup(isExpanded: $showsGuide) {
+            PresetGuide().padding(.top, 12)
+        } label: {
+            Label("How presets work", systemImage: "questionmark.circle").scaledFont(.headline).foregroundStyle(AgenticiousStyle.violet)
+        }
+        .padding(20)
+        .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private var orderPicker: some View {

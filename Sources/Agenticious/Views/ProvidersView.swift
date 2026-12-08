@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ProvidersView: View {
     @EnvironmentObject private var store: SessionStore
+    @EnvironmentObject private var clients: AgentClients
     @EnvironmentObject private var diagnostics: ProviderDiagnostics
     @Environment(\.textScale) private var textScale
 
@@ -11,7 +12,7 @@ struct ProvidersView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Keep your agents connected.").scaledFont(.system(size: 30, weight: .bold, design: .rounded))
-                        Text("Account access, MCP connections, and provider warnings.").foregroundStyle(.secondary)
+                        Text("Account access, MCP connections, and provider warnings. Choose which agents you use in Preferences → Coding agents.").foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button(diagnostics.isChecking ? "Checking…" : "Refresh", systemImage: "arrow.clockwise") {
@@ -33,7 +34,7 @@ struct ProvidersView: View {
                 .disabled(diagnostics.isBusy)
                 Text(diagnostics.project.path ?? FileManager.default.homeDirectoryForCurrentUser.path)
                     .scaledFont(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
-                ForEach(AgentKind.allCases) { agent in
+                ForEach(clients.enabled) { agent in
                     ProviderCard(agent: agent, report: diagnostics.reports[agent], isChecking: diagnostics.isBusy)
                 }
                 Text("Checks reflect the selected folder, not an existing agent’s worktree or session overrides. Refresh after signing in or changing configuration. Server URLs, tokens, and raw command output are not displayed.")
@@ -118,6 +119,7 @@ private struct ProviderCard: View {
 struct ProviderStatusButton: View {
     @State private var showingStatus = false
     @EnvironmentObject private var store: SessionStore
+    @EnvironmentObject private var clients: AgentClients
     @EnvironmentObject private var diagnostics: ProviderDiagnostics
 
     var body: some View {
@@ -134,7 +136,7 @@ struct ProviderStatusButton: View {
                 Text("Provider connections").scaledFont(.headline)
                 Text(diagnostics.project.name == "No project" ? "Home folder" : diagnostics.project.name)
                     .scaledFont(.caption).foregroundStyle(.secondary)
-                ForEach(AgentKind.allCases) { agent in
+                ForEach(clients.enabled) { agent in
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             AgentBadge(agent: agent)
@@ -149,8 +151,10 @@ struct ProviderStatusButton: View {
                         }
                     }
                 }
-                Text("Codex reports configured authentication; live connections are not checked.")
-                    .scaledFont(.caption).foregroundStyle(.secondary)
+                if clients.isEnabled(.codex) {
+                    Text("Codex reports configured authentication; live connections are not checked.")
+                        .scaledFont(.caption).foregroundStyle(.secondary)
+                }
                 Divider()
                 HStack {
                     Button("Refresh", systemImage: "arrow.clockwise") { Task { await diagnostics.refresh() } }

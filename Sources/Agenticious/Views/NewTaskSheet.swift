@@ -6,6 +6,7 @@ struct NewTaskSheet: View {
     @EnvironmentObject private var store: SessionStore
     @EnvironmentObject private var presets: TaskPresetStore
     @EnvironmentObject private var history: PromptHistory
+    @EnvironmentObject private var clients: AgentClients
     @Environment(\.dismiss) private var dismiss
     @Environment(\.textScale) private var textScale
 
@@ -78,6 +79,7 @@ struct NewTaskSheet: View {
         .onAppear {
             guard !loadedPreset else { return }
             loadedPreset = true
+            agent = clients.preferred(agent)
             template = presets.preset(id: restoreTemplate ? lastTaskPreset : template.id)
             lastTaskPreset = template.id
             lastWorkspace = project.path ?? ""
@@ -170,7 +172,7 @@ struct NewTaskSheet: View {
             Label("Agent & workspace", systemImage: "slider.horizontal.3")
                 .scaledFont(.headline).foregroundStyle(AgenticiousStyle.violet)
             HStack(spacing: 12) {
-                ForEach(AgentKind.allCases) { choice in
+                ForEach(clients.enabled) { choice in
                     Button { agent = choice } label: {
                         HStack(spacing: 8) {
                             ProviderIcon(agent: choice).foregroundStyle(Color.primary)

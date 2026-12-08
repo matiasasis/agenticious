@@ -56,6 +56,8 @@ final class UsageMonitor: ObservableObject {
     @Published private(set) var claudeTokensToday: Int?
     @Published private(set) var lastChecked: Date?
     @Published private(set) var isRefreshing = false
+    /// The agents whose usage is read.
+    var agents: @MainActor () -> [AgentKind] = { AgentKind.allCases }
 
     init() {
         claudeReading = UserDefaults.standard.data(forKey: Self.claudeReadingKey)
@@ -66,17 +68,19 @@ final class UsageMonitor: ObservableObject {
     func refresh() {
         guard !isRefreshing else { return }
         isRefreshing = true
-        let needsTokenEstimate = claudeReading == nil
+        let agents = agents()
+        let needsTokenEstimate = claudeReading == nil && agents.contains(.claude)
+        let readsCodex = agents.contains(.codex)
         Task.detached(priority: .utility) {
-            let codex = UsageReader.codexLimits()
+            let codex = readsCodex ? UsageReader.codexLimits() : CodexLimits()
             let claude = needsTokenEstimate ? UsageReader.claudeTokensToday() : nil
             await MainActor.run {
                 self.codexLimits = codex
                 self.claudeTokensToday = claude
             }
-            let modelQuotas = await CodexModelQuotaReader.read()
+            let modelQuotas = readsCodex ? await CodexModelQuotaReader.read() : nil
             await MainActor.run {
-                self.recordCodexModelQuotas(modelQuotas)
+                if readsCodex { self.recordCodexModelQuotas(modelQuotas) }
                 self.lastChecked = Date()
                 self.isRefreshing = false
             }

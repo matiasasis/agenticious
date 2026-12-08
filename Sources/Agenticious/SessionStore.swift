@@ -62,6 +62,7 @@ final class SessionStore: ObservableObject {
 
     let port: UInt16
     let notifications = AgentNotifications()
+    let clients = AgentClients()
     let usage = UsageMonitor()
     let diagnostics = ProviderDiagnostics()
     let presets = TaskPresetStore()
@@ -73,6 +74,7 @@ final class SessionStore: ObservableObject {
     /// Where the event server really listens, which differs from `port` only when a test asked for any free one.
     var listeningPort: UInt16? { server?.boundPort }
     private var backgroundRefresh: BackgroundRefresh?
+    private var agentChoice: AnyCancellable?
     private var database: SessionDatabase?
     private var subscriptions: [UUID: AnyCancellable] = [:]
     private var unsaved: Set<UUID> = []
@@ -97,7 +99,11 @@ final class SessionStore: ObservableObject {
         startServer()
         snapshotter = LaunchOptions.current.snapshotDirectory.map(WindowSnapshotter.init)
         notifications.perform = { [weak self] action, id, text in self?.perform(action, on: id, text: text) }
-        let (usage, diagnostics) = (usage, diagnostics)
+        let (usage, diagnostics, clients) = (usage, diagnostics, clients)
+        usage.agents = { clients.enabled }
+        diagnostics.agents = { clients.enabled }
+        // A newly enabled agent has no report yet.
+        agentChoice = clients.$enabled.dropFirst().removeDuplicates().sink { _ in Task { await diagnostics.refresh() } }
         backgroundRefresh = BackgroundRefresh(jobs: [
             .init(check: .providers, lastChecked: { diagnostics.lastChecked }, run: { Task { await diagnostics.refresh() } }),
             .init(check: .usage, lastChecked: { usage.lastChecked }, run: usage.refresh),

@@ -4,6 +4,7 @@ import SwiftUI
 /// One window: projects and their agents on the left; the selected agent (with its live terminal) or an overview on the right.
 struct MainView: View {
     @EnvironmentObject private var store: SessionStore
+    @EnvironmentObject private var clients: AgentClients
     @Environment(\.textScale) private var textScale
 
     var body: some View {
@@ -20,6 +21,8 @@ struct MainView: View {
         .tint(AgenticiousStyle.lime)
         .preferredColorScheme(.dark)
         .sheet(item: $store.composer) { NewTaskSheet(project: $0.project, template: $0.template) }
+        // Its own view, so the two sheets don't share one presentation slot.
+        .background { Color.clear.sheet(isPresented: $clients.isShowingOnboarding) { OnboardingSheet() } }
         .alert(store.alert ?? "", isPresented: Binding(get: { store.alert != nil }, set: { if !$0 { store.alert = nil } })) {
             Button("OK") {}
                 .tint(AgenticiousStyle.lime)

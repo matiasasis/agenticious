@@ -42,6 +42,7 @@ struct CustomizeView: View {
 
 enum PreferencesSection: String, CaseIterable, Identifiable {
     case general
+    case agents
     case appearance
     case notifications
     case refresh
@@ -52,6 +53,7 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .general: "General"
+        case .agents: "Coding agents"
         case .appearance: "Appearance"
         case .notifications: "Notifications"
         case .refresh: "Background refresh"
@@ -62,6 +64,7 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .general: "gearshape"
+        case .agents: "terminal"
         case .appearance: "textformat.size"
         case .notifications: "bell.badge"
         case .refresh: "arrow.triangle.2.circlepath"
@@ -100,6 +103,7 @@ private struct PreferencesView: View {
                     Text(section.title).scaledFont(.system(size: 30, weight: .bold, design: .rounded))
                     switch section {
                     case .general: GeneralPreferencesView()
+                    case .agents: AgentPreferencesView()
                     case .appearance: AppearancePreferencesView()
                     case .notifications: NotificationPreferencesView()
                     case .refresh: RefreshPreferencesView()
@@ -134,6 +138,33 @@ private struct GeneralPreferencesView: View {
             Text("Where a preset's shortcut or a Stream Deck key opens the floating Summon window. The main display is the one with the menu bar.")
                 .scaledFont(.caption).foregroundStyle(.secondary)
         }
+    }
+}
+
+private struct AgentPreferencesView: View {
+    @EnvironmentObject private var clients: AgentClients
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            Text("The Summon sheet, provider checks and usage limits show only the agents turned on here. At least one stays on.")
+                .scaledFont(.callout).foregroundStyle(.secondary)
+            PreferencesPanel {
+                ForEach(AgentKind.allCases) { agent in
+                    AgentClientToggle(agent: agent, isOn: Binding { clients.isEnabled(agent) } set: { clients.setEnabled(agent, $0) })
+                        .disabled(clients.enabled == [agent])
+                        .help(clients.enabled == [agent] ? "Turn on another agent before turning this one off." : "")
+                    if agent != AgentKind.allCases.last { Divider() }
+                }
+            }
+            HStack(spacing: 12) {
+                Button("Check again", systemImage: "arrow.clockwise") { Task { await clients.detect() } }
+                    .buttonStyle(AgenticiousButtonStyle(isPrimary: false))
+                    .disabled(clients.isDetecting)
+                Button("Show welcome guide", systemImage: "hand.wave") { clients.isShowingOnboarding = true }
+                    .buttonStyle(AgenticiousButtonStyle(isPrimary: false))
+            }
+        }
+        .task { if clients.installed == nil { await clients.detect() } }
     }
 }
 

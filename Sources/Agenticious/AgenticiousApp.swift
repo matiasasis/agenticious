@@ -59,6 +59,7 @@ struct AgenticiousApp: App {
         MenuBarExtra {
             MenuBarContent()
                 .environmentObject(store.usage)
+                .environmentObject(store.clients)
                 .textScaled()
         } label: {
             HStack(spacing: 4) {
@@ -77,6 +78,7 @@ extension View {
     @MainActor
     func agenticiousEnvironment(_ store: SessionStore) -> some View {
         environmentObject(store)
+            .environmentObject(store.clients)
             .environmentObject(store.notifications)
             .environmentObject(store.usage)
             .environmentObject(store.diagnostics)

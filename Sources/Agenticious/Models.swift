@@ -17,6 +17,8 @@ enum AgentKind: String, CaseIterable, Identifiable {
     var command: String { rawValue }
 
     var npmPackage: String { self == .claude ? "@anthropic-ai/claude-code" : "@openai/codex" }
+
+    var loginCommand: String { self == .claude ? "claude auth login" : "codex login" }
 }
 
 /// A folder agents work in, or `none` for questions that don't belong to any codebase.

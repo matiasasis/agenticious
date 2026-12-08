@@ -50,13 +50,15 @@ The static download website is in `docs/`; configure GitHub Pages to serve that 
 
 A native macOS dashboard for running many coding agents (Claude Code and Codex) at once without juggling terminal windows.
 
+- **Your agents, your pick**: a welcome guide on first launch finds which of `claude` and `codex` your login shell can
+  run. Agenticious then offers, checks and tracks usage only for the agents you use.
 - **One card per agent**, with the original task as the big title.
 - **Chunk boxes**: every agent is told to split its task into 3–8 chunks and to report progress on each.
 - **"Needs you" and "Permission required" float to the top** with the reason. You also get a dock badge, a sound and a menu-bar counter.
 - **Approve in place**: when Claude asks to run a command or change a file, the request is pinned at the top of
   Activity with **Allow** and **Deny**. Its own menu stays usable in the terminal.
 - **The real terminal** is one click away. Each agent runs in an embedded terminal (SwiftTerm) that keeps running when you close its window.
-- **Usage**: session and weekly limits for both. Codex's come from its session logs. Claude's come from the status line
+- **Usage**: session and weekly limits for each agent you use. Codex's come from its session logs. Claude's come from the status line
   of agents started here (until one has replied, you see an estimate of today's tokens instead). Usage and provider
   checks only run while Agenticious is the active app, at intervals set in **Customize → Preferences → Background refresh**.
 - **Summon from anywhere**: give a task preset a system-wide shortcut, or put every preset behind one Stream Deck key,
@@ -138,6 +140,8 @@ a while can show as **Needs you** until it moves on.
 | `Sources/Agenticious/ShellStartup.swift` | How far an agent's login shell got, and whether it waits for you |
 | `Sources/Agenticious/ProcessExitWatch.swift` | Notices an agent's process ending |
 | `Sources/Agenticious/UsageMonitor.swift` | Codex and Claude plan limits |
+| `Sources/Agenticious/AgentClients.swift` | Which coding agents you use, and which CLIs the login shell finds |
+| `Sources/Agenticious/Views/OnboardingSheet.swift` | The first-launch welcome guide |
 | `Sources/Agenticious/HotkeyCenter.swift` | System-wide preset shortcuts (Carbon hot keys, no Accessibility permission) |
 | `Sources/Agenticious/SummonPanelController.swift` | The floating Summon window a shortcut opens over other apps |
 | `Sources/Agenticious/PromptHistory.swift` | The task inputs remembered per preset for the Summon sheet's **Recent** row |
@@ -156,6 +160,10 @@ out of `git status`. Because the folder sits inside the repo, Claude doesn't ask
 uncommitted changes, and the branch is always kept.
 
 ## Task presets and skills
+
+A task preset is a mission you run often, saved once. Pick it at the top of the Summon sheet, type the task input
+(a ticket, a PR link, a few words), and the agent starts with the preset's prompt, your input in place of `{{input}}`,
+and the preset's skills. **How presets work** at the top of **Task presets** walks through the same steps.
 
 Open **Customize → Task presets** at the bottom of the sidebar (or press `⌘,`) to create, edit, or delete task presets. Each preset has a name,
 description, title, prompt, and optional skills. Use `{{input}}` in the title or prompt for the task's
@@ -238,7 +246,7 @@ Use **Choose skills** in a task or preset to attach skills. Agenticious asks the
 absolute paths and resolve supporting resources from their skill folders. Missing or unreadable selected files
 prevent launch with an error; attaching a skill does not install its tools or enable its plugin.
 
-For UI inspection, `--settings`, `--skills`, `--new-agent [preset-id]`, and `--summon-panel [preset-id]` (the
+For UI inspection, `--settings`, `--skills`, `--onboarding` (the welcome guide), `--new-agent [preset-id]`, and `--summon-panel [preset-id]` (the
 floating window, saved as `Summon agent.png`) can be combined with `--snapshot-dir /tmp/agenticious-shots`. Run configuration and skill tests with `swift test`.
 
 ## Next steps
@@ -255,7 +263,7 @@ The top bar shows Codex model-specific quota availability (such as **GPT-6 Astra
 
 Below the Agenticious name at the top of the sidebar, **Agents** counts tasks outside history, **Working** counts starting or actively working agents, and **Needs you** counts agents blocked on your input or approval, including those showing **Permission required**. Waiting and idle processes do not count as working.
 
-**Customize** keeps task presets, skills, and preferences together while the agent sidebar stays visible; **Back to queue** returns to the agent overview. Preferences are split into sections: **General** (default worktree behavior, where the Summon window opens), **Appearance** (text size, sidebar branch names), **Notifications**, and **Background refresh** (how often provider connections and usage limits are checked). The macOS menu bar shows a monochrome “A” with a spark, with a count only when agents need your attention.
+**Customize** keeps task presets, skills, and preferences together while the agent sidebar stays visible; **Back to queue** returns to the agent overview. Preferences are split into sections: **General** (default worktree behavior, where the Summon window opens), **Coding agents** (which agents you use), **Appearance** (text size, sidebar branch names), **Notifications**, and **Background refresh** (how often provider connections and usage limits are checked). The macOS menu bar shows a monochrome “A” with a spark, with a count only when agents need your attention.
 
 Every agent has an **Archive** button beside its status and step count, plus an archive action in its right-click menu. Archiving stops its process, descendants, and owned terminal process group (escalating to kill if needed), releases the terminal, removes its per-session launch configuration, and attempts to remove its worktree. Known leftover provider processes are identified by this session's exact launch markers after a restart. **Mark as finished** uses the same cleanup. History and Git branches are preserved; worktrees with uncommitted changes or another queued agent are kept, with a warning. The main checkout and shared scratch folder are never removed. Archived activity is read once without background polling. Use the Archive button or **Retry archive cleanup** to retry worktree cleanup on older finished tasks.
 
@@ -264,6 +272,18 @@ Every agent has an **Archive** button beside its status and step count, plus an 
 **Customize → Preferences → Appearance → Text size** scales the app's text from 100% to 150% in steps of 10%, and applies as you choose: the main window with its sheets and popovers, the menu bar panel, the floating Summon window, reply boxes, and the embedded terminal, which reflows to the new size. **View → Make Text Bigger** (**⌘+**, or **⌘=** without Shift), **Make Text Smaller** (**⌘−**), and **Actual Size** (**⌘0**) do the same from the keyboard while the main window is in front. Symbols set in text grow with it, and a box that holds text grows where the text would otherwise be cut off; spacing, corner radii, and decorative sizes stay as they are. Menus, alerts, tooltips, segmented controls, and the menu bar itself are drawn by macOS and keep the system's size.
 
 macOS apps do not follow a system-wide text size on their own, so this is the app's own setting. It is stored as `textScale`: launching with `-textScale 1.3` tries a size for one run without saving it; choosing a size in the app during that run takes over from the argument and is saved.
+
+### Coding agents and the welcome guide
+
+The first time Agenticious opens, a welcome guide asks which coding agents you use. It looks for `claude` and
+`codex` in your interactive login shell (aliases count) and starts with the ones it finds; for one it can't find it
+shows the `npm install -g` command, and for one it finds, the command to sign in. It then lets you add a project
+folder, choose whether new agents get their own worktree, and keep or drop each starter preset. **Skip for now**
+closes it without changing anything.
+
+Change the choice later in **Customize → Preferences → Coding agents**, where **Show welcome guide** opens the guide
+again. The Summon sheet, the Providers page and button, provider checks, and the menu bar's usage limits show only
+the agents turned on there; at least one stays on. Until you choose, both are on, as before.
 
 ### Provider diagnostics
 

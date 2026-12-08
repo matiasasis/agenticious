@@ -80,8 +80,15 @@ final class TaskPresetStore: ObservableObject {
     }
 
     func remove(_ preset: TaskTemplate) throws {
-        guard !preset.isCustom, !preset.isChat else { throw ConfigurationError("The custom task and Chat cannot be deleted.") }
-        try persist(presets.filter { $0.id != preset.id })
+        try remove(ids: [preset.id])
+    }
+
+    /// Removes them all in one save, or none when one is the custom task or Chat.
+    func remove(ids: Set<String>) throws {
+        guard !presets.contains(where: { ids.contains($0.id) && ($0.isCustom || $0.isChat) }) else {
+            throw ConfigurationError("The custom task and Chat cannot be deleted.")
+        }
+        try persist(presets.filter { !ids.contains($0.id) })
     }
 
     private func persist(_ updated: [TaskTemplate]) throws {
