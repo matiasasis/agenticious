@@ -161,7 +161,7 @@ final class AgentSession: ObservableObject, Identifiable {
     @Published var lastActivity = Date()
     @Published var worktreeRemoved = false
     @Published var isRunning = false
-    /// Claude subagents this agent started, oldest first. Hooks keep them live; earlier runs come from Claude's logs.
+    /// Claude subagents this agent started, oldest first, from their hooks. Permission cards name them.
     @Published var subagents: [Subagent] = []
     /// Commands the agent registered to undo what it made outside its worktree. Ones that ran cleanly are dropped.
     @Published var cleanupTasks: [CleanupTask] = []
@@ -241,7 +241,6 @@ final class AgentSession: ObservableObject, Identifiable {
         // The terminal's menus went with the process. Archiving releases too, but its process runs on for a while.
         terminalMenus = []
         isRunning = false
-        stopSubagents()
         switch status {
         case .done, .ended: break
         default: status = launchFailure.map(SessionStatus.notStarted) ?? .exited(code)

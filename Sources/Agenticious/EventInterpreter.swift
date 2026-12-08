@@ -11,7 +11,7 @@ enum EventInterpreter {
         if let transcript = payload["transcript_path"] as? String {
             session.transcriptURL = SubagentCatalog.conversationTranscript(from: transcript)
         }
-        if isSubagent(payload) { trackSubagent(name, payload, in: session) }
+        if isSubagent(payload) { trackSubagent(payload, in: session) }
         if case .ended = session.status, name != "UserPromptSubmit" {
             let tool = payload["tool"] as? String
             guard name == "mcp", ["set_plan", "set_pull_requests", "add_cleanup"].contains(tool) else { return }
@@ -109,35 +109,10 @@ enum EventInterpreter {
         payload["agent_id"] != nil
     }
 
-    private static func trackSubagent(_ name: String, _ payload: [String: Any], in session: AgentSession) {
+    private static func trackSubagent(_ payload: [String: Any], in session: AgentSession) {
         guard let id = payload["agent_id"] as? String else { return }
         let transcript = (payload["agent_transcript_path"] as? String).map { URL(fileURLWithPath: $0) }
-        session.updateSubagent(id, type: payload["agent_type"] as? String, transcript: transcript) { subagent in
-            switch name {
-            case "SubagentStop":
-                subagent.state = .done
-                subagent.detail = firstLine(of: payload["last_assistant_message"] as? String) ?? subagent.detail
-            case "PreToolUse":
-                subagent.state = .running
-                subagent.detail = activity(payload["tool_name"] as? String ?? "Tool", input: payload["tool_input"] as? [String: Any] ?? [:])
-            default:
-                subagent.state = .running
-            }
-        }
-    }
-
-    /// "Run command · bin/rspec spec/models", short enough for a sidebar line.
-    private static func activity(_ tool: String, input: [String: Any]) -> String {
-        let title = ActivityEntry(id: tool, kind: .tool, title: tool, body: "").displayTitle
-        let subject = (input["file_path"] as? String).map { URL(fileURLWithPath: $0).lastPathComponent }
-            ?? input["description"] as? String ?? input["command"] as? String ?? input["pattern"] as? String
-        return firstLine(of: subject).map { "\(title) · \($0)" } ?? title
-    }
-
-    private static func firstLine(of text: String?) -> String? {
-        text?.split(whereSeparator: \.isNewline).lazy
-            .map { $0.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "#*")).trimmingCharacters(in: .whitespaces) }
-            .first { !$0.isEmpty }
+        session.updateSubagent(id, type: payload["agent_type"] as? String, transcript: transcript)
     }
 
     private static func subagentProgressed(_ session: AgentSession) {

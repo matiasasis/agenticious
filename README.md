@@ -312,7 +312,7 @@ Questions and plan reviews keep their own paths. Startup prompts, sandbox networ
 
 ### Subagents
 
-When a Claude agent starts subagents with its Agent tool, each one appears as a small card nested under the agent in the sidebar, with its description, status, and what it is doing now. Running subagents stay in view; done, failed, and stopped ones fold into a summary line you can expand. Select one to read its own Activity from Claude's `subagents/agent-<id>.jsonl` log. Subagents run inside their agent's process, so they have no terminal or controls of their own: pausing or ending the agent stops them, and you talk to them through the agent. After Agenticious restarts, earlier subagents come back from Claude's logs, marked done or failed from the agent's log, or stopped if they were cut off.
+When a Claude agent starts subagents with its Agent tool, they are not listed in the sidebar: the sidebar shows one card per agent. Their work shows in the agent's own terminal. Subagents run inside their agent's process, so they have no terminal or controls of their own: pausing or ending the agent stops them, and you talk to them through the agent. When a subagent asks for permission, its card in Activity is titled with the subagent's description.
 
 ### Cleanup tasks
 
