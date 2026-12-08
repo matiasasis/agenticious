@@ -295,6 +295,7 @@ extension ChunkStatus {
 
 struct UsageBar: View {
     @EnvironmentObject private var usage: UsageMonitor
+    @EnvironmentObject private var clients: AgentClients
     var isStacked = false
 
     var body: some View {
@@ -311,17 +312,17 @@ struct UsageBar: View {
 
     @ViewBuilder
     private var vendors: some View {
-        if let claude = usage.claudeReading {
+        if clients.isEnabled(.claude), let claude = usage.claudeReading {
             vendor("Claude", claude.limits, source: "Read \(claude.takenAt.formatted(.relative(presentation: .named))) " +
                 "from the status line of a Claude agent started here.")
-        } else if let tokens = usage.claudeTokensToday {
+        } else if clients.isEnabled(.claude), let tokens = usage.claudeTokensToday {
             Text("Claude today: \(tokens.formatted(.number.notation(.compactName))) tok")
                 .scaledFont(.caption)
                 .help("Input + output + cache-write tokens since midnight, read from ~/.claude/projects. " +
                     "Your session and weekly limits show up here once a Claude agent started from Agenticious replies.")
         }
 
-        if !usage.codexLimits.isEmpty || usage.codexModelQuotas?.quotas.isEmpty == false {
+        if clients.isEnabled(.codex), !usage.codexLimits.isEmpty || usage.codexModelQuotas?.quotas.isEmpty == false {
             vendor("Codex", usage.codexLimits.account, source: "Read from Codex's latest session logs.") {
                 ForEach(usage.codexModelQuotas?.quotas ?? []) { quota in
                     Divider().frame(height: 22)

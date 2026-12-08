@@ -279,10 +279,10 @@ The first time Agenticious opens, a welcome guide asks which coding agents you u
 `codex` in your interactive login shell (aliases count) and starts with the ones it finds; for one it can't find it
 shows the `npm install -g` command, and for one it finds, the command to sign in. It then lets you add a project
 folder, choose whether new agents get their own worktree, and keep or drop each starter preset. **Skip for now**
-closes it without changing anything.
+closes it and keeps your agent and preset choices as they were.
 
 Change the choice later in **Customize → Preferences → Coding agents**, where **Show welcome guide** opens the guide
-again. The Summon sheet, the Providers page and button, provider checks, and the menu bar's usage limits show only
+again. The Summon sheet, the Providers page and button, provider checks, and the usage limits in the top bar and menu bar show only
 the agents turned on there; at least one stays on. Until you choose, both are on, as before.
 
 ### Provider diagnostics
