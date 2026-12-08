@@ -63,7 +63,7 @@ enum ActivityTranscript {
 
     /// With the `stamp` of the last read and an unchanged log, returns at once without reading it.
     static func read(agent: AgentKind, sessionID: UUID, conversationID: String?, directory: String, cached: URL?,
-                     stamp previous: TranscriptStamp? = nil, chatPrompt: String? = nil, isSubagent: Bool = false) -> TranscriptResult {
+                     stamp previous: TranscriptStamp? = nil, chatPrompt: String? = nil) -> TranscriptResult {
         let codexHome = ProcessInfo.processInfo.environment["CODEX_HOME"] ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex").path
         let root = agent == .claude ? claudeProjects : URL(fileURLWithPath: codexHome).appendingPathComponent("sessions")
         let url = cached ?? locate(root: root, agent: agent, sessionID: sessionID, conversationID: conversationID, directory: directory)
@@ -79,7 +79,7 @@ enum ActivityTranscript {
             let data = try handle.readToEnd() ?? Data()
             var lines = String(decoding: data, as: UTF8.self).components(separatedBy: "\n")
             if start > 0 { lines.removeFirst() }
-            let entries = parse(lines: lines, agent: agent, chatPrompt: chatPrompt, isSubagent: isSubagent).map { entry in
+            let entries = parse(lines: lines, agent: agent, chatPrompt: chatPrompt).map { entry in
                 var entry = entry
                 if entry.kind == .tool, entry.directory == nil { entry.directory = directory }
                 return entry
@@ -129,8 +129,8 @@ enum ActivityTranscript {
         return payload["id"] as? String
     }
 
-    /// A subagent's own log marks every line as a sidechain, which the agent's log uses for subagent lines to skip.
-    static func parse(lines: [String], agent: AgentKind, chatPrompt: String? = nil, isSubagent: Bool = false) -> [ActivityEntry] {
+    /// Claude marks subagent lines in the agent's log as sidechain lines, which Activity skips.
+    static func parse(lines: [String], agent: AgentKind, chatPrompt: String? = nil) -> [ActivityEntry] {
         var entries: [ActivityEntry] = []
         var positions: [String: Int] = [:]
         func append(_ entry: ActivityEntry) {
@@ -151,7 +151,7 @@ enum ActivityTranscript {
         for (index, line) in lines.enumerated() {
             guard let object = json(line) else { continue }
             if agent == .claude {
-                guard isSubagent || object["isSidechain"] as? Bool != true,
+                guard object["isSidechain"] as? Bool != true,
                       let message = object["message"] as? [String: Any] else { continue }
                 if message["role"] as? String == "user", object["isMeta"] as? Bool != true,
                    let entry = userMessage(id: object["uuid"] as? String ?? "user-\(index)",
