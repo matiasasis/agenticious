@@ -1,0 +1,45 @@
+name: Bug report
+description: Something in Agenticious isn't working as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Summon an agent with...
+        2. ...
+  - type: input
+    id: version
+    attributes:
+      label: Agenticious version
+      description: Shown at the bottom of the sidebar.
+      placeholder: "1.2.2"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: "macOS 15.2"
+  - type: dropdown
+    id: provider
+    attributes:
+      label: Which agent?
+      multiple: true
+      options:
+        - Claude Code
+        - Codex
+        - Not specific to one
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots or logs help. Remove tokens, file paths, or anything private first.
