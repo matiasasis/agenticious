@@ -6,7 +6,8 @@ import AppKit
 ///
 /// Without `--dir` the agent runs under "No project"; without `--model` / `--effort` the CLI's defaults apply.
 /// `--new-agent [template]` opens the New Agent sheet instead, e.g. `--new-agent fixCI`;
-/// `--summon-panel [template]` opens the floating Summon window a preset's shortcut would.
+/// `--summon-panel [template]` opens the floating Summon window a preset's shortcut would;
+/// `--onboarding` shows the welcome guide even after it was completed.
 struct LaunchOptions {
     let task: String?
     let agent: AgentKind
@@ -22,6 +23,7 @@ struct LaunchOptions {
     let showProviders: Bool
     let sessionToShow: UUID?
     let showFinished: Bool
+    let showOnboarding: Bool
 
     static let current = LaunchOptions(arguments: CommandLine.arguments)
 
@@ -42,6 +44,7 @@ struct LaunchOptions {
         showProviders = arguments.contains("--providers")
         sessionToShow = value("--session").flatMap(UUID.init(uuidString:))
         showFinished = arguments.contains("--finished")
+        showOnboarding = arguments.contains("--onboarding")
         /// The preset named after the flag; the custom task when the flag stands alone.
         func preset(_ flag: String) -> String? {
             arguments.contains(flag) ? value(flag).flatMap { $0.hasPrefix("--") ? nil : $0 } ?? "custom" : nil

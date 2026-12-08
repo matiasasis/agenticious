@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MenuBarContent: View {
     @EnvironmentObject private var usage: UsageMonitor
+    @EnvironmentObject private var clients: AgentClients
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismiss) private var dismiss
 
@@ -24,8 +25,7 @@ struct MenuBarContent: View {
             ScrollView {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
                     VStack(spacing: 12) {
-                        provider(.codex, at: context.date)
-                        provider(.claude, at: context.date)
+                        ForEach([AgentKind.codex, .claude].filter(clients.isEnabled)) { provider($0, at: context.date) }
                     }.padding(.horizontal, 18).padding(.bottom, 14)
                 }
             }

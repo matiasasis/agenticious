@@ -24,8 +24,10 @@ final class ProviderDiagnostics: ObservableObject {
     @Published var disconnectError: String?
     @Published var project = Project.none
     private(set) var lastChecked: Date?
+    /// The agents to check; reports of the others are left out of the count.
+    var agents: @MainActor () -> [AgentKind] = { AgentKind.allCases }
 
-    var attentionCount: Int { reports.values.reduce(0) { $0 + $1.attentionCount } }
+    var attentionCount: Int { agents().reduce(0) { $0 + (reports[$1]?.attentionCount ?? 0) } }
 
     var isBusy: Bool { isChecking || isDisconnecting }
 
@@ -46,8 +48,9 @@ final class ProviderDiagnostics: ObservableObject {
         isChecking = true
         reports = [:]
         let directory = project.path ?? FileManager.default.homeDirectoryForCurrentUser.path
+        let agents = agents()
         await withTaskGroup(of: (AgentKind, ProviderReport).self) { group in
-            for agent in AgentKind.allCases {
+            for agent in agents {
                 group.addTask { (agent, ProviderProbe.check(agent, directory: directory)) }
             }
             for await (agent, report) in group { reports[agent] = report }
@@ -87,14 +90,14 @@ enum ProviderProbe {
         if agent == .claude,
            let json = try? JSONSerialization.jsonObject(with: Data(result.output.utf8)) as? [String: Any],
            let loggedIn = json["loggedIn"] as? Bool {
-            return ProviderCheck(id: "Account", message: loggedIn ? "Signed in" : "Sign-in required · run claude auth login", needsAttention: !loggedIn)
+            return ProviderCheck(id: "Account", message: loggedIn ? "Signed in" : "Sign-in required · run \(agent.loginCommand)", needsAttention: !loggedIn)
         }
         let output = result.output + result.error
         if agent == .codex, result.exitCode == 0, output.localizedCaseInsensitiveContains("logged in") {
             return ProviderCheck(id: "Account", message: "Signed in")
         }
         if agent == .codex, output.localizedCaseInsensitiveContains("not logged in") {
-            return ProviderCheck(id: "Account", message: "Sign-in required · run codex login", needsAttention: true)
+            return ProviderCheck(id: "Account", message: "Sign-in required · run \(agent.loginCommand)", needsAttention: true)
         }
         return ProviderCheck(id: "Account", message: "Could not verify sign-in. Check the provider CLI installation and login.", needsAttention: true)
     }
@@ -163,6 +166,11 @@ enum DiagnosticCommand {
     }
 
     static func run(_ command: String, directory: String, timeout: TimeInterval = 35) -> Result {
+        runScript("exec " + command, directory: directory, timeout: timeout)
+    }
+
+    /// Runs `script` in the user's interactive login shell, where shell builtins and aliases work.
+    static func runScript(_ script: String, directory: String, timeout: TimeInterval = 35) -> Result {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
@@ -177,7 +185,7 @@ enum DiagnosticCommand {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/zsh")
             // Background checks inherit the app’s terminal; job control would stop them with SIGTTOU.
-            process.arguments = ["-l", "-i", "+m", "-c", "exec " + command]
+            process.arguments = ["-l", "-i", "+m", "-c", script]
             process.currentDirectoryURL = URL(fileURLWithPath: directory)
             process.standardInput = FileHandle.nullDevice
             process.standardOutput = output

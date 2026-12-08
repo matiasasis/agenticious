@@ -42,6 +42,7 @@ struct CustomizeView: View {
 
 enum PreferencesSection: String, CaseIterable, Identifiable {
     case general
+    case agents
     case appearance
     case notifications
     case refresh
@@ -52,6 +53,7 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .general: "General"
+        case .agents: "Coding agents"
         case .appearance: "Appearance"
         case .notifications: "Notifications"
         case .refresh: "Background refresh"
@@ -62,6 +64,7 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .general: "gearshape"
+        case .agents: "terminal"
         case .appearance: "textformat.size"
         case .notifications: "bell.badge"
         case .refresh: "arrow.triangle.2.circlepath"
@@ -100,6 +103,7 @@ private struct PreferencesView: View {
                     Text(section.title).scaledFont(.system(size: 30, weight: .bold, design: .rounded))
                     switch section {
                     case .general: GeneralPreferencesView()
+                    case .agents: AgentPreferencesView()
                     case .appearance: AppearancePreferencesView()
                     case .notifications: NotificationPreferencesView()
                     case .refresh: RefreshPreferencesView()
@@ -122,8 +126,8 @@ private struct GeneralPreferencesView: View {
 
     var body: some View {
         PreferencesPanel {
-            Toggle("Use a separate worktree for new agents", isOn: $useWorktree)
-            Text("Applies to git projects. You can change this for each mission when summoning an agent.")
+            Toggle("Give each new agent its own worktree (recommended)", isOn: $useWorktree)
+            Text("A worktree is a private copy of your project for one agent, so agents working at the same time don't overwrite each other's changes. It applies to projects that use Git, and you can turn it off for a single task when you start it.")
                 .scaledFont(.caption).foregroundStyle(.secondary)
             Divider()
             PreferencesMenuRow(title: "Summon window opens", picker: Picker("Summon window opens", selection: $summonPosition) {
@@ -134,6 +138,33 @@ private struct GeneralPreferencesView: View {
             Text("Where a preset's shortcut or a Stream Deck key opens the floating Summon window. The main display is the one with the menu bar.")
                 .scaledFont(.caption).foregroundStyle(.secondary)
         }
+    }
+}
+
+private struct AgentPreferencesView: View {
+    @EnvironmentObject private var clients: AgentClients
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            Text("Only the assistants turned on here are offered when you summon an agent, checked under Providers and shown in the usage meters. Keep at least one on.")
+                .scaledFont(.callout).foregroundStyle(.secondary)
+            PreferencesPanel {
+                ForEach(AgentKind.allCases) { agent in
+                    AgentClientToggle(agent: agent, isOn: Binding { clients.isEnabled(agent) } set: { clients.setEnabled(agent, $0) })
+                        .disabled(clients.enabled == [agent])
+                        .help(clients.enabled == [agent] ? "Turn on another agent before turning this one off." : "")
+                    if agent != AgentKind.allCases.last { Divider() }
+                }
+            }
+            HStack(spacing: 12) {
+                Button("Check again", systemImage: "arrow.clockwise") { Task { await clients.detect() } }
+                    .buttonStyle(AgenticiousButtonStyle(isPrimary: false))
+                    .disabled(clients.isDetecting)
+                Button("Show welcome guide", systemImage: "hand.wave") { clients.isShowingOnboarding = true }
+                    .buttonStyle(AgenticiousButtonStyle(isPrimary: false))
+            }
+        }
+        .task { if clients.installed == nil { await clients.detect() } }
     }
 }
 

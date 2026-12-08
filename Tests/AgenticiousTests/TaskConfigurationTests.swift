@@ -89,6 +89,17 @@ final class TaskConfigurationTests: XCTestCase {
     }
 
     @MainActor
+    func testSeveralPresetsAreRemovedTogetherOrNotAtAll() throws {
+        let url = directory.appendingPathComponent("presets.json")
+        let store = TaskPresetStore(url: url)
+        XCTAssertThrowsError(try store.remove(ids: ["fixCI", "chat"]))
+        XCTAssertTrue(TaskPresetStore(url: url).presets.contains { $0.id == "fixCI" })
+
+        try store.remove(ids: ["fixCI", "reviewPR"])
+        XCTAssertEqual(TaskPresetStore(url: url).presets.filter { ["fixCI", "reviewPR"].contains($0.id) }, [])
+    }
+
+    @MainActor
     func testConfigIsSeededOnceAndSavedPresetsRemainAuthoritative() throws {
         let url = directory.appendingPathComponent("presets.json")
         let store = TaskPresetStore(url: url)
