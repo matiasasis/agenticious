@@ -126,8 +126,8 @@ private struct GeneralPreferencesView: View {
 
     var body: some View {
         PreferencesPanel {
-            Toggle("Use a separate worktree for new agents", isOn: $useWorktree)
-            Text("Applies to git projects. You can change this for each mission when summoning an agent.")
+            Toggle("Give each new agent its own worktree (recommended)", isOn: $useWorktree)
+            Text("A worktree is a private copy of your project for one agent, so agents working at the same time don't overwrite each other's changes. It applies to projects that use Git, and you can turn it off for a single task when you start it.")
                 .scaledFont(.caption).foregroundStyle(.secondary)
             Divider()
             PreferencesMenuRow(title: "Summon window opens", picker: Picker("Summon window opens", selection: $summonPosition) {
@@ -146,7 +146,7 @@ private struct AgentPreferencesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            Text("The Summon sheet, provider checks and usage limits show only the agents turned on here. At least one stays on.")
+            Text("Only the assistants turned on here are offered when you summon an agent, checked under Providers and shown in the usage meters. Keep at least one on.")
                 .scaledFont(.callout).foregroundStyle(.secondary)
             PreferencesPanel {
                 ForEach(AgentKind.allCases) { agent in

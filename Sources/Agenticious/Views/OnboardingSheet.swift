@@ -9,18 +9,18 @@ enum OnboardingStep: Int, CaseIterable {
     var title: String {
         switch self {
         case .welcome: "Welcome to Agenticious"
-        case .agents: "Which coding agents do you use?"
-        case .workspace: "Where should agents work?"
-        case .presets: "Start from presets"
+        case .agents: "Which AI coding assistants do you use?"
+        case .workspace: "What will agents work on?"
+        case .presets: "Pick your starter presets"
         }
     }
 
     var subtitle: String {
         switch self {
-        case .welcome: "Run many coding agents side by side, and see at a glance which one needs you."
-        case .agents: "Agenticious only offers, checks and tracks usage for the ones you pick."
-        case .workspace: "Add the projects you work on. You can add more from the sidebar later."
-        case .presets: "Keep the starter missions you want. Edit or add your own any time in Customize."
+        case .welcome: "Hand tasks to AI coding agents, let several work at once, and see at a glance which one needs you."
+        case .agents: "Claude Code (from Anthropic) and Codex (from OpenAI) are the assistants that do the work. Pick the ones you have an account for."
+        case .workspace: "Add the folders agents should work in, such as a code project. You can add more from the sidebar later."
+        case .presets: "Presets are ready-made instructions for common jobs. Turn off the ones you won't use; you can change them any time in Customize → Task presets."
         }
     }
 }
@@ -74,10 +74,10 @@ struct OnboardingSheet: View {
 
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 16) {
-            point("rectangle.stack", "Summon agents", "Start Claude Code or Codex on a mission, each in its own worktree so they don't edit the same files.")
-            point("hand.raised", "See who needs you", "Every agent shows its plan and status. Questions and permission requests come to the front.")
-            point("square.stack", "Reuse your missions", "Presets turn the tasks you run often into one click or a keyboard shortcut.")
-            Text("Takes under a minute. Everything here can be changed later in Preferences.")
+            point("wand.and.stars", "Summon agents", "Describe a task in your own words and an agent starts on it. Several can work at the same time without getting in each other's way.")
+            point("hand.raised", "See who needs you", "Each agent shows its plan and progress. When one has a question or needs your OK, it moves to the top.")
+            point("square.stack", "Reuse what works", "Presets save the instructions for jobs you do often, so starting one takes a click or a keyboard shortcut.")
+            Text("Takes about a minute. You can change all of this later in Customize → Preferences.")
                 .scaledFont(.caption).foregroundStyle(AgenticiousStyle.violet)
         }
     }
@@ -94,7 +94,7 @@ struct OnboardingSheet: View {
                 }
             }
             Text(chosen.isEmpty ? "Pick at least one agent to continue."
-                 : "Found means your login shell can run the command. Pick an agent you'll install later too; the Providers page checks sign-in.")
+                 : "Agenticious checked which ones are installed on this Mac. You can also pick one you'll install later.")
                 .scaledFont(.caption).foregroundStyle(chosen.isEmpty ? Color.orange : .secondary)
         }
     }
@@ -103,7 +103,7 @@ struct OnboardingSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             panel {
                 if store.favorites.isEmpty {
-                    Text("No projects yet. Agents can still run without one, for questions that don't belong to a codebase.")
+                    Text("No folders yet. You can also start agents without one, to ask questions or research something.")
                         .scaledFont(.callout).foregroundStyle(.secondary)
                 } else {
                     ForEach(store.favorites) { project in
@@ -111,14 +111,14 @@ struct OnboardingSheet: View {
                             .help(project.path ?? "")
                     }
                 }
-                Button("Add a project folder…", systemImage: "folder.badge.plus") {
+                Button("Add a folder…", systemImage: "folder.badge.plus") {
                     if let url = FolderPicker.choose() { _ = store.addFavorite(url) }
                 }
                 .buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
             }
             panel {
-                Toggle("Give each new agent its own worktree", isOn: $useWorktree).toggleStyle(.switch)
-                Text("In git projects, each agent works on its own branch in \(Worktrees.folder), so agents in the same repo don't edit the same files. You can change this for each mission.")
+                Toggle("Give each new agent its own worktree (recommended)", isOn: $useWorktree).toggleStyle(.switch)
+                Text("A worktree is a private copy of your project for one agent, so agents working at the same time don't overwrite each other's changes. It applies to projects that use Git, and you can turn it off for a single task when you start it.")
                     .scaledFont(.caption).foregroundStyle(.secondary)
             }
         }
@@ -138,10 +138,11 @@ struct OnboardingSheet: View {
                                 Text(preset.summary).scaledFont(.caption).foregroundStyle(.secondary)
                             }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .toggleStyle(.switch)
                 }
-                Text("Custom task and Chat are always there.").scaledFont(.caption).foregroundStyle(.secondary)
+                Text("Custom task (write your own instructions) and Chat (ask questions) are always available.").scaledFont(.caption).foregroundStyle(.secondary)
             }
             if let error {
                 Label(error, systemImage: "exclamationmark.triangle.fill").scaledFont(.callout).foregroundStyle(.orange)

@@ -15,6 +15,7 @@ struct AgentClientToggle: View {
                     status.scaledFont(.caption).textSelection(.enabled)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .toggleStyle(.switch)
     }
@@ -23,13 +24,13 @@ struct AgentClientToggle: View {
     private var status: some View {
         switch clients.installed?.contains(agent) {
         case true?:
-            Label("Installed · sign in once with \(agent.loginCommand)", systemImage: "checkmark.circle.fill")
+            Label("Installed on this Mac. If it asks you to sign in, run \(agent.loginCommand) in Terminal.", systemImage: "checkmark.circle.fill")
                 .foregroundStyle(AgenticiousStyle.violet)
         case false?:
-            Label("Not found · install with npm install -g \(agent.npmPackage)", systemImage: "exclamationmark.triangle.fill")
+            Label("Not installed yet. To install it, run npm install -g \(agent.npmPackage) in Terminal (needs Node.js).", systemImage: "exclamationmark.triangle.fill")
                 .foregroundStyle(.orange)
         case nil:
-            Text(clients.isDetecting ? "Looking for the \(agent.command) command…" : "Not checked yet")
+            Text(clients.isDetecting ? "Checking whether it's installed…" : "Not checked yet")
                 .foregroundStyle(.secondary)
         }
     }
