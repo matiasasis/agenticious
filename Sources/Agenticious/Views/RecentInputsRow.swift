@@ -16,8 +16,8 @@ struct RecentInputsRow: View {
 
     var body: some View {
         if !inputs.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("RECENT").scaledFont(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("RECENT").scaledFont(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.tertiary)
                     .accessibilityAddTraits(.isHeader)
                 RecentInputsLayout(minimumWidth: Self.boxWidth * textScale, spacing: Self.spacing) {
                     ForEach(inputs) { input in
@@ -85,18 +85,20 @@ private struct RecentInputBox: View {
             VStack(alignment: .leading, spacing: 6) {
                 // Verbatim: an input is shown as typed, fences and all, not as Markdown.
                 Text(verbatim: input.text)
-                    .scaledFont(.system(size: 12))
+                    .scaledFont(.system(size: 10.5))
+                    // Gray until pointed at, so the row stays a quiet aid under Task input.
+                    .foregroundStyle(isHovered ? Color.primary : Color.secondary)
                     .lineLimit(RecentInputsRow.lineLimit, reservesSpace: true)
                     .truncationMode(.tail)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text(age).scaledFont(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                Text(age).scaledFont(.system(size: 9)).foregroundStyle(.tertiary).lineLimit(1)
             }
-            .padding(10)
+            .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(AgenticiousStyle.violet.opacity(isHovered ? 0.7 : 0.25)))
-            .contentShape(RoundedRectangle(cornerRadius: 12))
+            .background(AgenticiousStyle.panel.opacity(isHovered ? 1 : 0), in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.primary.opacity(isHovered ? 0.25 : 0.08)))
+            .contentShape(RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(preview), \(age)")
