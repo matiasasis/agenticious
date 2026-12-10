@@ -19,7 +19,7 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
   only when you clicked well below them.
 - **Chat** is built in again: always offered after Custom task, the conversation goes on until you end it.
   It's no longer one of the editable presets.
-- A simpler app icon: the same face with less detail.
+- A simpler app icon: the same face in flat colours, with much less detail.
 - While the agent works, Activity says **Thinking…**.
 - Recent inputs in the Summon sheet are smaller and gray, so they stay in the background.
 
