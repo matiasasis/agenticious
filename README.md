@@ -13,6 +13,11 @@ If macOS blocks the first launch and you trust the download, try opening it once
 **System Settings → Privacy & Security → Open Anyway** and confirm.
 See [Apple's instructions](https://support.apple.com/en-us/102445). Organization policies may prevent this override.
 
+### What's new in 1.3.1
+
+- On macOS 27, buttons in the sidebar work again. **Summon agent**, **History** and **Customize** used to respond
+  only when you clicked well below them.
+
 ### What's new in 1.2.0
 
 - Check for app updates in Preferences, download them in the background, and choose when to restart.
