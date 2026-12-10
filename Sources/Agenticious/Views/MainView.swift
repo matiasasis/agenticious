@@ -13,10 +13,12 @@ struct MainView: View {
                 // Wider with the text, or the project names and the wordmark are cut short.
                 .navigationSplitViewColumnWidth(min: 260 * textScale, ideal: 300 * textScale, max: 420 * textScale)
         } detail: {
-            detail
-                .safeAreaInset(edge: .top, spacing: 0) { ControlRoomBar() }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .background(AgenticiousStyle.ink)
+            VStack(spacing: 0) {
+                ControlRoomBar()
+                detail
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(AgenticiousStyle.ink)
         }
         .tint(AgenticiousStyle.lime)
         .preferredColorScheme(.dark)
@@ -87,95 +89,105 @@ private struct Sidebar: View {
     @EnvironmentObject private var store: SessionStore
     @State private var collapsed: Set<Project.ID> = []
 
+    // Stacked rather than set as the list's safe-area insets: on macOS 27 a click in a ScrollView with insets
+    // lands as far below the button as the insets are tall, so Summon agent opened from the card underneath it.
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                if store.visibleSessions.isEmpty {
-                    Text("Queue clear. Summon an agent to get started.")
-                        .scaledFont(.caption).foregroundStyle(.secondary).padding(.horizontal, 4)
-                }
-                HStack {
-                    Text("WORKSPACES").scaledFont(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1)
-                    Spacer()
-                    Button("Add project folder…", systemImage: "folder.badge.plus", action: addProject)
-                        .labelStyle(.iconOnly).buttonStyle(.plain).help("Add project folder")
-                }.foregroundStyle(.secondary).padding(.horizontal, 4)
-                ForEach(store.visibleProjectGroups) { group in
-                    let isCollapsed = collapsed.contains(group.id)
-                    VStack(spacing: 8) {
-                        ProjectHeader(group: group, isCollapsed: isCollapsed) {
-                            if isCollapsed { collapsed.remove(group.id) } else { collapsed.insert(group.id) }
-                        }
-                        if !isCollapsed {
-                            ForEach(group.sessions) { session in
-                                SessionRow(session: session, isSelected: store.selection == .session(session.id))
-                                    .contextMenu { SessionMenu(session: session) }
-                            }
-                        }
-                    }
-                }
-            }.padding(12)
+        VStack(spacing: 0) {
+            header
+            ScrollView { workspaces }
+            footer
         }
         .background(AgenticiousStyle.ink)
-        .safeAreaInset(edge: .top) {
-            VStack(alignment: .trailing, spacing: 8) {
-                HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text("AGENTICIOUS").scaledFont(.system(size: 17, weight: .black, design: .rounded))
-                            Text(store.updater.version)
-                                .scaledFont(.caption)
-                                .foregroundStyle(.secondary)
-                                .accessibilityLabel("Version \(store.updater.version)")
+    }
+
+    private var workspaces: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            if store.visibleSessions.isEmpty {
+                Text("Queue clear. Summon an agent to get started.")
+                    .scaledFont(.caption).foregroundStyle(.secondary).padding(.horizontal, 4)
+            }
+            HStack {
+                Text("WORKSPACES").scaledFont(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1)
+                Spacer()
+                Button("Add project folder…", systemImage: "folder.badge.plus", action: addProject)
+                    .labelStyle(.iconOnly).buttonStyle(.plain).help("Add project folder")
+            }.foregroundStyle(.secondary).padding(.horizontal, 4)
+            ForEach(store.visibleProjectGroups) { group in
+                let isCollapsed = collapsed.contains(group.id)
+                VStack(spacing: 8) {
+                    ProjectHeader(group: group, isCollapsed: isCollapsed) {
+                        if isCollapsed { collapsed.remove(group.id) } else { collapsed.insert(group.id) }
+                    }
+                    if !isCollapsed {
+                        ForEach(group.sessions) { session in
+                            SessionRow(session: session, isSelected: store.selection == .session(session.id))
+                                .contextMenu { SessionMenu(session: session) }
                         }
-                        Text("A LITTLE CHAOS. A LOT DONE.")
-                            .scaledFont(.system(size: 8, weight: .bold, design: .monospaced))
-                            .tracking(1).foregroundStyle(AgenticiousStyle.lime)
+                    }
+                }
+            }
+        }.padding(12)
+    }
+
+    private var header: some View {
+        VStack(alignment: .trailing, spacing: 8) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("AGENTICIOUS").scaledFont(.system(size: 17, weight: .black, design: .rounded))
+                        Text(store.updater.version)
+                            .scaledFont(.caption)
+                            .foregroundStyle(.secondary)
+                            .accessibilityLabel("Version \(store.updater.version)")
+                    }
+                    Text("A LITTLE CHAOS. A LOT DONE.")
+                        .scaledFont(.system(size: 8, weight: .bold, design: .monospaced))
+                        .tracking(1).foregroundStyle(AgenticiousStyle.lime)
+                }
+                Spacer(minLength: 0)
+            }
+            AgentCounters()
+        }
+        .padding(16)
+    }
+
+    private var footer: some View {
+        VStack(spacing: 8) {
+            UpdateReadyCard()
+            Button("Mark all as finished", systemImage: "checkmark.circle", action: store.markAllFinished)
+                .buttonStyle(PillButtonStyle(tint: AgenticiousStyle.lime, fillsWidth: true))
+                .disabled(store.sessionsToFinish.isEmpty)
+                .help("Move all done agents across workspaces to History")
+            Button { store.selection = .history } label: {
+                HStack(spacing: 12) {
+                    Label("History", systemImage: "clock.arrow.circlepath")
+                    Spacer()
+                    Text("\(store.count(in: .finished))").monospacedDigit().foregroundStyle(.secondary)
+                }
+                .scaledFont(.callout.weight(.semibold))
+                .padding(14)
+                .foregroundStyle(store.selection == .history ? AgenticiousStyle.lime : .primary)
+                .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 12))
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(store.selection == .history ? .isSelected : [])
+            Button { store.selection = .settings } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "slider.horizontal.3").scaledFont(.title3).foregroundStyle(AgenticiousStyle.violet)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Customize").scaledFont(.callout.weight(.semibold))
+                        Text("Task presets, skills & preferences").scaledFont(.caption).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").scaledFont(.caption).foregroundStyle(.secondary)
                 }
-                AgentCounters()
+                .padding(14)
+                .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(AgenticiousStyle.violet.opacity(0.25)))
             }
-            .padding(16)
+            .buttonStyle(.plain)
         }
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 8) {
-                UpdateReadyCard()
-                Button("Mark all as finished", systemImage: "checkmark.circle", action: store.markAllFinished)
-                    .buttonStyle(PillButtonStyle(tint: AgenticiousStyle.lime, fillsWidth: true))
-                    .disabled(store.sessionsToFinish.isEmpty)
-                    .help("Move all done agents across workspaces to History")
-                Button { store.selection = .history } label: {
-                    HStack(spacing: 12) {
-                        Label("History", systemImage: "clock.arrow.circlepath")
-                        Spacer()
-                        Text("\(store.count(in: .finished))").monospacedDigit().foregroundStyle(.secondary)
-                    }
-                    .scaledFont(.callout.weight(.semibold))
-                    .padding(14)
-                    .foregroundStyle(store.selection == .history ? AgenticiousStyle.lime : .primary)
-                    .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 12))
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(store.selection == .history ? .isSelected : [])
-                Button { store.selection = .settings } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "slider.horizontal.3").scaledFont(.title3).foregroundStyle(AgenticiousStyle.violet)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Customize").scaledFont(.callout.weight(.semibold))
-                            Text("Task presets, skills & preferences").scaledFont(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").scaledFont(.caption).foregroundStyle(.secondary)
-                    }
-                    .padding(14)
-                    .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(AgenticiousStyle.violet.opacity(0.25)))
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(12).background(AgenticiousStyle.ink)
-        }
+        .padding(12).background(AgenticiousStyle.ink)
     }
 
     private func addProject() {
