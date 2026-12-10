@@ -37,18 +37,23 @@ final class ChatTaskTests: XCTestCase {
     }
 
     @MainActor
-    func testSavedPresetsGainChatWithoutOverwritingCustomizations() throws {
+    func testChatIsBuiltInAndAnOldSavedCopyIsIgnored() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: url) }
         var custom = TaskTemplate.custom
         custom.prompt = "My existing prompt: {{input}}"
-        try JSONEncoder().encode([custom]).write(to: url)
+        var oldChat = TaskTemplate.chat
+        oldChat.prompt = "An edited chat: {{input}}"
+        try JSONEncoder().encode([custom, oldChat]).write(to: url)
         let store = TaskPresetStore(url: url)
+        XCTAssertNil(store.loadError)
         XCTAssertEqual(store.preset(id: "custom").prompt, custom.prompt)
-        XCTAssertTrue(store.preset(id: "chat").isChat)
+        XCTAssertEqual(store.presets.map(\.id), ["custom"])
+        XCTAssertEqual(store.allPresets.map(\.id), ["custom", "chat"])
+        XCTAssertEqual(store.preset(id: "chat"), .chat)
         XCTAssertThrowsError(try store.remove(.chat))
-        try store.save(store.preset(id: "chat"))
-        XCTAssertEqual(TaskPresetStore(url: url).presets.filter(\.isChat).count, 1)
+        XCTAssertThrowsError(try store.save(.chat))
+        XCTAssertFalse(TaskTemplate.defaults.contains(where: \.isChat))
     }
 
     @MainActor

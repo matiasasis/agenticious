@@ -128,7 +128,7 @@ struct OnboardingSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             panel { PresetGuide() }
             panel {
-                ForEach(presets.presets.filter { !$0.isCustom && !$0.isChat }) { preset in
+                ForEach(presets.presets.filter { !$0.isCustom }) { preset in
                     Toggle(isOn: Binding { !removedPresets.contains(preset.id) } set: { keep in
                         if keep { removedPresets.remove(preset.id) } else { removedPresets.insert(preset.id) }
                     }) {
@@ -142,7 +142,7 @@ struct OnboardingSheet: View {
                     }
                     .toggleStyle(.switch)
                 }
-                Text("Custom task (write your own instructions) and Chat (ask questions) are always available.").scaledFont(.caption).foregroundStyle(.secondary)
+                Text("Custom task (write your own instructions) and Chat (talk it through until you end it) are always available.").scaledFont(.caption).foregroundStyle(.secondary)
             }
             if let error {
                 Label(error, systemImage: "exclamationmark.triangle.fill").scaledFont(.callout).foregroundStyle(.orange)

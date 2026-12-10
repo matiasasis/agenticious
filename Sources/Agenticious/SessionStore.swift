@@ -92,7 +92,7 @@ final class SessionStore: ObservableObject {
     init(databaseURL: URL? = nil, registersHotkeys: Bool = false, port: UInt16? = nil) {
         self.port = port ?? ProcessInfo.processInfo.environment["AGENTICIOUS_PORT"].flatMap(UInt16.init) ?? Self.defaultPort
         favorites = (UserDefaults.standard.stringArray(forKey: Self.favoritesKey) ?? []).map(Project.init(path:))
-        promptHistory = PromptHistory { [presets] in presets.loadError == nil ? Set(presets.presets.map(\.id)) : nil }
+        promptHistory = PromptHistory { [presets] in presets.loadError == nil ? Set(presets.allPresets.map(\.id)) : nil }
         openDatabase(url: databaseURL)
         startServer()
         snapshotter = LaunchOptions.current.snapshotDirectory.map(WindowSnapshotter.init)
@@ -601,7 +601,7 @@ final class SessionStore: ObservableObject {
             let server = try EventServer(port: port, onRequest: { [weak self] request, reply in
                 Task { @MainActor in
                     guard let self else { return reply(nil) }
-                    reply(StreamDeck.answer(request, presets: self.presets.presets) { self.summon.show(presetID: $0.id, in: self) })
+                    reply(StreamDeck.answer(request, presets: self.presets.allPresets) { self.summon.show(presetID: $0.id, in: self) })
                 }
             }) { [weak self] event, hook in
                 Task { @MainActor in
