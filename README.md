@@ -21,6 +21,7 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
   It's no longer one of the editable presets.
 - A simpler, low-poly app icon.
 - While the agent works, Activity says **Thinking…**.
+- Recent inputs in the Summon sheet are smaller and gray, so they stay in the background.
 
 ### What's new in 1.2.0
 
