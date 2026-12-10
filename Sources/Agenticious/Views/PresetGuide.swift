@@ -4,7 +4,7 @@ import SwiftUI
 struct PresetGuide: View {
     private static let steps: [(symbol: String, title: String, detail: String)] = [
         ("square.stack", "Pick a preset",
-         "When you summon an agent, the presets are the buttons at the top. Custom task sends exactly what you write; Chat is for questions and research."),
+         "When you summon an agent, the presets are the buttons at the top. Custom task sends exactly what you write. Chat, always there too, is a conversation that goes on until you end it."),
         ("character.cursor.ibeam", "Add the details",
          "Paste a ticket, a link or a few words. They're added to the preset's saved instructions (where it says {{input}}) and name the agent's card."),
         ("sparkles", "The agent gets to work",

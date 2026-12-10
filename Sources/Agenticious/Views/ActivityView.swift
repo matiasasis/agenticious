@@ -251,7 +251,7 @@ private struct ReplyingIndicator: View {
         HStack(spacing: 8) {
             ProviderIcon(agent: agent, size: 14).foregroundStyle(AgenticiousStyle.lime)
             ProgressView().controlSize(.small)
-            Text("Whiskering…").scaledFont(.callout.italic()).foregroundStyle(.secondary)
+            Text("Thinking…").scaledFont(.callout.italic()).foregroundStyle(.secondary)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
         .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 14))

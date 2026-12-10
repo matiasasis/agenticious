@@ -9,15 +9,6 @@
     "skillPaths": []
   },
   {
-    "id": "chat",
-    "skillPaths": [],
-    "prompt": "Research or discuss this question with the human:\n{{input}}\n\nLead with a direct answer, then explain the evidence, open questions, and useful next steps.\nRead referenced sources and link to evidence. Distinguish verified facts from assumptions.\nAsk a focused clarification when needed and make space for follow-up questions.\nThis is a conversation: do not implement changes, post reviews, or merge PRs unless explicitly asked.",
-    "name": "Chat",
-    "summary": "Research a question or think something through together.",
-    "symbol": "bubble.left.and.bubble.right",
-    "titlePattern": "Chat: {{input}}"
-  },
-  {
     "id": "implementTicket",
     "skillPaths": [],
     "prompt": "Implement this request:\n{{input}}\n\nRead the requirements and any linked context. Explore the project and follow its conventions.\nPlan and implement a focused change, then run the relevant checks.\nUse a feature branch, commit and push the completed change, and open a draft pull request.\nLink the original request when applicable. Report the result, validation, and any remaining limitations.\nIf requirements or necessary access are unclear, ask the user rather than guessing.",
