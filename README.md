@@ -17,6 +17,10 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 
 - On macOS 27, buttons in the sidebar work again. **Summon agent**, **History** and **Customize** used to respond
   only when you clicked well below them.
+- **Chat** is built in again: always offered after Custom task, the conversation goes on until you end it.
+  It's no longer one of the editable presets.
+- A simpler, low-poly app icon.
+- While the agent works, Activity says **Thinking…**.
 
 ### What's new in 1.2.0
 
