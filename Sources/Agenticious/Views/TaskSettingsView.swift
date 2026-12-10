@@ -63,7 +63,7 @@ struct TaskSettingsView: View {
                                 Button("Edit preset", systemImage: "pencil") { editing = preset }
                                     .buttonStyle(AgenticiousButtonStyle(isCompact: true))
                                 Spacer()
-                                if !preset.isCustom, !preset.isChat {
+                                if !preset.isCustom {
                                     Button("Delete preset", systemImage: "trash", role: .destructive) { deleting = preset }
                                         .labelStyle(.iconOnly).buttonStyle(.borderless).tint(.red)
                                 }

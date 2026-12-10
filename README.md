@@ -174,8 +174,10 @@ Presets are saved per user in `~/Library/Application Support/Agenticious/task-pr
 file is preserved and reported instead of silently overwritten. On first launch, the bundled `task-presets.json`
 seeds this file; after that, the saved config supplies the presets without merging built-in definitions. Old field
 labels, hints, and required flags are ignored. The included presets are generic starting points,
-so customize their prompts and skill choices for your workflow. The starter set includes Custom task, Chat,
-Implement, Resolve & merge, Review PR, Fix CI, Ask for review, and Technical discovery.
+so customize their prompts and skill choices for your workflow. The starter set includes Custom task,
+Implement, Resolve & merge, Review PR, Fix CI, Ask for review, and Technical discovery. **Chat** is built in, not a
+preset: it is always offered after Custom task, and Customize doesn't list it. A `chat` entry left in a saved file
+from an older version is ignored.
 They follow the selected project’s conventions without requiring specific skills, labels, Slack channels,
 or local paths. Existing user configs are not replaced or extended when the app is updated.
 
@@ -352,7 +354,7 @@ Agents report **Ended** with the `end` tool when you cancel work, ask them to st
 
 ## Chat tasks
 
-Choose **Chat** when summoning an agent to research a question or talk through an idea. Chat uses the selected workspace for context without creating a worktree, and does not require a step plan. The conversation shows your question, the agent's replies, and follow-up messages; **Research activity** reveals tool calls when you want the supporting detail. Replies support formatting, code blocks, and clickable source links. Answers leave the chat open for your next message. **End chat** stops the agent and saves the conversation in **History**, without marking unfinished research steps complete.
+Choose **Chat** when summoning an agent to research a question or talk through an idea. It's a mode, not a preset: the conversation goes on, answer after answer, until you have what you want and end it yourself. Chat uses the selected workspace for context without creating a worktree, and does not require a step plan. The conversation shows your question, the agent's replies, and follow-up messages; **Research activity** reveals tool calls when you want the supporting detail. Replies support formatting, code blocks, and clickable source links. Answers leave the chat open for your next message. **End chat** stops the agent and saves the conversation in **History**, without marking unfinished research steps complete.
 
 ## Contributing and license
 

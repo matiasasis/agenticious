@@ -48,7 +48,21 @@ struct TaskTemplate: Codable, Identifiable, Equatable {
     }
 
     static var custom: TaskTemplate { defaults.first { $0.isCustom }! }
-    static var chat: TaskTemplate { defaults.first { $0.isChat }! }
+    /// Built in rather than a preset: a conversation that goes on until you end it, so it isn't in the presets file
+    /// and Customize can't change or delete it.
+    static let chat = TaskTemplate(
+        id: "chat", name: "Chat", summary: "Talk it through until you have what you need, then end the chat.",
+        symbol: "bubble.left.and.bubble.right", titlePattern: "Chat: {{input}}",
+        prompt: """
+        Research or discuss this question with the human:
+        {{input}}
+
+        Lead with a direct answer, then explain the evidence, open questions, and useful next steps.
+        Read referenced sources and link to evidence. Distinguish verified facts from assumptions.
+        Ask a focused clarification when needed and make space for follow-up questions.
+        This is a conversation: do not implement changes, post reviews, or merge PRs unless explicitly asked.
+        """
+    )
     static var defaults: [TaskTemplate] {
         let url = Bundle.module.url(forResource: "task-presets", withExtension: "json")!
         return try! JSONDecoder().decode([TaskTemplate].self, from: Data(contentsOf: url))
