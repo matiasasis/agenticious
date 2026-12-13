@@ -20,7 +20,7 @@ final class MenuBarContentTests: XCTestCase {
     @MainActor
     func testMenuRendersBothProvidersInOneBoundedPanel() throws {
         let monitor = UsageMonitor()
-        let view = NSHostingView(rootView: MenuBarContent().environmentObject(monitor))
+        let view = NSHostingView(rootView: MenuBarContent().environmentObject(monitor).environmentObject(AgentClients(showsOnboarding: false)))
         view.frame.size = view.fittingSize
         XCTAssertEqual(view.frame.width, 400)
         XCTAssertLessThan(view.frame.height, 680)

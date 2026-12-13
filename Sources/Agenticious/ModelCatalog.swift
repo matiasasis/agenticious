@@ -26,19 +26,20 @@ enum ModelCatalog {
 
     private static let claudeEfforts = ["low", "medium", "high", "xhigh", "max"]
 
-    /// The aliases `claude --model` accepts; each one resolves to the latest model of that family.
+    /// The aliases `claude --model` accepts; each one resolves to the latest model of that family, so a new
+    /// release needs no change here.
+    static let claudeFamilies = ["fable", "opus", "sonnet", "haiku"]
+
     private static let claudeModels = [defaultChoice(efforts: claudeEfforts)] +
-        [("fable", "Fable"), ("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku")].map {
-            ModelChoice(id: $0.0, name: $0.1, efforts: claudeEfforts, defaultEffort: nil)
-        }
+        claudeFamilies.map { ModelChoice(id: $0, name: $0.capitalized, efforts: claudeEfforts, defaultEffort: nil) }
 
     // MARK: - Codex
 
     private static let codexLock = NSLock()
     nonisolated(unsafe) private static var codexCatalog: (modified: Date?, models: [ModelChoice])?
 
-    /// Codex caches the models it offers with each one's reasoning levels. List the ones its own picker lists.
-    /// Parsed again only when Codex rewrites that cache.
+    /// Codex caches the models it offers with each one's reasoning levels, and refreshes that list itself when it runs.
+    /// List the ones its own picker lists. Parsed again only when Codex rewrites that cache.
     private static func codexModels() -> [ModelChoice] {
         let cache = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/models_cache.json")
         let modified = (try? cache.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate

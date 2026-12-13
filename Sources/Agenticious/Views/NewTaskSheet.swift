@@ -7,6 +7,7 @@ struct NewTaskSheet: View {
     @EnvironmentObject private var presets: TaskPresetStore
     @EnvironmentObject private var history: PromptHistory
     @EnvironmentObject private var clients: AgentClients
+    @EnvironmentObject private var modelNews: ModelNews
     @Environment(\.dismiss) private var dismiss
     @Environment(\.textScale) private var textScale
 
@@ -15,6 +16,8 @@ struct NewTaskSheet: View {
     private let restoreTemplate: Bool
     /// Set in the floating Summon window, which isn't a SwiftUI presentation: `dismiss` has nothing to end there.
     private let host: SummonWindowHost?
+    /// Opened from a project's own button: the title names that project instead of offering a choice.
+    private let projectIsFixed: Bool
 
     @AppStorage("lastAgent") private var agent: AgentKind = .claude
     @AppStorage("claudeModel") private var claudeModel = ""
@@ -27,6 +30,8 @@ struct NewTaskSheet: View {
     @StateObject private var repository = WorkspaceRepository()
     @State private var loadedPreset = false
     @State private var showingModels = false
+    @State private var showingEfforts = false
+    @State private var showingProjects = false
     @State private var skillPaths: [String] = []
     @State private var task = ""
     @State private var taskReplacements = PassthroughSubject<String, Never>()
@@ -35,9 +40,10 @@ struct NewTaskSheet: View {
     @State private var pasteMonitor: Any?
     @State private var catalog: [AgentKind: [ModelChoice]]
 
-    init(project: Project, template: TaskTemplate? = nil, host: SummonWindowHost? = nil) {
+    init(project: Project, template: TaskTemplate? = nil, host: SummonWindowHost? = nil, projectIsFixed: Bool = false) {
         restoreTemplate = template == nil
         self.host = host
+        self.projectIsFixed = projectIsFixed
         _project = State(initialValue: project)
         _template = State(initialValue: template ?? .custom)
         _catalog = State(initialValue: Dictionary(uniqueKeysWithValues: AgentKind.allCases.map { ($0, ModelCatalog.models(for: $0)) }))
@@ -53,8 +59,8 @@ struct NewTaskSheet: View {
                 VStack(alignment: .leading, spacing: 18) {
                     missionFields
                     imageAttachments
-                    configurationFields
-                    SkillSelectionField(paths: $skillPaths, project: project)
+                    agentFields
+                    optionFields
                     if let launchError {
                         Label(launchError, systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(.red).scaledFont(.callout)
@@ -65,7 +71,7 @@ struct NewTaskSheet: View {
             }
             footer
         }
-        .frame(width: min(960, screen.width - 80), height: min(850, screen.height - 100))
+        .frame(width: min(1080, screen.width - 80), height: min(920, screen.height - 100))
         .background(AgenticiousStyle.ink)
         .tint(AgenticiousStyle.lime)
         .preferredColorScheme(.dark)
@@ -95,7 +101,7 @@ struct NewTaskSheet: View {
     }
 
     /// The floating window says which screen it opened on; `NSScreen.main` needn't be it while another app has the keyboard.
-    private var screen: CGSize { (host?.visibleFrame ?? NSScreen.main?.visibleFrame)?.size ?? CGSize(width: 1040, height: 950) }
+    private var screen: CGSize { (host?.visibleFrame ?? NSScreen.main?.visibleFrame)?.size ?? CGSize(width: 1160, height: 1020) }
 
     private var presetRequests: AnyPublisher<String, Never> {
         host?.presetRequests.eraseToAnyPublisher() ?? Empty().eraseToAnyPublisher()
@@ -113,15 +119,66 @@ struct NewTaskSheet: View {
                 .scaledFrame(width: 44, height: 44)
                 .background(AgenticiousStyle.lime.opacity(0.1), in: RoundedRectangle(cornerRadius: 16))
             VStack(alignment: .leading, spacing: 5) {
-                Text("Summon an agent")
-                    .scaledFont(.system(size: 26, weight: .bold, design: .rounded))
-                Text("Choose a task. Add your skills. Let the magic happen.")
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(project.path == nil ? "Summon an agent ·" : "Summon an agent for")
+                        .layoutPriority(1)
+                    projectTitle
+                }
+                .scaledFont(.system(size: 26, weight: .bold, design: .rounded))
+                .lineLimit(1)
+                Text(project.path ?? "For ideas and questions that don't need a codebase.")
                     .scaledFont(.callout).foregroundStyle(.secondary)
+                    .lineLimit(1).truncationMode(.middle)
+                    .help(project.path ?? "")
             }
-            Spacer()
+            Spacer(minLength: 0)
+            if !repository.isReady(for: project.path) {
+                ProgressView("Checking project…").controlSize(.small).scaledFont(.caption)
+            }
         }
         .padding(.horizontal, 24).padding(.vertical, 18)
         .background(AgenticiousStyle.panel)
+    }
+
+    /// Opened from a project's own button, the project is already chosen. Elsewhere (⌘N, a shortcut) it can change here.
+    @ViewBuilder
+    private var projectTitle: some View {
+        let name = Text(project.name).foregroundStyle(AgenticiousStyle.lime).truncationMode(.middle)
+        if projectIsFixed {
+            name.accessibilityLabel("Project: " + project.name)
+        } else {
+            Button { showingProjects.toggle() } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    name
+                    Image(systemName: "chevron.down")
+                        .scaledFont(.system(size: 14, weight: .bold))
+                        .foregroundStyle(AgenticiousStyle.lime.opacity(0.8))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Change the project this agent works in")
+            .accessibilityLabel("Project")
+            .accessibilityValue(project.name)
+            .popover(isPresented: $showingProjects, arrowEdge: .bottom) {
+                DropdownList(title: "Choose a project", width: 360, height: projectListHeight) {
+                    ForEach(projectChoices) { choice in
+                        DropdownRow(title: choice.name, detail: choice.path.map { URL(fileURLWithPath: $0).deletingLastPathComponent().path }
+                                        ?? "Ideas without a codebase",
+                                    symbol: choice.symbol, isSelected: project == choice) {
+                            project = choice
+                            showingProjects = false
+                        }
+                        .help(choice.path ?? "Run from your home folder")
+                    }
+                    Divider().padding(.vertical, 4)
+                    DropdownRow(title: "Choose a folder…", symbol: "folder.badge.plus", isSelected: false) {
+                        showingProjects = false
+                        addFolder()
+                    }
+                }
+            }
+        }
     }
 
     private var missionFields: some View {
@@ -167,11 +224,12 @@ struct NewTaskSheet: View {
         }
     }
 
-    private var configurationFields: some View {
+    /// Agent, model and thinking effort on one row.
+    private var agentFields: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Agent & workspace", systemImage: "slider.horizontal.3")
+            Label("Agent", systemImage: "slider.horizontal.3")
                 .scaledFont(.headline).foregroundStyle(AgenticiousStyle.violet)
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 ForEach(clients.enabled) { choice in
                     Button { agent = choice } label: {
                         HStack(spacing: 8) {
@@ -185,32 +243,11 @@ struct NewTaskSheet: View {
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(agent == choice ? AgenticiousStyle.lime : AgenticiousStyle.violet.opacity(0.25)))
                     }
                     .buttonStyle(.plain)
+                    .fixedSize()
                     .accessibilityAddTraits(agent == choice ? .isSelected : [])
                 }
                 modelPicker
-            }
-            thinkingEffort
-            workspacePicker
-            if !repository.isReady(for: project.path) {
-                ProgressView("Checking workspace…").controlSize(.small).scaledFont(.caption)
-            }
-            if isGitProject && !template.isChat {
-                Toggle(isOn: $useWorktree) {
-                    HStack(spacing: 10) {
-                        Image(systemName: "arrow.triangle.branch")
-                            .foregroundStyle(AgenticiousStyle.violet)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Give this agent its own worktree").scaledFont(.callout.weight(.semibold))
-                            Text("A separate branch and folder for this mission.")
-                                .scaledFont(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                    }
-                }
-                .toggleStyle(.switch)
-                .padding(12)
-                .background(AgenticiousStyle.ink, in: RoundedRectangle(cornerRadius: 12))
-                .help("Creates \(Worktrees.folder)/<task> on a new agenticious/<task> branch from the current HEAD, so agents in the same repo don't edit the same files.")
+                effortPicker
             }
         }
         .padding(18)
@@ -218,112 +255,87 @@ struct NewTaskSheet: View {
     }
 
     private var modelPicker: some View {
-        Button { showingModels.toggle()        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "cpu").foregroundStyle(AgenticiousStyle.violet)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("MODEL").scaledFont(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.secondary)
-                    Text(selectedModel.name).scaledFont(.callout.weight(.semibold))
-                }
-                Spacer()
-                Image(systemName: "chevron.up.chevron.down").scaledFont(.caption).foregroundStyle(AgenticiousStyle.violet)
-            }
-            .padding(.horizontal, 12).scaledFrame(height: 48)
-            .background(AgenticiousStyle.ink, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(AgenticiousStyle.violet.opacity(0.25)))
-            .contentShape(RoundedRectangle(cornerRadius: 12))
-        }
-        .buttonStyle(.plain)
-        .popover(isPresented: $showingModels) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Choose a model").scaledFont(.headline).padding(8)
-                    ForEach(models) { model in
-                        Button {
-                            modelSelection.wrappedValue = model.id
-                            showingModels = false
-                        } label: {
-                            HStack {
-                                Text(model.name)
-                                Spacer()
-                                if selectedModel.id == model.id { Image(systemName: "checkmark").foregroundStyle(AgenticiousStyle.lime) }
-                            }
-                            .padding(10).contentShape(Rectangle())
-                        }.buttonStyle(.plain)
+        // The agent whose list is open: the click that closes it may be the one switching agents.
+        let shown = agent
+        return SummonDropdown(symbol: "cpu", caption: "MODEL", value: selectedModel.name,
+                       badge: newModels.isEmpty ? nil : "NEW", isPresented: $showingModels) {
+            DropdownList(title: "Choose a model", width: 360, height: modelListHeight) {
+                ForEach(models) { model in
+                    DropdownRow(title: model.name, detail: newModels[model.id].flatMap { $0 == model.name ? nil : "Now runs \($0)" },
+                                badge: newModels[model.id] == nil ? nil : "NEW",
+                                isSelected: selectedModel.id == model.id) {
+                        modelSelection.wrappedValue = model.id
+                        showingModels = false
                     }
-                }.padding(8)
-            }.frame(width: 340, height: modelListHeight)
-                .background(AgenticiousStyle.panel)
-        }
-        .accessibilityLabel("Model")
-        .accessibilityValue(selectedModel.name)
-    }
-
-    @ViewBuilder
-    private var thinkingEffort: some View {
-        if !selectedModel.efforts.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("THINKING EFFORT").scaledFont(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.secondary)
-                ScrollView(.horizontal) {
-                    HStack(spacing: 6) {
-                        effortChip("", title: defaultEffortName)
-                        ForEach(selectedModel.efforts, id: \.self) { effort in
-                            effortChip(effort, title: ModelCatalog.effortName(effort))
-                        }
-                    }.padding(1)
-                }.scrollIndicators(.hidden)
-            }
-        }
-    }
-
-    private func effortChip(_ value: String, title: String) -> some View {
-        Button { effortSelection.wrappedValue = value } label: {
-            Text(title)
-                .scaledFont(.system(size: 11, weight: .semibold))
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .foregroundStyle(selectedEffort == value ? AgenticiousStyle.lime : .secondary)
-                .background(selectedEffort == value ? AgenticiousStyle.lime.opacity(0.1) : AgenticiousStyle.ink, in: Capsule())
-                .overlay(Capsule().stroke(selectedEffort == value ? AgenticiousStyle.lime : AgenticiousStyle.violet.opacity(0.25)))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Thinking effort: " + title)
-        .accessibilityAddTraits(selectedEffort == value ? .isSelected : [])
-    }
-
-    private var workspacePicker: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("WORKSPACE").scaledFont(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.secondary)
-                Spacer()
-                Button("Browse…", systemImage: "folder.badge.plus", action: addFolder)
-                    .buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
-            }
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal) {
-                    HStack(spacing: 8) {
-                        ForEach(projectChoices) { choice in
-                            SummonChoiceCard(
-                                title: choice.name,
-                                subtitle: choice.path.map { URL(fileURLWithPath: $0).deletingLastPathComponent().path } ?? "Ideas without a codebase",
-                                symbol: choice.symbol,
-                                isSelected: project == choice
-                            ) { project = choice }
-                            .scaledFrame(width: 200)
-                            .id(choice.id)
-                            .help(choice.path ?? "Run from your home folder")
-                        }
-                    }.padding(1)
                 }
-                .scrollIndicators(.hidden)
-                .onAppear { proxy.scrollTo(project.id, anchor: .center) }
-                .onChange(of: project) { _, selected in proxy.scrollTo(selected.id, anchor: .center) }
             }
-            if let path = project.path {
-                Text(path).scaledFont(.caption.monospaced()).foregroundStyle(.secondary)
-                    .lineLimit(1).truncationMode(.middle).help(path)
+            .onDisappear { modelNews.markSeen(shown) }
+        }
+        .help(newModels.isEmpty ? "" : "New: " + newModels.values.sorted().joined(separator: ", "))
+    }
+
+    /// What the model news marks "New" for this agent. A Codex model's note is its own name, so the row doesn't repeat it.
+    private var newModels: [String: String] {
+        (modelNews.fresh[agent] ?? [:]).filter { id, _ in models.contains { $0.id == id } }
+    }
+
+    private var effortPicker: some View {
+        let efforts = selectedModel.efforts
+        return SummonDropdown(symbol: "brain", caption: "THINKING EFFORT",
+                              value: efforts.isEmpty ? "Not adjustable" : selectedEffort.isEmpty ? defaultEffortName : ModelCatalog.effortName(selectedEffort),
+                              isPresented: $showingEfforts) {
+            DropdownList(title: "Thinking effort", width: 260) {
+                DropdownRow(title: defaultEffortName, isSelected: selectedEffort.isEmpty) { pickEffort("") }
+                ForEach(efforts, id: \.self) { effort in
+                    DropdownRow(title: ModelCatalog.effortName(effort), isSelected: selectedEffort == effort) { pickEffort(effort) }
+                }
             }
         }
+        .disabled(efforts.isEmpty)
+        .help(efforts.isEmpty ? "This model doesn't offer a choice of thinking effort." : "How long the agent thinks before it acts. Higher is slower and uses more of your limits.")
     }
+
+    private func pickEffort(_ effort: String) {
+        effortSelection.wrappedValue = effort
+        showingEfforts = false
+    }
+
+    /// The worktree switch and the skills, side by side; skills take the row when there's no worktree to offer.
+    private var optionFields: some View {
+        HStack(alignment: .top, spacing: 12) {
+            if offersWorktree { optionCard(worktreeToggle) }
+            optionCard(SummonSkillsCard(paths: $skillPaths, project: project))
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Both cards stretch to the taller one's height.
+    private func optionCard(_ content: some View) -> some View {
+        content
+            .padding(16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var worktreeToggle: some View {
+        Toggle(isOn: $useWorktree) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "arrow.triangle.branch")
+                    .foregroundStyle(AgenticiousStyle.violet)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Own worktree (recommended)").scaledFont(.callout.weight(.semibold))
+                    Text("The agent works in a separate copy of the project, so agents running side by side don't change the same files.")
+                        .scaledFont(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .toggleStyle(.switch)
+        .help("Creates \(Worktrees.folder)/<task> on a new agenticious/<task> branch from the current HEAD, so agents in the same repo don't edit the same files.")
+    }
+
+    private var offersWorktree: Bool { isGitProject && !template.isChat }
 
     private var footer: some View {
         HStack(spacing: 12) {
@@ -357,6 +369,11 @@ struct NewTaskSheet: View {
     }
 
     private var models: [ModelChoice] { catalog[agent] ?? [] }
+
+    /// Each project is two lines; past a screenful the list scrolls instead of running off the screen.
+    private var projectListHeight: CGFloat {
+        min(CGFloat(projectChoices.count + 1) * 56 * textScale + 70, 440)
+    }
 
     /// The heading and each model are one 16 pt line inside fixed padding, so only that line grows with the text.
     private var modelListHeight: CGFloat {
@@ -421,7 +438,7 @@ struct NewTaskSheet: View {
                 model: selectedModel.isDefault ? nil : selectedModel,
                 effort: selectedEffort.isEmpty ? nil : selectedEffort,
                 project: project,
-                isolated: isGitProject && useWorktree && !template.isChat,
+                isolated: offersWorktree && useWorktree,
                 taskType: TaskType(template: template, input: task, notes: ""),
                 images: images,
                 select: host?.showsNewAgent() ?? true
@@ -520,36 +537,151 @@ private struct TaskTemplatePicker: View {
     }
 }
 
-private struct SummonChoiceCard: View {
-    let title: String
-    let subtitle: String
+/// A labeled box that opens a list, like the model and thinking-effort choices.
+private struct SummonDropdown<List: View>: View {
     let symbol: String
+    let caption: String
+    let value: String
+    var badge: String?
+    @Binding var isPresented: Bool
+    @ViewBuilder let list: () -> List
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button { isPresented.toggle() } label: {
+            HStack(spacing: 12) {
+                Image(systemName: symbol).foregroundStyle(AgenticiousStyle.violet)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Text(caption).scaledFont(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.secondary)
+                        if let badge { NewBadge(text: badge) }
+                    }
+                    Text(value).scaledFont(.callout.weight(.semibold)).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.up.chevron.down").scaledFont(.caption).foregroundStyle(AgenticiousStyle.violet)
+            }
+            .padding(.horizontal, 12).scaledFrame(height: 48)
+            .frame(maxWidth: .infinity)
+            .background(AgenticiousStyle.ink, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(AgenticiousStyle.violet.opacity(0.25)))
+            .contentShape(RoundedRectangle(cornerRadius: 12))
+            .opacity(isEnabled ? 1 : 0.5)
+        }
+        .buttonStyle(.plain)
+        .popover(isPresented: $isPresented, arrowEdge: .bottom, content: list)
+        .accessibilityLabel(caption.capitalized)
+        .accessibilityValue(value)
+    }
+}
+
+private struct DropdownList<Rows: View>: View {
+    let title: String
+    let width: CGFloat
+    var height: CGFloat?
+    @ViewBuilder let rows: () -> Rows
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).scaledFont(.headline).padding(8)
+                rows()
+            }.padding(8)
+        }
+        .frame(width: width)
+        .frame(height: height)
+        .fixedSize(horizontal: false, vertical: height == nil)
+        .background(AgenticiousStyle.panel)
+    }
+}
+
+private struct DropdownRow: View {
+    let title: String
+    var detail: String?
+    var symbol: String?
+    var badge: String?
     let isSelected: Bool
     let action: () -> Void
-    @State private var isHovered = false
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: symbol).scaledFont(.callout)
-                Text(title).scaledFont(.callout.weight(.semibold)).lineLimit(1)
-                Spacer(minLength: 0)
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isSelected ? AgenticiousStyle.lime : AgenticiousStyle.violet.opacity(0.5))
+            HStack(spacing: 10) {
+                if let symbol { Image(systemName: symbol).foregroundStyle(AgenticiousStyle.violet).scaledFrame(width: 18) }
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(title).lineLimit(1)
+                        if let badge { NewBadge(text: badge) }
+                    }
+                    if let detail {
+                        Text(detail).scaledFont(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    }
+                }
+                Spacer(minLength: 8)
+                if isSelected { Image(systemName: "checkmark").foregroundStyle(AgenticiousStyle.lime) }
             }
-            .padding(.horizontal, 12).scaledFrame(height: 40)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .foregroundStyle(isSelected ? AgenticiousStyle.lime : .primary)
-            .background(isSelected ? AgenticiousStyle.lime.opacity(0.1) : AgenticiousStyle.ink, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12)
-                .stroke(isSelected ? AgenticiousStyle.lime : AgenticiousStyle.violet.opacity(isHovered ? 0.7 : 0.25)))
-            .contentShape(RoundedRectangle(cornerRadius: 12))
+            .padding(10).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(title + ", " + subtitle)
-        .accessibilityValue(isSelected ? "Selected" : "Not selected")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+private struct NewBadge: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .scaledFont(.system(size: 9, weight: .heavy, design: .monospaced))
+            .padding(.horizontal, 5).padding(.vertical, 1)
+            .foregroundStyle(AgenticiousStyle.ink)
+            .background(AgenticiousStyle.lime, in: Capsule())
+    }
+}
+
+/// Skills are extra: an agent already picks up the skills installed for it. Choosing some here tells it to follow them.
+private struct SummonSkillsCard: View {
+    @Binding var paths: [String]
+    let project: Project
+    @State private var choosing = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "books.vertical").foregroundStyle(AgenticiousStyle.violet)
+                Text("Skills").scaledFont(.callout.weight(.semibold))
+                Text("OPTIONAL")
+                    .scaledFont(.system(size: 9, weight: .bold, design: .monospaced))
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .foregroundStyle(.secondary)
+                    .overlay(Capsule().stroke(AgenticiousStyle.violet.opacity(0.4)))
+                Spacer(minLength: 8)
+                Button(paths.isEmpty ? "Add skills" : "Change", systemImage: paths.isEmpty ? "plus" : "slider.horizontal.3") { choosing = true }
+                    .buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
+            }
+            Text(note)
+                .scaledFont(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(paths, id: \.self) { path in
+                HStack(spacing: 8) {
+                    Image(systemName: "book.closed").foregroundStyle(AgenticiousStyle.lime)
+                    Text(URL(fileURLWithPath: path).deletingLastPathComponent().lastPathComponent)
+                        .scaledFont(.callout.weight(.semibold)).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Button("Remove skill", systemImage: "xmark.circle") { paths.removeAll { $0 == path } }
+                        .labelStyle(.iconOnly).buttonStyle(.borderless)
+                }
+                .help(path)
+            }
+        }
+        .sheet(isPresented: $choosing) {
+            SkillPickerSheet(project: project, initialPaths: paths) { paths = $0 }
+        }
+    }
+
+    private var note: String {
+        let installed = project.path == nil ? "their own installed skills" : "their own installed skills, and this project's,"
+        return paths.isEmpty
+            ? "You can skip this. Claude Code and Codex already use \(installed) when they fit the task. Add one here to make sure the agent follows it."
+            : "The agent will be asked to follow these, on top of the skills it already uses."
     }
 }

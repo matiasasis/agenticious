@@ -11,7 +11,7 @@ final class UsageBarLayoutTests: XCTestCase {
         usage.recordClaudeRateLimits(["five_hour": ["used_percentage": 12.0], "seven_day": ["used_percentage": 65.0]])
         usage.recordCodexModelQuotas(CodexModelQuotaReading(quotas: [CodexModelQuota(id: "gpt-6-astra", available: true, availableAt: nil)],
                                                             checkedAt: Date()))
-        let renderer = ImageRenderer(content: UsageBar().environmentObject(usage).padding(10).background(Color.black)
+        let renderer = ImageRenderer(content: UsageBar().environmentObject(usage).environmentObject(AgentClients(showsOnboarding: false)).padding(10).background(Color.black)
             .environment(\.colorScheme, .dark))
         renderer.scale = 1
         let image = try XCTUnwrap(renderer.cgImage)

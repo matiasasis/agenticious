@@ -13,6 +13,17 @@ If macOS blocks the first launch and you trust the download, try opening it once
 **System Settings → Privacy & Security → Open Anyway** and confirm.
 See [Apple's instructions](https://support.apple.com/en-us/102445). Organization policies may prevent this override.
 
+### Coming in the next release
+
+- A simpler Summon window. It's a little bigger, and its title names the project, as in **Summon an agent for
+  my-app**. Opened from a project's **Summon agent** button, the project is already chosen, so there's no project
+  list to scroll. From **⌘N** or a shortcut, click the project name in the title to change it.
+- Agent, model and **Thinking effort** sit on one row; thinking effort is now a drop-down like the model.
+- **Own worktree** and **Skills** sit side by side. Skills are marked **Optional**: without any, Claude Code and Codex
+  still use their own installed skills, and the project's, when they fit the task.
+- **New models**: when Claude Code or Codex adds a model, Agenticious tells you once and marks it **New** in the
+  model list. Turn on notifications to get it as a banner.
+
 ### What's new in 1.3.1
 
 - On macOS 27, buttons in the sidebar work again. **Summon agent**, **History** and **Customize** used to respond
@@ -73,6 +84,8 @@ A native macOS dashboard for running many coding agents (Claude Code and Codex) 
   checks only run while Agenticious is the active app, at intervals set in **Customize → Preferences → Background refresh**.
 - **Summon from anywhere**: give a task preset a system-wide shortcut, or put every preset behind one Stream Deck key,
   and a floating Summon window opens over whatever you are working on.
+- **New models, announced**: when Claude Code or Codex adds a model, you get a heads-up and the model is marked
+  **New** in the Summon window until you've looked.
 - **Recent inputs**: each task preset remembers what you started it with in each project, and the Summon sheet offers the last five
   to use again.
 - **Text size**: scale all of the app's text, the terminal included, from 100% to 150%.
@@ -150,6 +163,8 @@ a while can show as **Needs you** until it moves on.
 | `Sources/Agenticious/ShellStartup.swift` | How far an agent's login shell got, and whether it waits for you |
 | `Sources/Agenticious/ProcessExitWatch.swift` | Notices an agent's process ending |
 | `Sources/Agenticious/UsageMonitor.swift` | Codex and Claude plan limits |
+| `Sources/Agenticious/ModelCatalog.swift` | The models and thinking efforts the Summon window offers for each agent |
+| `Sources/Agenticious/ModelNews.swift` | Notices models an agent has just added, announces them and marks them **New** |
 | `Sources/Agenticious/AgentClients.swift` | Which coding agents you use, and which CLIs the login shell finds |
 | `Sources/Agenticious/Views/OnboardingSheet.swift` | The first-launch welcome guide |
 | `Sources/Agenticious/HotkeyCenter.swift` | System-wide preset shortcuts (Carbon hot keys, no Accessibility permission) |
@@ -173,7 +188,8 @@ uncommitted changes, and the branch is always kept.
 
 A task preset is a mission you run often, saved once. Pick it at the top of the Summon sheet, type the task input
 (a ticket, a PR link, a few words), and the agent starts with the preset's prompt, your input in place of `{{input}}`,
-and the preset's skills. **How presets work** at the top of **Task presets** walks through the same steps.
+and the preset's skills. Skills are optional in the Summon sheet: without any, Claude Code and Codex still use their
+own installed skills, and the project's, when they fit the task. **How presets work** at the top of **Task presets** walks through the same steps.
 
 Open **Customize → Task presets** at the bottom of the sidebar (or press `⌘,`) to create, edit, or delete task presets. Each preset has a name,
 description, title, prompt, and optional skills. Use `{{input}}` in the title or prompt for the task's
@@ -275,7 +291,7 @@ The top bar shows Codex model-specific quota availability (such as **GPT-6 Astra
 
 Below the Agenticious name at the top of the sidebar, **Agents** counts tasks outside history, **Working** counts starting or actively working agents, and **Needs you** counts agents blocked on your input or approval, including those showing **Permission required**. Waiting and idle processes do not count as working.
 
-**Customize** keeps task presets, skills, and preferences together while the agent sidebar stays visible; **Back to queue** returns to the agent overview. Preferences are split into sections: **General** (default worktree behavior, where the Summon window opens), **Coding agents** (which agents you use), **Appearance** (text size, sidebar branch names), **Notifications**, and **Background refresh** (how often provider connections and usage limits are checked). The macOS menu bar shows a monochrome “A” with a spark, with a count only when agents need your attention.
+**Customize** keeps task presets, skills, and preferences together while the agent sidebar stays visible; **Back to queue** returns to the agent overview. Preferences are split into sections: **General** (default worktree behavior, where the Summon window opens), **Coding agents** (which agents you use), **Appearance** (text size, sidebar branch names), **Notifications**, and **Background refresh** (how often provider connections, usage limits and new models are checked). The macOS menu bar shows a monochrome “A” with a spark, with a count only when agents need your attention.
 
 Every agent has an **Archive** button beside its status and step count, plus an archive action in its right-click menu. Archiving stops its process, descendants, and owned terminal process group (escalating to kill if needed), releases the terminal, removes its per-session launch configuration, and attempts to remove its worktree. Known leftover provider processes are identified by this session's exact launch markers after a restart. **Mark as finished** uses the same cleanup. History and Git branches are preserved; worktrees with uncommitted changes or another queued agent are kept, with a warning. The main checkout and shared scratch folder are never removed. Archived activity is read once without background polling. Use the Archive button or **Retry archive cleanup** to retry worktree cleanup on older finished tasks.
 
@@ -319,7 +335,9 @@ Activity reads the session's local Claude or Codex JSONL log every two seconds w
 
 The view reads up to the latest 4 MiB, shows at most 200 entries, and labels content truncated beyond 32 KiB per field. Activity history comes from the provider's log, so disabling or deleting those logs also removes that history from this view. No additional transcript copy is saved by Agenticious.
 
-The summon sheet remembers the last task preset and workspace, plus provider, model, and effort (model and effort separately per provider). Opening a workspace's **+** button still selects that workspace explicitly. Removed favorites are not restored as the default workspace. A preset's shortcut opens on the last workspace whichever agent is selected. The larger sheet adapts to the available display size and keeps model selection beside the compact provider choices.
+The summon sheet remembers the last task preset and workspace, plus provider, model, and effort (model and effort separately per provider). Its title names the project: **Summon an agent for my-app**, with the folder underneath. Opened from a workspace's **Summon agent** button, that workspace is fixed and the title just names it. From **⌘N**, `--new-agent` or a preset's shortcut, the project name in the title opens a list of your favorite projects, **No project**, and **Choose a folder…**. Removed favorites are not restored as the default workspace. A preset's shortcut opens on the last workspace whichever agent is selected. The sheet adapts to the available display size (up to 1080 × 920 points). Provider, **Model** and **Thinking effort** share one row, the last two as drop-downs; a model without a choice of effort shows **Not adjustable**. Below them, **Own worktree** (git projects, not Chat) and **Skills** sit side by side, and Skills takes the whole row when there's no worktree to offer.
+
+**Where the models come from.** Claude Code's list is its family names (Fable, Opus, Sonnet, Haiku); `claude --model opus` always runs the newest Opus, so a new release needs no app update. Codex's list is the one Codex itself saved in `~/.codex/models_cache.json`, which it refreshes whenever it runs: a new Codex model shows up once a Codex version that knows it has run. If one is missing, update Codex. **New models** in **Preferences → Background refresh** (every hour by default) compares those lists with what it saw before, for the agents you use. Anything new gets one notification (when macOS notifications are on) and a **New** tag in the model list until you open that agent's list. For Claude it reads the model ids Claude Code keeps in `~/.claude.json` and reports a family's newest version when it's one it hasn't seen, such as Opus 5.6. The first check only remembers what's there.
 
 Provider icons use monochrome template rendering. The Claude mark comes from the official Claude desktop app (`TrayIconTemplate@3x.png`); the OpenAI mark used for Codex comes from the official ChatGPT app (`webview/assets/openai-logo-regular-ceb75a1754fa.svg` in `app.asar`). Their trademarks belong to Anthropic and OpenAI.
 

@@ -43,6 +43,8 @@ struct Composer: Identifiable {
     let id = UUID()
     let project: Project
     var template: TaskTemplate?
+    /// Opened from that project's own button, so the sheet doesn't offer other projects.
+    var isProjectFixed = false
 }
 
 @MainActor
@@ -62,6 +64,7 @@ final class SessionStore: ObservableObject {
     let notifications = AgentNotifications()
     let clients = AgentClients()
     let usage = UsageMonitor()
+    let modelNews = ModelNews()
     let diagnostics = ProviderDiagnostics()
     let presets = TaskPresetStore()
     let promptHistory: PromptHistory
@@ -97,14 +100,20 @@ final class SessionStore: ObservableObject {
         startServer()
         snapshotter = LaunchOptions.current.snapshotDirectory.map(WindowSnapshotter.init)
         notifications.perform = { [weak self] action, id, text in self?.perform(action, on: id, text: text) }
-        let (usage, diagnostics, clients) = (usage, diagnostics, clients)
+        let (usage, diagnostics, clients, modelNews) = (usage, diagnostics, clients, modelNews)
         usage.agents = { clients.enabled }
         diagnostics.agents = { clients.enabled }
+        modelNews.agents = { clients.enabled }
+        // Set before the first check, which may run as soon as the refresh below exists. A test store stays quiet.
+        if registersHotkeys {
+            modelNews.announce = { [notifications] message, id in notifications.announce(message, id: id) }
+        }
         // A newly enabled agent has no report yet.
         agentChoice = clients.$enabled.dropFirst().removeDuplicates().sink { _ in Task { await diagnostics.refresh() } }
         backgroundRefresh = BackgroundRefresh(jobs: [
             .init(check: .providers, lastChecked: { diagnostics.lastChecked }, run: { Task { await diagnostics.refresh() } }),
             .init(check: .usage, lastChecked: { usage.lastChecked }, run: usage.refresh),
+            .init(check: .models, lastChecked: { modelNews.lastChecked }, run: { modelNews.check() }),
         ])
         if registersHotkeys {
             summon.start(self)
