@@ -20,7 +20,8 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
   cards is gone. **Task input** grows to fill the room the window has left, and **Recent** shows four inputs of up
   to two lines.
 - **Project icons**: a project that has its own icon (a web app's favicon or touch icon, an app icon, a logo in the
-  repository) shows it beside its name in the sidebar, the Summon window, History and the agent's details.
+  repository; the most recently changed one) shows it beside its name in the sidebar, the Summon window, History and
+  the agent's details. The sidebar shows project names a little larger, with the repository's owner underneath.
 - Agent, model and **Thinking effort** sit on one row; thinking effort is now a drop-down like the model.
 - The model list offers each model family at its newest version, with the version shown (**Opus 5.5**, **Sol 6.2**),
   for Claude Code and Codex alike, so a new release is picked up without changing anything. **Use a different
@@ -90,7 +91,8 @@ A native macOS dashboard for running many coding agents (Claude Code and Codex) 
   checks only run while Agenticious is the active app, at intervals set in **Customize → Preferences → Background refresh**.
 - **Summon from anywhere**: give a task preset a system-wide shortcut, or put every preset behind one Stream Deck key,
   and a floating Summon window opens over whatever you are working on.
-- **Project icons**: projects that have an icon of their own (favicon, app icon, logo) show it beside their name.
+- **Project icons and owners**: projects that have an icon of their own (favicon, app icon, logo) show it beside their
+  name, and the sidebar shows who owns each repository.
 - **New models, announced**: when Claude Code or Codex adds a model, a pop-up tells you, and the model is marked
   **NEW** in the Summon window until you've looked.
 - **Recent inputs**: each task preset remembers what you started it with in each project, and the Summon sheet offers the last four
@@ -171,7 +173,7 @@ a while can show as **Needs you** until it moves on.
 | `Sources/Agenticious/ProcessExitWatch.swift` | Notices an agent's process ending |
 | `Sources/Agenticious/UsageMonitor.swift` | Codex and Claude plan limits |
 | `Sources/Agenticious/ModelCatalog.swift` | The model families, versions and thinking efforts the Summon window offers for each agent |
-| `Sources/Agenticious/ProjectIcons.swift` | Finds a project's own icon (favicon, touch icon, app icon, logo) to show beside its name |
+| `Sources/Agenticious/ProjectDetails.swift` | Finds a project's own icon (the most recently changed favicon, touch icon, app icon or logo) and its repository owner |
 | `Sources/Agenticious/ModelNews.swift` | Notices models an agent has just added, announces them and marks them **New** |
 | `Sources/Agenticious/AgentClients.swift` | Which coding agents you use, and which CLIs the login shell finds |
 | `Sources/Agenticious/Views/OnboardingSheet.swift` | The first-launch welcome guide |
@@ -345,7 +347,7 @@ The view reads up to the latest 4 MiB, shows at most 200 entries, and labels con
 
 The summon sheet remembers the last task preset and workspace, plus provider, model, and effort (model and effort separately per provider). Its title names the project: **Summon an agent for my-app**, with the folder underneath. A workspace's **Summon agent** button opens it on that workspace; **⌘N**, `--new-agent` and a preset's shortcut open it on the last one. Click the project name in the title for a list of your favorite projects, **No project**, and **Choose a folder…**. **Task input** grows to take whatever room is left at the bottom of the window, and gives it back when an image or a larger text size needs it. Removed favorites are not restored as the default workspace. A preset's shortcut opens on the last workspace whichever agent is selected. The sheet adapts to the available display size (up to 1080 × 920 points). Provider, **Model** and **Thinking effort** share one row, the last two as drop-downs; a model without a choice of effort shows **Not adjustable**. Below them, **Own worktree** (git projects, not Chat) and **Skills** sit side by side, and Skills takes the whole row when there's no worktree to offer.
 
-**Project icons.** Agenticious looks in each project folder, once per launch, for an icon in the usual places, in this order: web touch icons and app icons (`public/apple-touch-icon.png`, `app/icon.png`, `build/icon.png`, `src-tauri/icons/icon.png`, …), then favicons (`public/favicon.ico`, `static/favicon.png`, `app/assets/images/favicon.ico`, …), then logos (`.github/logo.png`, `logo.png`, …). The full list is `ProjectIcons.candidates`. A project without one keeps the folder symbol.
+**Project icons and owners.** Agenticious looks in each project folder once per launch, in the background. It reads only the usual icon folders: the top of the repository, `public/`, `static/`, `assets/`, `app/`, `src/app/`, `app/assets/images/` (and its `logos/` and `icons/`), `build/`, `src-tauri/icons/`, `.github/` and a few more (the full list is `ProjectDetails.folders`). There it collects touch icons and app icons (`apple-touch-icon*.png`, `icon.png`), favicons (`favicon.ico`, `favicon-32x32.png`) and logos (`logo.png`). The one changed most recently wins, dated by its last git commit (or the file's date outside git), so an old icon left behind after a rebrand loses to the new one. Between equally recent files, an app icon beats a favicon, and a favicon beats a logo. A file that doesn't open as an image is skipped. A project without one keeps the folder symbol. The sidebar also shows the repository's owner under the project name: the account or organization in the `origin` remote's address (`git@github.com:acme/app.git` → acme). A project without a remote shows none.
 
 **Where the models come from.** The **Model** list starts with **Default** (whatever the agent is set to use on its own), then one choice per model family that always runs that family's newest version, with the version beside it. **Use a different version…** at the bottom opens every version, grouped by family; a version picked there stays until you choose another, and the list shows it as **this version**. For Claude Code the families are Fable, Opus, Sonnet and Haiku, started with `claude --model opus` and the like, which always runs the newest Opus; the versions are the model ids Claude Code keeps in `~/.claude.json`. For Codex the families come from the models Codex lists in `~/.codex/models_cache.json` (GPT-6.2-Sol and GPT-6-Sol are both Sol), and choosing one starts the newest listed model of that family by its id. Codex refreshes that list whenever it runs, so a new Codex model shows up once a Codex version that knows it has run. If one is missing, update Codex. **New models** in **Preferences → Background refresh** (every hour by default) compares those lists with what it saw before, for the agents you use. Anything new opens a pop-up in the main window once (it waits while the Summon window or the welcome guide is open). **Use it** chooses that model's family for its agent and opens the Summon window; **Got it** closes it. The model keeps a **NEW** tag in the model list until you open that agent's list. For Claude it reads the model ids Claude Code keeps in `~/.claude.json` and reports a family's newest version when it's one it hasn't seen, such as Opus 5.6. The first check only remembers what's there.
 

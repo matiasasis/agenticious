@@ -222,9 +222,17 @@ private struct ProjectHeader: View {
                         .rotationEffect(.degrees(isCollapsed ? 0 : 90))
                         .frame(width: 12)
                         .opacity(group.sessions.isEmpty ? 0 : 1)
-                    ProjectLabel(project: group.project)
-                        .scaledFont(.callout.weight(.semibold))
-                        .lineLimit(1)
+                    HStack(alignment: .top, spacing: 7) {
+                        ProjectSymbol(project: group.project, size: 18)
+                            .scaledFont(.body.weight(.semibold))
+                            .padding(.top, 1)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(group.project.name)
+                                .scaledFont(.body.weight(.semibold))
+                                .lineLimit(1)
+                            ProjectOwner(project: group.project)
+                        }
+                    }
                     if !group.sessions.isEmpty {
                         Text("\(group.sessions.count)")
                             .scaledFont(.caption.monospacedDigit())
