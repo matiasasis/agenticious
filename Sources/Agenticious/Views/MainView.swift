@@ -5,6 +5,7 @@ import SwiftUI
 struct MainView: View {
     @EnvironmentObject private var store: SessionStore
     @EnvironmentObject private var clients: AgentClients
+    @EnvironmentObject private var modelNews: ModelNews
     @Environment(\.textScale) private var textScale
 
     var body: some View {
@@ -22,14 +23,21 @@ struct MainView: View {
         }
         .tint(AgenticiousStyle.lime)
         .preferredColorScheme(.dark)
-        .sheet(item: $store.composer) { NewTaskSheet(project: $0.project, template: $0.template, projectIsFixed: $0.isProjectFixed) }
+        .sheet(item: $store.composer) { NewTaskSheet(project: $0.project, template: $0.template) }
         // Its own view, so the two sheets don't share one presentation slot.
         .background { Color.clear.sheet(isPresented: $clients.isShowingOnboarding) { OnboardingSheet() } }
+        .background { Color.clear.sheet(isPresented: showsModelNews) { ModelNewsSheet() } }
         .alert(store.alert ?? "", isPresented: Binding(get: { store.alert != nil }, set: { if !$0 { store.alert = nil } })) {
             Button("OK") {}
                 .tint(AgenticiousStyle.lime)
         }
         .onAppear(perform: launchFromCommandLine)
+    }
+
+    /// New models wait while the Summon window or the welcome guide is open, then show.
+    private var showsModelNews: Binding<Bool> {
+        Binding(get: { !modelNews.pending.isEmpty && store.composer == nil && !clients.isShowingOnboarding },
+                set: { if !$0 { modelNews.pending = [] } })
     }
 
     @ViewBuilder
@@ -76,8 +84,9 @@ struct MainView: View {
         guard let task = options.task else { return }
 
         let project = options.directory.map { store.addFavorite($0) } ?? .none
+        let menu = ModelCatalog.menu(for: options.agent)
         let model = options.model.map { id in
-            ModelCatalog.models(for: options.agent).first { $0.id == id } ?? ModelChoice(id: id, name: id, efforts: [], defaultEffort: nil)
+            menu.launchChoice(menu.all.first { $0.id == id } ?? ModelChoice(id: id, name: id, efforts: [], defaultEffort: nil))
         }
         _ = try? store.launch(task: task, agent: options.agent, model: model, effort: options.effort, project: project)
     }
@@ -213,7 +222,7 @@ private struct ProjectHeader: View {
                         .rotationEffect(.degrees(isCollapsed ? 0 : 90))
                         .frame(width: 12)
                         .opacity(group.sessions.isEmpty ? 0 : 1)
-                    Label(group.project.name, systemImage: group.project.symbol)
+                    ProjectLabel(project: group.project)
                         .scaledFont(.callout.weight(.semibold))
                         .lineLimit(1)
                     if !group.sessions.isEmpty {
@@ -229,7 +238,7 @@ private struct ProjectHeader: View {
 
             Spacer()
 
-            Button("Summon agent", systemImage: "plus") { store.composer = Composer(project: group.project, isProjectFixed: true) }
+            Button("Summon agent", systemImage: "plus") { store.composer = Composer(project: group.project) }
                 .fixedSize()
                 .buttonStyle(AgenticiousButtonStyle(isCompact: true))
                 .help("Summon an agent in \(group.project.name)")
@@ -397,7 +406,7 @@ private struct OverviewView: View {
                 ForEach(store.visibleProjectGroups.filter { !$0.sessions.isEmpty }) { group in
                     VStack(alignment: .leading, spacing: 14) {
                         HStack {
-                            Label(group.project.name, systemImage: group.project.symbol)
+                            ProjectLabel(project: group.project, iconSize: 20)
                                 .scaledFont(.title3.bold())
                             Rectangle().fill(AgenticiousStyle.violet.opacity(0.25)).frame(height: 1)
                             Text("\(group.sessions.count) AGENTS")

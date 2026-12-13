@@ -1,6 +1,67 @@
 import XCTest
 @testable import Agenticious
 
+final class ModelCatalogTests: XCTestCase {
+    private func codexModel(_ slug: String, _ name: String, priority: Int, visibility: String = "list") -> [String: Any] {
+        ["slug": slug, "display_name": name, "priority": priority, "visibility": visibility,
+         "supported_reasoning_levels": [["effort": "low"], ["effort": "high"]], "default_reasoning_level": "low"]
+    }
+
+    func testVersionsComeFromModelIDs() {
+        XCTAssertEqual(ModelCatalog.claudeVersion("claude-opus-4-6")?.1, [4, 6])
+        XCTAssertEqual(ModelCatalog.claudeVersion("claude-haiku-4-5-20251001")?.1, [4, 5])
+        XCTAssertEqual(ModelCatalog.claudeVersion("claude-fable-5")?.0, "fable")
+        XCTAssertNil(ModelCatalog.claudeVersion("claude-3-5-sonnet-20241022"))
+        XCTAssertNil(ModelCatalog.claudeVersion("claude-fable-5-2[1m]"))
+        XCTAssertEqual(ModelCatalog.codexVersion("gpt-6.2-sol")?.0, "sol")
+        XCTAssertEqual(ModelCatalog.codexVersion("gpt-6.2-sol")?.1, [6, 2])
+        XCTAssertNil(ModelCatalog.codexVersion("codex-auto-review"))
+    }
+
+    func testClaudeOffersEachFamilysNewestAndEveryVersion() {
+        let menu = ModelCatalog.claudeMenu(config: ["additionalModelCostsCache": [
+            "claude-opus-4-5-20251101": [:], "claude-opus-4-5": [:], "claude-opus-5-5": [:], "claude-opus-4-6": [:],
+            "claude-haiku-5-5": [:], "unrelated": [:],
+        ]])
+        XCTAssertEqual(menu.latest.map(\.id), ["", "fable", "opus", "sonnet", "haiku"])
+        XCTAssertEqual(menu.latest.map(\.version), [nil, nil, "5.5", nil, "5.5"])
+        let opus = menu.families.first { $0.id == "opus" }!
+        XCTAssertEqual(opus.versions.map(\.id), ["claude-opus-5-5", "claude-opus-4-6", "claude-opus-4-5"])
+        XCTAssertEqual(opus.versions.map(\.name), ["Opus 5.5", "Opus 4.6", "Opus 4.5"])
+        // The alias is a model id Claude Code accepts, so it starts as is.
+        XCTAssertEqual(menu.launchChoice(opus.newest).id, "opus")
+        XCTAssertTrue(menu.isLatest(opus.newest))
+        XCTAssertFalse(menu.isLatest(opus.versions[1]))
+    }
+
+    func testWithoutClaudesListTheFamiliesAreStillOffered() {
+        let menu = ModelCatalog.claudeMenu(config: [:])
+        XCTAssertEqual(menu.latest.map(\.name), ["Default", "Fable", "Opus", "Sonnet", "Haiku"])
+        XCTAssertTrue(menu.families.allSatisfy { $0.versions.isEmpty })
+    }
+
+    func testCodexFamiliesStartTheirNewestModel() {
+        let menu = ModelCatalog.codexMenu(cache: ["models": [
+            codexModel("gpt-6.2-sol", "GPT-6.2-Sol", priority: 2),
+            codexModel("gpt-6.3-astra", "GPT-6.3-Astra", priority: 1),
+            codexModel("gpt-6-sol", "GPT-6-Sol", priority: 5),
+            codexModel("gpt-6.2-astra", "GPT-6.2-Astra", priority: 3),
+            codexModel("odd-model", "Odd", priority: 4),
+            codexModel("gpt-reserve", "Reserve", priority: 0, visibility: "hide"),
+        ]])
+        XCTAssertEqual(menu.latest.map(\.name), ["Default", "Astra", "Sol", "Odd"])
+        XCTAssertEqual(menu.latest.map(\.version), [nil, "6.3", "6.2", nil])
+        let sol = menu.families.first { $0.newest.name == "Sol" }!
+        XCTAssertEqual(sol.versions.map(\.id), ["gpt-6.2-sol", "gpt-6-sol"])
+        XCTAssertEqual(menu.launchChoice(sol.newest).id, "gpt-6.2-sol", "Codex is started with a real model id")
+        XCTAssertEqual(sol.newest.efforts, ["low", "high"])
+        XCTAssertEqual(menu.launchChoice(sol.versions[1]).id, "gpt-6-sol")
+        XCTAssertEqual(menu.launchChoice(menu.latest[3]).id, "odd-model")
+        XCTAssertNil(menu.all.first { $0.id == "gpt-reserve" }, "Models Codex hides aren't offered")
+        XCTAssertEqual(ModelCatalog.codexMenu(cache: nil).latest.map(\.name), ["Default"])
+    }
+}
+
 final class ModelNewsTests: XCTestCase {
     private var defaults: UserDefaults!
 
@@ -9,50 +70,38 @@ final class ModelNewsTests: XCTestCase {
         defaults.removePersistentDomain(forName: "ModelNewsTests")
     }
 
-    func testClaudeVersionsComeFromModelIDs() {
-        XCTAssertEqual(ModelNews.claudeVersion("claude-opus-4-6")?.1, [4, 6])
-        XCTAssertEqual(ModelNews.claudeVersion("claude-haiku-4-5-20251001")?.1, [4, 5])
-        XCTAssertEqual(ModelNews.claudeVersion("claude-fable-5")?.0, "fable")
-        XCTAssertEqual(ModelNews.claudeVersion("claude-fable-5")?.1, [5])
-        XCTAssertNil(ModelNews.claudeVersion("claude-3-5-sonnet-20241022"))
-        XCTAssertNil(ModelNews.claudeVersion("claude-fable-5-2[1m]"))
-        XCTAssertNil(ModelNews.claudeVersion("gpt-6-sol"))
+    private func release(_ family: String, _ version: String, agent: AgentKind = .claude) -> ModelRelease {
+        let pickerID = agent == .claude ? family : "newest:\(family)"
+        let name = agent == .claude ? "\(family.capitalized) \(version)" : "GPT-\(version)-\(family.capitalized)"
+        return ModelRelease(key: "\(pickerID)@\(version)", pickerID: pickerID, name: name, family: family.capitalized)
     }
 
-    func testEveryClaudeVersionIsListedOldestFirstInEachFamily() {
-        let config: [String: Any] = ["additionalModelCostsCache": [
-            "claude-fable-5": [:], "claude-fable-5-2": [:], "claude-fable-5-1": [:],
-            "claude-opus-4-5-20251101": [:], "claude-opus-4-6": [:],
-            "claude-haiku-5-5": [:], "unrelated": [:],
-        ]]
-        XCTAssertEqual(ModelNews.claudeReleases(config: config).map(\.key),
-                       ["fable-5", "fable-5.1", "fable-5.2", "opus-4.5", "opus-4.6", "haiku-5.5"])
-        XCTAssertEqual(ModelNews.claudeReleases(config: config).last, ModelRelease(key: "haiku-5.5", pickerID: "haiku", name: "Haiku 5.5"))
-        XCTAssertEqual(ModelNews.claudeReleases(config: [:]), [])
+    func testReleasesListEveryVersionOldestFirstUnderItsFamily() {
+        let menu = ModelCatalog.claudeMenu(config: ["additionalModelCostsCache": ["claude-opus-4-6": [:], "claude-opus-5-5": [:]]])
+        XCTAssertEqual(ModelNews.releases(in: menu), [release("opus", "4.6"), release("opus", "5.5")])
     }
 
     @MainActor
     func testTheFirstLookIsQuietAndLaterAdditionsAreNews() {
-        var offered = [ModelRelease(key: "gpt-6.2-astra", pickerID: "gpt-6.2-astra", name: "GPT-6.2-Astra")]
-        var announced: [String] = []
+        var offered = [release("astra", "6.2", agent: .codex)]
         let news = ModelNews(defaults: defaults) { $0 == .codex ? offered : [] }
         news.agents = { [.codex, .claude] }
-        news.announce = { message, _ in announced.append(message) }
 
         news.check()
-        XCTAssertEqual(announced, [])
+        XCTAssertEqual(news.pending, [])
         XCTAssertNil(news.fresh[.codex])
 
-        offered.append(ModelRelease(key: "gpt-6.3-astra", pickerID: "gpt-6.3-astra", name: "GPT-6.3-Astra"))
+        offered.append(release("astra", "6.3", agent: .codex))
         news.check()
-        XCTAssertEqual(announced, ["Codex has a new model: GPT-6.3-Astra. Choose it under Model when you summon an agent."])
-        XCTAssertEqual(news.fresh[.codex], ["gpt-6.3-astra": "GPT-6.3-Astra"])
+        XCTAssertEqual(news.pending, [ModelNewsItem(agent: .codex, release: release("astra", "6.3", agent: .codex))])
+        XCTAssertEqual(news.fresh[.codex], ["newest:astra": "GPT-6.3-Astra"])
 
+        news.pending = []
         news.check()
-        XCTAssertEqual(announced.count, 1, "The same model is news once")
+        XCTAssertEqual(news.pending, [], "The same model is news once")
 
         let reopened = ModelNews(defaults: defaults) { _ in [] }
-        XCTAssertEqual(reopened.fresh[.codex], ["gpt-6.3-astra": "GPT-6.3-Astra"], "New stays until the list is looked at")
+        XCTAssertEqual(reopened.fresh[.codex], ["newest:astra": "GPT-6.3-Astra"], "New stays until the list is looked at")
         reopened.markSeen(.codex)
         XCTAssertNil(reopened.fresh[.codex])
         XCTAssertNil(ModelNews(defaults: defaults) { _ in [] }.fresh[.codex])
@@ -61,41 +110,39 @@ final class ModelNewsTests: XCTestCase {
     @MainActor
     func testAMissingListIsNotTheFirstLook() {
         var offered: [ModelRelease] = []
-        var announced: [String] = []
         let news = ModelNews(defaults: defaults) { _ in offered }
         news.agents = { [.claude] }
-        news.announce = { message, _ in announced.append(message) }
 
         news.check()
-        offered = [ModelRelease(key: "opus-5.5", pickerID: "opus", name: "Opus 5.5")]
+        offered = [release("opus", "5.5")]
         news.check()
-        XCTAssertEqual(announced, [], "Models already there when the list first appears aren't news")
+        XCTAssertEqual(news.pending, [], "Models already there when the list first appears aren't news")
 
-        offered.append(ModelRelease(key: "opus-5.6", pickerID: "opus", name: "Opus 5.6"))
-        offered.append(ModelRelease(key: "sonnet-5.6", pickerID: "sonnet", name: "Sonnet 5.6"))
+        offered += [release("opus", "5.6"), release("sonnet", "5.6")]
         news.check()
-        XCTAssertEqual(announced, ["Claude Code has new models: Opus 5.6 and Sonnet 5.6. Choose Opus or Sonnet under Model to use them."])
+        XCTAssertEqual(news.pending.map(\.release.name), ["Opus 5.6", "Sonnet 5.6"])
+        XCTAssertEqual(news.pending.map(\.release.family), ["Opus", "Sonnet"])
         XCTAssertEqual(news.fresh[.claude], ["opus": "Opus 5.6", "sonnet": "Sonnet 5.6"])
     }
 
     @MainActor
     func testOnlyAFamilysNewestVersionIsNewsAndOlderOnesNeverAre() {
-        var offered = [ModelRelease(key: "opus-5", pickerID: "opus", name: "Opus 5"),
-                       ModelRelease(key: "opus-5.5", pickerID: "opus", name: "Opus 5.5")]
-        var announced: [String] = []
+        var offered = [release("opus", "5"), release("opus", "5.5")]
         let news = ModelNews(defaults: defaults) { _ in offered }
         news.agents = { [.claude] }
-        news.announce = { message, _ in announced.append(message) }
         news.check()
 
         offered.removeLast()
         news.check()
-        XCTAssertEqual(announced, [], "Falling back to a version already seen isn't news")
+        XCTAssertEqual(news.pending, [], "Falling back to a version already seen isn't news")
 
-        offered += [ModelRelease(key: "opus-5.6", pickerID: "opus", name: "Opus 5.6"),
-                    ModelRelease(key: "opus-5.7", pickerID: "opus", name: "Opus 5.7")]
+        offered += [release("opus", "5.6"), release("opus", "5.7")]
         news.check()
-        XCTAssertEqual(announced, ["Claude Code has a new model: Opus 5.7. Choose Opus under Model to use it."])
+        XCTAssertEqual(news.pending.map(\.release.name), ["Opus 5.7"])
+
+        offered.append(release("opus", "5.8"))
+        news.check()
+        XCTAssertEqual(news.pending.map(\.release.name), ["Opus 5.8"], "A newer version replaces the one not yet seen")
     }
 
     @MainActor

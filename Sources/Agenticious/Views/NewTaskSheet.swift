@@ -16,8 +16,6 @@ struct NewTaskSheet: View {
     private let restoreTemplate: Bool
     /// Set in the floating Summon window, which isn't a SwiftUI presentation: `dismiss` has nothing to end there.
     private let host: SummonWindowHost?
-    /// Opened from a project's own button: the title names that project instead of offering a choice.
-    private let projectIsFixed: Bool
 
     @AppStorage("lastAgent") private var agent: AgentKind = .claude
     @AppStorage("claudeModel") private var claudeModel = ""
@@ -38,15 +36,19 @@ struct NewTaskSheet: View {
     @State private var launchError: String?
     @State private var images: [PastedImage] = []
     @State private var pasteMonitor: Any?
-    @State private var catalog: [AgentKind: [ModelChoice]]
+    @State private var catalog: [AgentKind: ModelMenu]
+    @State private var showingAllVersions = false
+    @State private var contentHeight: CGFloat = 0
+    @State private var visibleHeight: CGFloat = 0
+    @State private var taskInputExtra: CGFloat = 0
+    @State private var taskInputHeight: CGFloat = 0
 
-    init(project: Project, template: TaskTemplate? = nil, host: SummonWindowHost? = nil, projectIsFixed: Bool = false) {
+    init(project: Project, template: TaskTemplate? = nil, host: SummonWindowHost? = nil) {
         restoreTemplate = template == nil
         self.host = host
-        self.projectIsFixed = projectIsFixed
         _project = State(initialValue: project)
         _template = State(initialValue: template ?? .custom)
-        _catalog = State(initialValue: Dictionary(uniqueKeysWithValues: AgentKind.allCases.map { ($0, ModelCatalog.models(for: $0)) }))
+        _catalog = State(initialValue: Dictionary(uniqueKeysWithValues: AgentKind.allCases.map { ($0, ModelCatalog.menu(for: $0)) }))
     }
 
     var body: some View {
@@ -68,7 +70,11 @@ struct NewTaskSheet: View {
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 24)
+                .background { heightReader { contentHeight = $0 } }
             }
+            .background { heightReader { visibleHeight = $0 } }
+            .onChange(of: contentHeight) { growTaskInput() }
+            .onChange(of: visibleHeight) { growTaskInput() }
             footer
         }
         .frame(width: min(1080, screen.width - 80), height: min(920, screen.height - 100))
@@ -119,7 +125,7 @@ struct NewTaskSheet: View {
                 .scaledFrame(width: 44, height: 44)
                 .background(AgenticiousStyle.lime.opacity(0.1), in: RoundedRectangle(cornerRadius: 16))
             VStack(alignment: .leading, spacing: 5) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                HStack(alignment: .center, spacing: 8) {
                     Text(project.path == nil ? "Summon an agent ·" : "Summon an agent for")
                         .layoutPriority(1)
                     projectTitle
@@ -140,51 +146,65 @@ struct NewTaskSheet: View {
         .background(AgenticiousStyle.panel)
     }
 
-    /// Opened from a project's own button, the project is already chosen. Elsewhere (⌘N, a shortcut) it can change here.
-    @ViewBuilder
+    /// The project, in the title; clicking it picks another one.
     private var projectTitle: some View {
-        let name = Text(project.name).foregroundStyle(AgenticiousStyle.lime).truncationMode(.middle)
-        if projectIsFixed {
-            name.accessibilityLabel("Project: " + project.name)
-        } else {
-            Button { showingProjects.toggle() } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    name
-                    Image(systemName: "chevron.down")
-                        .scaledFont(.system(size: 14, weight: .bold))
-                        .foregroundStyle(AgenticiousStyle.lime.opacity(0.8))
-                }
-                .contentShape(Rectangle())
+        Button { showingProjects.toggle() } label: {
+            HStack(alignment: .center, spacing: 8) {
+                if project.path != nil { ProjectSymbol(project: project, size: 26) }
+                Text(project.name).foregroundStyle(AgenticiousStyle.lime).truncationMode(.middle)
+                Image(systemName: "chevron.down")
+                    .scaledFont(.system(size: 14, weight: .bold))
+                    .foregroundStyle(AgenticiousStyle.lime.opacity(0.8))
             }
-            .buttonStyle(.plain)
-            .help("Change the project this agent works in")
-            .accessibilityLabel("Project")
-            .accessibilityValue(project.name)
-            .popover(isPresented: $showingProjects, arrowEdge: .bottom) {
-                DropdownList(title: "Choose a project", width: 360, height: projectListHeight) {
-                    ForEach(projectChoices) { choice in
-                        DropdownRow(title: choice.name, detail: choice.path.map { URL(fileURLWithPath: $0).deletingLastPathComponent().path }
-                                        ?? "Ideas without a codebase",
-                                    symbol: choice.symbol, isSelected: project == choice) {
-                            project = choice
-                            showingProjects = false
-                        }
-                        .help(choice.path ?? "Run from your home folder")
-                    }
-                    Divider().padding(.vertical, 4)
-                    DropdownRow(title: "Choose a folder…", symbol: "folder.badge.plus", isSelected: false) {
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Change the project this agent works in")
+        .accessibilityLabel("Project")
+        .accessibilityValue(project.name)
+        .popover(isPresented: $showingProjects, arrowEdge: .bottom) {
+            DropdownList(title: "Choose a project", width: 360) {
+                ForEach(projectChoices) { choice in
+                    DropdownRow(title: choice.name, detail: choice.path.map { URL(fileURLWithPath: $0).deletingLastPathComponent().path }
+                                    ?? "Ideas without a codebase",
+                                project: choice, isSelected: project == choice) {
+                        project = choice
                         showingProjects = false
-                        addFolder()
                     }
+                    .help(choice.path ?? "Run from your home folder")
+                }
+                Divider().padding(.vertical, 4)
+                DropdownRow(title: "Choose a folder…", symbol: "folder.badge.plus", isSelected: false) {
+                    showingProjects = false
+                    addFolder()
                 }
             }
+        }
+    }
+
+    /// Task input takes whatever room the sheet has left below its fields, so there's no empty band at the bottom.
+    /// It gives the room back when something else needs it (an image, a longer task, a larger text size).
+    /// Grown from the box's real height, which long text can push past its minimum.
+    private func growTaskInput() {
+        let spare = visibleHeight - contentHeight
+        guard visibleHeight > 0, taskInputHeight > 0, abs(spare) > 1 else { return }
+        taskInputExtra = max(0, taskInputHeight + spare - 100)
+    }
+
+    private func heightReader(_ update: @escaping (CGFloat) -> Void) -> some View {
+        GeometryReader { proxy in
+            Color.clear
+                .onAppear { update(proxy.size.height) }
+                .onChange(of: proxy.size.height) { _, height in update(height) }
         }
     }
 
     private var missionFields: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Task input").scaledFont(.headline)
-            SnippetEditor(text: $task, minHeight: 100, focusOnAppear: true, replacements: taskReplacements.eraseToAnyPublisher())
+            SnippetEditor(text: $task, minHeight: 100 + taskInputExtra, maxHeight: max(320, 100 + taskInputExtra),
+                          focusOnAppear: true, replacements: taskReplacements.eraseToAnyPublisher())
+                .background { heightReader { taskInputHeight = $0 } }
                 .accessibilityLabel("Task input")
             Text("Describe the task and any context. Type ``` for a code snippet.")
                 .scaledFont(.caption).foregroundStyle(.secondary)
@@ -257,21 +277,65 @@ struct NewTaskSheet: View {
     private var modelPicker: some View {
         // The agent whose list is open: the click that closes it may be the one switching agents.
         let shown = agent
-        return SummonDropdown(symbol: "cpu", caption: "MODEL", value: selectedModel.name,
-                       badge: newModels.isEmpty ? nil : "NEW", isPresented: $showingModels) {
-            DropdownList(title: "Choose a model", width: 360, height: modelListHeight) {
-                ForEach(models) { model in
-                    DropdownRow(title: model.name, detail: newModels[model.id].flatMap { $0 == model.name ? nil : "Now runs \($0)" },
-                                badge: newModels[model.id] == nil ? nil : "NEW",
-                                isSelected: selectedModel.id == model.id) {
-                        modelSelection.wrappedValue = model.id
-                        showingModels = false
-                    }
-                }
+        return SummonDropdown(symbol: "cpu", caption: "MODEL", value: modelValue.name, note: modelValue.note,
+                              badge: newModels.isEmpty ? nil : "NEW", isPresented: $showingModels) {
+            DropdownList(title: showingAllVersions ? "Every version" : "Choose a model", width: 360) {
+                if showingAllVersions { allVersions } else { newestModels }
             }
-            .onDisappear { modelNews.markSeen(shown) }
+            .onDisappear {
+                modelNews.markSeen(shown)
+                showingAllVersions = false
+            }
         }
         .help(newModels.isEmpty ? "" : "New: " + newModels.values.sorted().joined(separator: ", "))
+    }
+
+    /// "Opus 5.5 · newest", or a version picked on its own.
+    private var modelValue: (name: String, note: String?) {
+        let model = selectedModel
+        if model.isDefault { return (model.name, nil) }
+        guard menu.isLatest(model) else { return (model.name, "this version") }
+        return (model.version.map { "\(model.name) \($0)" } ?? model.name, "newest")
+    }
+
+    /// Default and one choice per family, each always running that family's newest version.
+    @ViewBuilder
+    private var newestModels: some View {
+        Text("Always the newest version").scaledFont(.caption).foregroundStyle(.secondary).padding(.horizontal, 8)
+        ForEach(menu.latest) { model in
+            DropdownRow(title: model.name, detail: newModels[model.id].flatMap { $0 == model.name ? nil : "Now runs \($0)" },
+                        trailing: model.version, badge: newModels[model.id] == nil ? nil : "NEW",
+                        isSelected: selectedModel.id == model.id) { pickModel(model) }
+                .help(model.isDefault ? "Whatever \(agent.displayName) is set to use on its own." : "")
+        }
+        if !menu.isLatest(selectedModel) {
+            DropdownRow(title: selectedModel.name, detail: "This version only", isSelected: true) { pickModel(selectedModel) }
+        }
+        if !menu.families.flatMap(\.versions).isEmpty {
+            Divider().padding(.vertical, 4)
+            DropdownRow(title: "Use a different version…", symbol: "clock.arrow.circlepath", showsChevron: true, isSelected: false) {
+                showingAllVersions = true
+            }
+        }
+    }
+
+    /// Every version, grouped by family and newest first. Picking one keeps it until you choose another.
+    @ViewBuilder
+    private var allVersions: some View {
+        DropdownRow(title: "Back to newest versions", symbol: "chevron.left", isSelected: false) { showingAllVersions = false }
+        ForEach(menu.families.filter { !$0.versions.isEmpty }) { family in
+            Text(family.newest.name.uppercased())
+                .scaledFont(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.secondary)
+                .padding(.horizontal, 10).padding(.top, 8)
+            ForEach(family.versions) { model in
+                DropdownRow(title: model.name, isSelected: selectedModel.id == model.id) { pickModel(model) }
+            }
+        }
+    }
+
+    private func pickModel(_ model: ModelChoice) {
+        modelSelection.wrappedValue = model.id
+        showingModels = false
     }
 
     /// What the model news marks "New" for this agent. A Codex model's note is its own name, so the row doesn't repeat it.
@@ -368,17 +432,10 @@ struct NewTaskSheet: View {
         return choices
     }
 
-    private var models: [ModelChoice] { catalog[agent] ?? [] }
+    private var menu: ModelMenu { catalog[agent] ?? ModelCatalog.menu(for: agent) }
+    private var models: [ModelChoice] { menu.all }
 
-    /// Each project is two lines; past a screenful the list scrolls instead of running off the screen.
-    private var projectListHeight: CGFloat {
-        min(CGFloat(projectChoices.count + 1) * 56 * textScale + 70, 440)
-    }
 
-    /// The heading and each model are one 16 pt line inside fixed padding, so only that line grows with the text.
-    private var modelListHeight: CGFloat {
-        min(CGFloat(models.count * 40 + 60) + CGFloat(models.count + 1) * 16 * (textScale - 1), 380)
-    }
 
     /// Remembered per agent. A model that's no longer offered falls back to Default.
     private var selectedModel: ModelChoice {
@@ -435,7 +492,7 @@ struct NewTaskSheet: View {
                 task: prompt.title,
                 prompt: prompt.instructions,
                 agent: agent,
-                model: selectedModel.isDefault ? nil : selectedModel,
+                model: selectedModel.isDefault ? nil : menu.launchChoice(selectedModel),
                 effort: selectedEffort.isEmpty ? nil : selectedEffort,
                 project: project,
                 isolated: offersWorktree && useWorktree,
@@ -542,6 +599,7 @@ private struct SummonDropdown<List: View>: View {
     let symbol: String
     let caption: String
     let value: String
+    var note: String?
     var badge: String?
     @Binding var isPresented: Bool
     @ViewBuilder let list: () -> List
@@ -556,7 +614,10 @@ private struct SummonDropdown<List: View>: View {
                         Text(caption).scaledFont(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.secondary)
                         if let badge { NewBadge(text: badge) }
                     }
-                    Text(value).scaledFont(.callout.weight(.semibold)).lineLimit(1)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(value).scaledFont(.callout.weight(.semibold)).lineLimit(1)
+                        if let note { Text(note).scaledFont(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                    }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.up.chevron.down").scaledFont(.caption).foregroundStyle(AgenticiousStyle.violet)
@@ -571,26 +632,35 @@ private struct SummonDropdown<List: View>: View {
         .buttonStyle(.plain)
         .popover(isPresented: $isPresented, arrowEdge: .bottom, content: list)
         .accessibilityLabel(caption.capitalized)
-        .accessibilityValue(value)
+        .accessibilityValue(note.map { value + ", " + $0 } ?? value)
     }
 }
 
+/// A popover list as tall as its rows, scrolling only past `maxHeight`.
 private struct DropdownList<Rows: View>: View {
     let title: String
     let width: CGFloat
-    var height: CGFloat?
+    var maxHeight: CGFloat = 440
     @ViewBuilder let rows: () -> Rows
+    @State private var contentHeight: CGFloat?
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(title).scaledFont(.headline).padding(8)
                 rows()
-            }.padding(8)
+            }
+            .padding(8)
+            .background {
+                GeometryReader { proxy in
+                    Color.clear
+                        .onAppear { contentHeight = proxy.size.height }
+                        .onChange(of: proxy.size.height) { _, height in contentHeight = height }
+                }
+            }
         }
-        .frame(width: width)
-        .frame(height: height)
-        .fixedSize(horizontal: false, vertical: height == nil)
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(width: width, height: min(contentHeight ?? maxHeight, maxHeight))
         .background(AgenticiousStyle.panel)
     }
 }
@@ -599,31 +669,52 @@ private struct DropdownRow: View {
     let title: String
     var detail: String?
     var symbol: String?
+    /// Shows this project's own icon, or its symbol, where `symbol` would go.
+    var project: Project?
+    var trailing: String?
     var badge: String?
+    var showsChevron = false
     let isSelected: Bool
     let action: () -> Void
+    @State private var isHovered = false
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                if let symbol { Image(systemName: symbol).foregroundStyle(AgenticiousStyle.violet).scaledFrame(width: 18) }
+                if let project {
+                    ProjectSymbol(project: project, size: 18).foregroundStyle(accent).scaledFrame(width: 18)
+                } else if let symbol {
+                    Image(systemName: symbol).foregroundStyle(accent).scaledFrame(width: 18)
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(title).lineLimit(1)
                         if let badge { NewBadge(text: badge) }
                     }
                     if let detail {
-                        Text(detail).scaledFont(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                        Text(detail).scaledFont(.caption).foregroundStyle(secondary).lineLimit(1).truncationMode(.middle)
                     }
                 }
                 Spacer(minLength: 8)
-                if isSelected { Image(systemName: "checkmark").foregroundStyle(AgenticiousStyle.lime) }
+                if let trailing { Text(trailing).scaledFont(.callout.monospacedDigit()).foregroundStyle(secondary) }
+                if showsChevron { Image(systemName: "chevron.right").foregroundStyle(secondary) }
+                Image(systemName: "checkmark").foregroundStyle(AgenticiousStyle.lime).opacity(isSelected ? 1 : 0)
             }
-            .padding(10).contentShape(Rectangle())
+            .foregroundStyle(isHovered ? AgenticiousStyle.lime : Color.primary)
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // The whole line lights up under the pointer, edge to edge.
+            .background(AgenticiousStyle.lime.opacity(isHovered ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(AgenticiousStyle.lime.opacity(isHovered ? 0.5 : 0)))
+            .contentShape(RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
+
+    private var accent: Color { isHovered ? AgenticiousStyle.lime : AgenticiousStyle.violet }
+    private var secondary: Color { isHovered ? AgenticiousStyle.lime.opacity(0.75) : Color.secondary }
 }
 
 private struct NewBadge: View {

@@ -2,15 +2,24 @@ import Foundation
 
 /// A model a coding agent offers, as far as news about it goes.
 struct ModelRelease: Hashable {
-    /// What's remembered as already seen: a Codex model, or a Claude family at one version.
+    /// What's remembered as already seen: a family at one version.
     let key: String
-    /// The Summon sheet's model row it shows up under.
+    /// The Summon window's row that always runs this family's newest version.
     let pickerID: String
     let name: String
+    let family: String
 }
 
-/// Notices models the coding agents you use have just added, tells you once, and marks them "New" in the
-/// Summon sheet until you've looked at that agent's models. The agents fetch their model lists themselves
+/// A new model to tell someone about, and which agent has it.
+struct ModelNewsItem: Identifiable, Hashable {
+    let agent: AgentKind
+    let release: ModelRelease
+
+    var id: String { agent.rawValue + "." + release.key }
+}
+
+/// Notices models the coding agents you use have just added, tells you once in a pop-up, and marks them "New" in
+/// the Summon sheet until you've looked at that agent's models. The agents fetch their model lists themselves
 /// when they run; this only reads what they saved.
 @MainActor
 final class ModelNews: ObservableObject {
@@ -18,7 +27,8 @@ final class ModelNews: ObservableObject {
     @Published private(set) var fresh: [AgentKind: [String: String]] = [:]
     private(set) var lastChecked: Date?
     var agents: () -> [AgentKind] = { AgentKind.allCases }
-    var announce: (_ message: String, _ id: String) -> Void = { _, _ in }
+    /// What the pop-up shows, until it's dismissed. Checks only run while the app is in front, so it's seen there.
+    @Published var pending: [ModelNewsItem] = []
     private let defaults: UserDefaults
     private let releases: (AgentKind) -> [ModelRelease]
 
@@ -47,7 +57,8 @@ final class ModelNews: ObservableObject {
             var marked = fresh[agent] ?? [:]
             for release in added { marked[release.pickerID] = release.name }
             setFresh(marked, for: agent)
-            announce(Self.message(agent: agent, added: added), "models.\(agent.rawValue).\(added.map(\.key).joined(separator: ","))")
+            let items = added.map { ModelNewsItem(agent: agent, release: $0) }
+            pending = pending.filter { item in !items.contains { $0.agent == item.agent && $0.release.pickerID == item.release.pickerID } } + items
         }
     }
 
@@ -62,7 +73,7 @@ final class ModelNews: ObservableObject {
         if marked.isEmpty { defaults.removeObject(forKey: Self.freshKey(agent)) } else { defaults.set(marked, forKey: Self.freshKey(agent)) }
     }
 
-    private static func knownKey(_ agent: AgentKind) -> String { "knownModels.\(agent.rawValue)" }
+    private static func knownKey(_ agent: AgentKind) -> String { "knownModelVersions.\(agent.rawValue)" }
     private static func freshKey(_ agent: AgentKind) -> String { "newModels.\(agent.rawValue)" }
 
     /// The first look only remembers what's there: models you already had aren't news.
@@ -71,64 +82,18 @@ final class ModelNews: ObservableObject {
         return current.filter { !known.contains($0.key) }
     }
 
-    nonisolated static func message(agent: AgentKind, added: [ModelRelease]) -> String {
-        let names = added.map(\.name)
-        let list = names.count == 1 ? names[0] : names.dropLast().joined(separator: ", ") + " and " + names[names.count - 1]
-        let (what, it) = names.count == 1 ? ("a new model", "it") : ("new models", "them")
-        switch agent {
-        case .codex:
-            return "Codex has \(what): \(list). Choose \(it) under Model when you summon an agent."
-        case .claude:
-            let families = Set(added.map(\.pickerID)).sorted().map(\.capitalized).joined(separator: " or ")
-            return "Claude Code has \(what): \(list). Choose \(families) under Model to use \(it)."
-        }
-    }
-
     // MARK: - Reading what the agents saved
 
     nonisolated static func releases(for agent: AgentKind) -> [ModelRelease] {
-        switch agent {
-        case .codex:
-            return ModelCatalog.models(for: .codex).filter { !$0.isDefault }.map { ModelRelease(key: $0.id, pickerID: $0.id, name: $0.name) }
-        case .claude:
-            guard let data = try? Data(contentsOf: claudeConfig),
-                  let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return [] }
-            return claudeReleases(config: object)
-        }
+        releases(in: ModelCatalog.menu(for: agent))
     }
 
-    /// Claude Code's own settings file, next to `.claude` unless `CLAUDE_CONFIG_DIR` moves both.
-    nonisolated static var claudeConfig: URL {
-        if let directory = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"] {
-            return URL(fileURLWithPath: directory).appendingPathComponent(".claude.json")
-        }
-        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude.json")
-    }
-
-    /// Claude Code keeps the price of every model it can run, keyed by model id. Every version is listed, oldest
-    /// first within each family, so all are remembered; the newest is the one its alias (Opus, Sonnet, …) runs.
-    nonisolated static func claudeReleases(config: [String: Any]) -> [ModelRelease] {
-        guard let prices = config["additionalModelCostsCache"] as? [String: Any] else { return [] }
-        var versions: [String: Set<[Int]>] = [:]
-        for id in prices.keys {
-            guard let (family, version) = claudeVersion(id) else { continue }
-            versions[family, default: []].insert(version)
-        }
-        return ModelCatalog.claudeFamilies.flatMap { family in
-            (versions[family] ?? []).sorted { $0.lexicographicallyPrecedes($1) }.map { version in
-                let number = version.map(String.init).joined(separator: ".")
-                return ModelRelease(key: "\(family)-\(number)", pickerID: family, name: "\(family.capitalized) \(number)")
+    /// Every version, oldest first within its family, so all are remembered and the newest comes last.
+    nonisolated static func releases(in menu: ModelMenu) -> [ModelRelease] {
+        menu.families.flatMap { family in
+            family.versions.reversed().map {
+                ModelRelease(key: "\(family.id)@\($0.version ?? $0.id)", pickerID: family.id, name: $0.name, family: family.newest.name)
             }
         }
-    }
-
-    /// `claude-opus-4-6` → ("opus", [4, 6]); a trailing date (`claude-haiku-4-5-20251001`) isn't part of the version.
-    nonisolated static func claudeVersion(_ id: String) -> (String, [Int])? {
-        var parts = id.split(separator: "-").map(String.init)
-        guard parts.count >= 3, parts[0] == "claude", ModelCatalog.claudeFamilies.contains(parts[1]) else { return nil }
-        if let last = parts.last, last.count == 8, Int(last) != nil { parts.removeLast() }
-        let numbers = parts.dropFirst(2).map { Int($0) }
-        guard !numbers.isEmpty, numbers.count <= 2, numbers.allSatisfy({ $0 != nil && $0! < 1000 }) else { return nil }
-        return (parts[1], numbers.compactMap { $0 })
     }
 }

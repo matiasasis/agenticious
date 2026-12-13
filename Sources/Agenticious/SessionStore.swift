@@ -43,8 +43,6 @@ struct Composer: Identifiable {
     let id = UUID()
     let project: Project
     var template: TaskTemplate?
-    /// Opened from that project's own button, so the sheet doesn't offer other projects.
-    var isProjectFixed = false
 }
 
 @MainActor
@@ -104,10 +102,6 @@ final class SessionStore: ObservableObject {
         usage.agents = { clients.enabled }
         diagnostics.agents = { clients.enabled }
         modelNews.agents = { clients.enabled }
-        // Set before the first check, which may run as soon as the refresh below exists. A test store stays quiet.
-        if registersHotkeys {
-            modelNews.announce = { [notifications] message, id in notifications.announce(message, id: id) }
-        }
         // A newly enabled agent has no report yet.
         agentChoice = clients.$enabled.dropFirst().removeDuplicates().sink { _ in Task { await diagnostics.refresh() } }
         backgroundRefresh = BackgroundRefresh(jobs: [

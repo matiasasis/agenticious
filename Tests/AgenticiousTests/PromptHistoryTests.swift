@@ -70,12 +70,12 @@ final class PromptHistoryTests: XCTestCase {
     }
 
     @MainActor
-    func testTwentyAreKeptPerPresetAndFiveAreShown() {
+    func testTwentyAreKeptPerPresetAndFourAreShown() {
         let history = PromptHistory(url: url)
         for index in 1...25 { history.record("Task \(index)", for: "custom", in: .none, at: start.addingTimeInterval(Double(index))) }
         let relaunched = PromptHistory(url: url)
         XCTAssertEqual(relaunched.recent(for: "custom", in: .none, limit: .max).map(\.text), (6...25).reversed().map { "Task \($0)" })
-        XCTAssertEqual(relaunched.recent(for: "custom", in: .none).map(\.text), ["Task 25", "Task 24", "Task 23", "Task 22", "Task 21"])
+        XCTAssertEqual(relaunched.recent(for: "custom", in: .none).map(\.text), ["Task 25", "Task 24", "Task 23", "Task 22"])
     }
 
     /// The order is the order of use: a clock set back mustn't reshuffle it.
@@ -155,13 +155,14 @@ final class PromptHistoryTests: XCTestCase {
         XCTAssertFalse(age(30 * 86400).contains("ago"))
     }
 
-    func testFiveBoxesGoAcrossOrSplitIntoEvenRows() {
+    func testFourBoxesGoAcrossOrSplitIntoEvenRows() {
         let layout = RecentInputsLayout(minimumWidth: RecentInputsRow.boxWidth)
-        XCTAssertEqual(layout.columns(for: 912), 5)
-        XCTAssertEqual(layout.columns(for: 672), 3, "3 + 2, not 4 + 1")
+        XCTAssertEqual(layout.columns(for: 1032), 4)
+        XCTAssertEqual(layout.columns(for: 672), 4)
+        XCTAssertEqual(layout.columns(for: 500), 2, "2 + 2, not 3 + 1")
         XCTAssertEqual(layout.columns(for: 290), 2)
         XCTAssertEqual(layout.columns(for: 100), 1)
-        XCTAssertEqual(RecentInputsLayout(minimumWidth: RecentInputsRow.boxWidth * 1.5).columns(for: 672), 3)
+        XCTAssertEqual(RecentInputsLayout(minimumWidth: RecentInputsRow.boxWidth * 1.5).columns(for: 672), 2)
     }
 
     @MainActor
@@ -192,7 +193,7 @@ final class PromptHistoryTests: XCTestCase {
     }
 
     /// Off screen at the narrowest and usual sheet widths, at 100% and 150%: nothing is drawn outside the row's width,
-    /// a long multi-line input takes no more room than a one-line one (three lines are kept for each), and five boxes
+    /// a long multi-line input takes no more room than a one-line one (two lines are kept for each), and four boxes
     /// take at most two rows. Set RECENT_INPUTS_SNAPSHOT_DIR to keep the PNGs.
     @MainActor
     func testRowStaysWithinTheSheetAndEachBoxWithinItsLines() throws {
@@ -227,10 +228,10 @@ final class PromptHistoryTests: XCTestCase {
                 }
                 let label = "\(Int(sheet))-\(Int(scale * 100))"
                 let short = try render(["Review #123"], name: "\(label)-1-short")
-                XCTAssertEqual(try render([long], name: "\(label)-1"), short, "\(label): a long input is cut at three lines")
+                XCTAssertEqual(try render([long], name: "\(label)-1"), short, "\(label): a long input is cut at two lines")
                 _ = try render([long] + others.prefix(2), name: "\(label)-3")
-                let five = try render([long] + others, name: "\(label)-5")
-                XCTAssertLessThanOrEqual(five, short * 2, "\(label): five boxes take at most two rows")
+                let four = try render([long] + others.prefix(3), name: "\(label)-4")
+                XCTAssertLessThanOrEqual(four, short * 2, "\(label): four boxes take at most two rows")
             }
         }
     }
