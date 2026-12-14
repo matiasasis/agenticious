@@ -126,6 +126,7 @@ final class UpdateCenter: ObservableObject {
                 releases[agent] = nil
             }
         }
+        await refreshModels()
         // Every check failing (offline, say) tries again in half an hour rather than a whole interval.
         lastChecked = agents.allSatisfy({ errors[$0] != nil }) && !agents.isEmpty
             ? Date().addingTimeInterval(min(1800, interval) - interval) : Date()
@@ -136,6 +137,17 @@ final class UpdateCenter: ObservableObject {
             defaults.set(Array(announced).sorted(), forKey: Self.announcedKey)
             if announcing && !isPostponed(release) { onAvailable(release) }
         }
+    }
+
+    /// A model list an older copy of a CLI wrote leaves out what the installed one can run: ask it for its own.
+    private func refreshModels() async {
+        guard let installation = releases[.codex]?.installation,
+              FileManager.default.isExecutableFile(atPath: installation.executable) else { return }
+        let directory = directory
+        let refreshed = await Task.detached(priority: .utility) {
+            ModelCatalog.refreshCodexModels(with: installation, in: directory)
+        }.value
+        if refreshed { catalogRevision += 1 }
     }
 
     func install(_ release: ProviderRelease, in folder: String) async {
@@ -153,6 +165,7 @@ final class UpdateCenter: ObservableObject {
                 releases[agent] = ProviderRelease(installation: installed, latest: release.latest)
             }
             catalogRevision += 1
+            await refreshModels()
             onInstall()
         } catch {
             if directory == folder { errors[agent] = error.localizedDescription }

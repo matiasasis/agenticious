@@ -154,7 +154,49 @@ enum ModelCatalog {
     /// runs. Offer the ones its own picker lists.
     private static func codexMenu() -> ModelMenu {
         let cache = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/models_cache.json")
-        return codexCache.menu(cache, fallback: codexMenu(cache: nil), parse: codexMenu(cache:))
+        let shared = codexCache.menu(cache, fallback: codexMenu(cache: nil), parse: codexMenu(cache:))
+        let own = ownCodexCache.menu(ownCodexList, fallback: codexMenu(cache: nil), parse: codexMenu(cache:))
+        return newerList(shared, own)
+    }
+
+    private static let ownCodexCache = FileCache()
+
+    /// The list the installed Codex gave itself, kept by Agenticious. Every Codex on this Mac rewrites the shared
+    /// cache with its own list, so a long-running older one (another app's session) can drop newer models from it.
+    static var ownCodexList: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Agenticious/codex-models.json")
+    }
+
+    /// The list a newer Codex fetched; the shared one when they match, since it is refreshed more often.
+    static func newerList(_ shared: ModelMenu, _ own: ModelMenu) -> ModelMenu {
+        guard let ownVersion = own.listedBy, !own.families.isEmpty else { return shared }
+        guard let sharedVersion = shared.listedBy, !shared.families.isEmpty else { return own }
+        return ownVersion.compare(sharedVersion, options: .numeric) == .orderedDescending ? own : shared
+    }
+
+    /// When the menu's list came from an older Codex than the installed one, asks the installed one for its own
+    /// list and keeps it in `url`. True when a new list was kept.
+    static func refreshCodexModels(with installation: ProviderInstallation, in directory: String,
+                                   current: ModelMenu = menu(for: .codex), to url: URL = ownCodexList,
+                                   run: ProviderInstallation.Run = DiagnosticCommand.runScript) -> Bool {
+        guard installation.agent == .codex,
+              current.listedBy.map({ $0.compare(installation.version, options: .numeric) == .orderedAscending }) ?? true
+        else { return false }
+        let partial = url.appendingPathExtension("partial")
+        defer { try? FileManager.default.removeItem(at: partial) }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let result = run("exec \(shellQuoted(installation.executable)) debug models > \(shellQuoted(partial.path))", directory, 35)
+        guard result.failure == nil, result.exitCode == 0, var list = jsonObject(partial),
+              let models = list["models"] as? [[String: Any]], !models.isEmpty else { return false }
+        list["client_version"] = installation.version
+        guard let data = try? JSONSerialization.data(withJSONObject: list),
+              (try? data.write(to: url, options: .atomic)) != nil else { return false }
+        return true
+    }
+
+    private static func shellQuoted(_ text: String) -> String {
+        "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 
     static func codexMenu(cache: [String: Any]?) -> ModelMenu {

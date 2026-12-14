@@ -74,6 +74,39 @@ final class ModelCatalogTests: XCTestCase {
         XCTAssertEqual(ModelCatalog.codexMenu(cache: ["client_version": "0.178.0-alpha.1", "models": models]).listedBy, "0.178.0")
         XCTAssertFalse(ModelCatalog.codexMenu(cache: ["models": models]).mayNeedNewerCLI(than: "0.1.0"))
     }
+
+    /// A long-running older Codex (another app's session) rewrote the shared list without the newest models.
+    func testTheInstalledCodexsOwnListWinsOverAnOlderSharedOne() throws {
+        let old = ModelCatalog.codexMenu(cache: ["client_version": "0.171.0", "models": [codexModel("gpt-6.2-astra", "GPT-6.2-Astra", priority: 1)]])
+        let newer = ModelCatalog.codexMenu(cache: ["client_version": "0.177.4", "models": [codexModel("gpt-6.3-astra", "GPT-6.3-Astra", priority: 1)]])
+        XCTAssertEqual(ModelCatalog.newerList(old, newer).families.first?.newest.version, "6.3")
+        XCTAssertEqual(ModelCatalog.newerList(newer, old).families.first?.newest.version, "6.3", "a newer shared list wins")
+        XCTAssertEqual(ModelCatalog.newerList(old, ModelCatalog.codexMenu(cache: nil)).listedBy, "0.171.0")
+
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("codex-models.json")
+        let installed = ProviderInstallation(agent: .codex, executable: "/opt/it's/codex", launcher: "/opt/it's/codex",
+                                             version: "0.177.4", source: .codex)
+        var scripts: [String] = []
+        let catalog = #"{"models":[{"slug":"gpt-6.3-astra","display_name":"GPT-6.3-Astra","visibility":"list","priority":1,"supported_reasoning_levels":[{"effort":"high"}]}]}"#
+        let run: ProviderInstallation.Run = { script, _, _ in
+            scripts.append(script)
+            let target = script.components(separatedBy: "> ").last!.trimmingCharacters(in: CharacterSet(charactersIn: "'"))
+            try? catalog.write(toFile: target, atomically: true, encoding: .utf8)
+            return DiagnosticCommand.Result()
+        }
+        XCTAssertFalse(ModelCatalog.refreshCodexModels(with: installed, in: "/tmp", current: newer, to: url, run: run),
+                       "a list from this Codex needs no refresh")
+        XCTAssertTrue(scripts.isEmpty)
+        XCTAssertTrue(ModelCatalog.refreshCodexModels(with: installed, in: "/tmp", current: old, to: url, run: run))
+        XCTAssertTrue(scripts[0].hasPrefix(#"exec '/opt/it'\''s/codex' debug models > "#))
+        let kept = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let menu = ModelCatalog.codexMenu(cache: kept)
+        XCTAssertEqual(menu.listedBy, "0.177.4")
+        XCTAssertEqual(menu.families.first?.newest.version, "6.3")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path + ".partial"))
+    }
 }
 
 final class ModelNewsTests: XCTestCase {

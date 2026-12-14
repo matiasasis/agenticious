@@ -13,6 +13,12 @@ If macOS blocks the first launch and you trust the download, try opening it once
 **System Settings → Privacy & Security → Open Anyway** and confirm.
 See [Apple's instructions](https://support.apple.com/en-us/102445). Organization policies may prevent this override.
 
+### Coming in the next release
+
+- **The newest Codex models stay in the list**: an older Codex still running in another app could rewrite the shared
+  model list without the newest models (such as Astra 6.3). Agenticious now asks your own Codex for its list and
+  shows the newer one.
+
 ### What's new in 1.5.1
 
 - **Agents always reach the app**: if Agenticious can't listen for its agents (for example while another copy of
@@ -356,7 +362,10 @@ comes out; Settings → Updates and the globe still list it.
 Codex's model list is shared with any other app that runs Codex, and it records which Codex version fetched it. When that
 version is newer than the Codex your agents run, picking a model other than **Default** in Summon says the model may need
 the newer Codex, with **Update** and no **Later**: OpenAI refuses new models to older Codex versions, with a message about
-ChatGPT accounts. When Codex ends a turn on an error, Activity shows it as **Codex stopped**; for a refused model it adds a
+ChatGPT accounts. When the list is older than your Codex instead (a session still running an older Codex in another
+app rewrote it), Agenticious asks your Codex for its own list with `codex debug models` when it checks for updates, keeps
+it in `~/Library/Application Support/Agenticious/codex-models.json`, and shows whichever list came from the newer Codex.
+When Codex ends a turn on an error, Activity shows it as **Codex stopped**; for a refused model it adds a
 note with **Update**, or says Codex is already up to date, so you can resume the agent or summon a new one. The background download and restart options apply to Agenticious itself.
 
 **Settings** keeps task presets, skills, preferences and updates together while the agent sidebar stays visible; **Back to queue** returns to the agent overview. Preferences are split into sections: **General** (default worktree behavior, where the Summon window opens), **Coding agents** (which agents you use), **Appearance** (text size, sidebar branch names), **Notifications**, and **Background refresh** (how often provider connections, usage limits and new models are checked). **Updates** shows the version you have, with **Check for Updates…** and whether updates are checked for, downloaded in the background, and installed once no agent is working. The macOS menu bar shows a monochrome “A” with a spark, with a count only when agents need your attention.
@@ -420,7 +429,7 @@ takes priority. Model and thinking effort are remembered separately for each pro
 
 A new folder isn't a git repository, so agents there work in the folder itself (no worktree). The first agent in it asks once whether to trust the folder; open its terminal to answer.
 
-**Where the models come from.** The **Model** list starts with **Default** (whatever the agent is set to use on its own), then one choice per model family that always runs that family's newest version, with the version beside it. **Use a different version…** at the bottom opens every version, grouped by family; a version picked there stays until you choose another, and the list shows it as **this version**. For Claude Code the families are Fable, Opus, Sonnet and Haiku, started with `claude --model opus` and the like, which always runs the newest Opus; the versions are the model ids Claude Code keeps in `~/.claude.json`. For Codex the families come from the models Codex lists in `~/.codex/models_cache.json` (GPT-6.2-Sol and GPT-6-Sol are both Sol), and choosing one starts the newest listed model of that family by its id. Codex refreshes that list whenever it runs, so a new Codex model shows up once a Codex version that knows it has run. If one is missing, update Codex. **New models** in **Preferences → Background refresh** (every hour by default) compares those lists with what it saw before, for the agents you use. Anything new opens a pop-up in the main window once (it waits while the Summon window or the welcome guide is open). **Use it** chooses that model's family for its agent and opens the Summon window; **Got it** closes it. The model keeps a **NEW** tag in the model list until you open that agent's list. For Claude it reads the model ids Claude Code keeps in `~/.claude.json` and reports a family's newest version when it's one it hasn't seen, such as Opus 5.6. The first check only remembers what's there.
+**Where the models come from.** The **Model** list starts with **Default** (whatever the agent is set to use on its own), then one choice per model family that always runs that family's newest version, with the version beside it. **Use a different version…** at the bottom opens every version, grouped by family; a version picked there stays until you choose another, and the list shows it as **this version**. For Claude Code the families are Fable, Opus, Sonnet and Haiku, started with `claude --model opus` and the like, which always runs the newest Opus; the versions are the model ids Claude Code keeps in `~/.claude.json`. For Codex the families come from the models Codex lists in `~/.codex/models_cache.json` (GPT-6.2-Sol and GPT-6-Sol are both Sol), and choosing one starts the newest listed model of that family by its id. Codex refreshes that list whenever it runs, so a new Codex model shows up once a Codex version that knows it has run. If another app's older Codex rewrote the list, Agenticious uses your Codex's own list instead (see **Updates**). If one is still missing, update Codex. **New models** in **Preferences → Background refresh** (every hour by default) compares those lists with what it saw before, for the agents you use. Anything new opens a pop-up in the main window once (it waits while the Summon window or the welcome guide is open). **Use it** chooses that model's family for its agent and opens the Summon window; **Got it** closes it. The model keeps a **NEW** tag in the model list until you open that agent's list. For Claude it reads the model ids Claude Code keeps in `~/.claude.json` and reports a family's newest version when it's one it hasn't seen, such as Opus 5.6. The first check only remembers what's there.
 
 Provider icons use monochrome template rendering. The Claude mark comes from the official Claude desktop app (`TrayIconTemplate@3x.png`); the OpenAI mark used for Codex comes from the official ChatGPT app (`webview/assets/openai-logo-regular-ceb75a1754fa.svg` in `app.asar`). Their trademarks belong to Anthropic and OpenAI.
 
