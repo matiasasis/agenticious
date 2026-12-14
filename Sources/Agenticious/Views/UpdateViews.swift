@@ -127,7 +127,7 @@ struct UpdatesView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     Toggle("Check for updates automatically", isOn: Binding { updater.automaticallyChecks } set: {
                         updater.automaticallyChecks = $0
-                        if $0 { Task { await updates.checkIfDue() } }
+                        if $0 { Task { await updates.checkIfDue(announcing: false) } }
                     })
                     Text("Checks Agenticious, Claude Code and Codex \(BackgroundCheck.label(for: updates.interval).lowercased()), also while Agenticious is in the background, and tells you when there's a new version. Claude Code and Codex update only when you choose Update; agents you start afterwards use the new version.")
                         .scaledFont(.caption).foregroundStyle(.secondary)

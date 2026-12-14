@@ -102,7 +102,7 @@ final class UpdateCenterTests: XCTestCase {
             return center
         }
         let first = center()
-        XCTAssertEqual(first.interval, 21_600, "Info.plist's SUScheduledCheckInterval, as for the app")
+        XCTAssertEqual(first.interval, 21_600, "Sparkle's 6-hour default, without its updater or Info.plist here")
         await first.checkIfDue()
         XCTAssertEqual(announced, ["0.10.0"])
         let checked = first.lastChecked
@@ -129,6 +129,29 @@ final class UpdateCenterTests: XCTestCase {
         XCTAssertEqual(offered, 1)
         await center.checkIfDue(now: Date().addingTimeInterval(21_601))
         XCTAssertEqual(announced, 0)
+        await center.checkIfDue(now: Date().addingTimeInterval(2 * 21_601), announcing: false)
+        XCTAssertEqual(announced, 0, "Summon's check shows its result itself")
+    }
+
+    /// Offline, every check fails: try again in half an hour, not six hours.
+    func testAFailedCheckTriesAgainSooner() async {
+        var fails = true
+        var checks = 0
+        let center = UpdateCenter(check: { agent, _ in
+            checks += 1
+            if fails { throw ProviderUpdateError.release }
+            return self.release(agent)
+        }, defaults: isolatedDefaults())
+        center.configure(project: .none, agents: [.codex])
+        await center.checkIfDue()
+        XCTAssertEqual(checks, 1)
+        await center.checkIfDue(now: Date().addingTimeInterval(1700))
+        XCTAssertEqual(checks, 1)
+        fails = false
+        await center.checkIfDue(now: Date().addingTimeInterval(1801))
+        XCTAssertEqual(checks, 2)
+        await center.checkIfDue(now: Date().addingTimeInterval(3600))
+        XCTAssertEqual(checks, 2, "Back to the full interval once it works")
     }
 
     private func checkedCenter(_ defaults: UserDefaults, latest: String) async -> UpdateCenter {

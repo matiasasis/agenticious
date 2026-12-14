@@ -101,10 +101,11 @@ final class UpdateCenter: ObservableObject {
         Task { await checkProviders() }
     }
 
-    func checkIfDue(now: Date = Date()) async {
+    /// `announcing` is false where the result shows on screen anyway: Summon, or turning automatic checks on.
+    func checkIfDue(now: Date = Date(), announcing: Bool = true) async {
         guard app.automaticallyChecks else { return }
         if let lastChecked, now.timeIntervalSince(lastChecked) < interval { return }
-        await checkProviders(announcing: true)
+        await checkProviders(announcing: announcing)
     }
 
     /// Announces new versions only when asked: a check you started shows its results in front of you.
@@ -125,7 +126,9 @@ final class UpdateCenter: ObservableObject {
                 releases[agent] = nil
             }
         }
-        lastChecked = Date()
+        // Every check failing (offline, say) tries again in half an hour rather than a whole interval.
+        lastChecked = agents.allSatisfy({ errors[$0] != nil }) && !agents.isEmpty
+            ? Date().addingTimeInterval(min(1800, interval) - interval) : Date()
         checking = false
         for agent in agents {
             guard let release = releases[agent], release.available, !announced.contains(Self.key(release)) else { continue }

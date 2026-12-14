@@ -110,7 +110,7 @@ struct NewTaskSheet: View {
         .task(id: project.path) { await repository.check(project.path) }
         .onChange(of: project, initial: true) { _, project in
             updates.configure(project: project, agents: clients.enabled)
-            Task { await updates.checkIfDue() }
+            Task { await updates.checkIfDue(announcing: false) }
         }
         .onChange(of: updates.catalogRevision) {
             catalog = Dictionary(uniqueKeysWithValues: clients.enabled.map { ($0, ModelCatalog.menu(for: $0)) })
