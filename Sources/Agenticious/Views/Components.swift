@@ -681,16 +681,17 @@ extension View {
 }
 
 extension View {
-    /// A tooltip in the app's own style, larger than the system's: it appears beside the view, on the side given,
-    /// after the pointer rests on it for a moment. Use instead of `.help` where the system's small text is hard to read.
-    func tooltip(_ text: String, on side: HorizontalEdge = .leading) -> some View {
-        modifier(Tooltip(text: text, side: side))
+    /// A tooltip in the app's own style, larger than the system's. It appears after the pointer rests on the view for
+    /// a moment. Use it instead of `.help` where the system's small text is hard to read.
+    /// It is drawn in a small window of its own, so a sidebar's edge or the row below can't cut it off.
+    func tooltip(_ text: String) -> some View {
+        modifier(Tooltip(text: text))
     }
 }
 
 private struct Tooltip: ViewModifier {
     let text: String
-    let side: HorizontalEdge
+    @Environment(\.textScale) private var scale
     @State private var isHovered = false
     @State private var isShown = false
 
@@ -700,27 +701,137 @@ private struct Tooltip: ViewModifier {
                 isHovered = hovering
                 guard hovering else { return isShown = false }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-                    if isHovered { withAnimation(.easeOut(duration: 0.12)) { isShown = true } }
+                    if isHovered { isShown = true }
                 }
             }
-            .overlay(alignment: side == .leading ? .leading : .trailing) {
-                if isShown {
-                    Text(text)
-                        .scaledFont(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.primary)
-                        .padding(.horizontal, 12).padding(.vertical, 8)
-                        .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 10))
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(AgenticiousStyle.lime.opacity(0.5)))
-                        .shadow(color: .black.opacity(0.45), radius: 10, y: 4)
-                        .fixedSize()
-                        // Its far edge lines up with the view's near edge, 8 points away.
-                        .alignmentGuide(side == .leading ? .leading : .trailing) { d in
-                            side == .leading ? d[.trailing] + 8 : d[.leading] - 8
-                        }
-                        .allowsHitTesting(false)
-                        .transition(.opacity)
-                        .accessibilityHidden(true)
-                }
-            }
+            // A click starts whatever the view does; the tooltip shouldn't sit on top of it.
+            .simultaneousGesture(TapGesture().onEnded { isHovered = false; isShown = false })
+            .background(TooltipAnchor(text: text, isShown: isShown, scale: scale) { isShown = false })
+            .onDisappear { isHovered = false; isShown = false }
+    }
+}
+
+/// Shows and hides the tooltip's window, placed against the view it is the background of.
+private struct TooltipAnchor: NSViewRepresentable {
+    let text: String
+    let isShown: Bool
+    let scale: CGFloat
+    let onHide: () -> Void
+
+    func makeNSView(context: Context) -> NSView {
+        let view = AnchorView()
+        view.tooltip = context.coordinator
+        return view
+    }
+
+    func makeCoordinator() -> TooltipWindow { TooltipWindow() }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        context.coordinator.onHide = onHide
+        if isShown {
+            context.coordinator.show(text, scale: scale, at: view)
+        } else {
+            context.coordinator.hide()
+        }
+    }
+
+    static func dismantleNSView(_ view: NSView, coordinator: TooltipWindow) { coordinator.hide() }
+}
+
+/// Rows above can grow or shrink under a still pointer; the tooltip goes rather than point at the wrong row.
+private final class AnchorView: NSView {
+    weak var tooltip: TooltipWindow?
+
+    override func setFrameOrigin(_ origin: NSPoint) {
+        if origin != frame.origin { tooltip?.dismissLater() }
+        super.setFrameOrigin(origin)
+    }
+
+    override func setFrameSize(_ size: NSSize) {
+        if size != frame.size { tooltip?.dismissLater() }
+        super.setFrameSize(size)
+    }
+}
+
+private struct TooltipLabel: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .scaledFont(.system(size: 13, weight: .medium))
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(AgenticiousStyle.lime.opacity(0.5)))
+            .fixedSize()
+    }
+}
+
+final class TooltipWindow {
+    static let gap: CGFloat = 6
+    var onHide: () -> Void = {}
+    private var panel: NSPanel?
+    private var observers: [NSObjectProtocol] = []
+
+    func show(_ text: String, scale: CGFloat, at view: NSView) {
+        guard panel == nil, let window = view.window else { return }
+        // The pointer may have rested there while ⌘N opened Summon or the user switched apps: nothing would close it then.
+        guard NSApp.isActive, window.isKeyWindow, window.attachedSheet == nil else { return dismissLater() }
+        let anchor = window.convertToScreen(view.convert(view.bounds, to: nil))
+        // The display the view is on, which isn't always the window's when the window spans two.
+        let center = CGPoint(x: anchor.midX, y: anchor.midY)
+        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(center) }) ?? window.screen ?? NSScreen.main
+        else { return }
+        let hosting = NSHostingView(rootView: TooltipLabel(text: text).environment(\.textScale, scale))
+        let size = hosting.fittingSize
+        let frame = Self.frame(of: size, for: anchor, within: screen.visibleFrame)
+
+        let panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
+                            backing: .buffered, defer: true)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.ignoresMouseEvents = true
+        panel.isReleasedWhenClosed = false
+        panel.appearance = window.effectiveAppearance
+        panel.contentView = hosting
+        window.addChildWindow(panel, ordered: .above)
+        panel.invalidateShadow()
+        self.panel = panel
+
+        // Another window taking over, or the app going to the background, ends the hover without an exit event.
+        let notifications = NotificationCenter.default
+        observers = [
+            notifications.addObserver(forName: NSWindow.didResignKeyNotification, object: window, queue: .main) { [weak self] _ in self?.dismiss() },
+            notifications.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.dismiss() },
+        ]
+    }
+
+    func hide() {
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
+        guard let panel else { return }
+        panel.parent?.removeChildWindow(panel)
+        panel.orderOut(nil)
+        self.panel = nil
+    }
+
+    private func dismiss() {
+        hide()
+        onHide()
+    }
+
+    /// For calls made while SwiftUI is updating or laying out views, where changing its state isn't allowed.
+    func dismissLater() {
+        DispatchQueue.main.async { [weak self] in self?.dismiss() }
+    }
+
+    /// Centered below the view, or above it when the screen ends first, and always fully on screen.
+    static func frame(of size: CGSize, for anchor: CGRect, within screen: CGRect) -> CGRect {
+        var origin = CGPoint(x: anchor.midX - size.width / 2, y: anchor.minY - gap - size.height)
+        if origin.y < screen.minY { origin.y = anchor.maxY + gap }
+        origin.x = min(max(origin.x, screen.minX + gap), screen.maxX - gap - size.width)
+        origin.y = min(max(origin.y, screen.minY), screen.maxY - size.height)
+        return CGRect(origin: origin, size: size)
     }
 }
