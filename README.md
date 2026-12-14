@@ -13,11 +13,16 @@ If macOS blocks the first launch and you trust the download, try opening it once
 **System Settings → Privacy & Security → Open Anyway** and confirm.
 See [Apple's instructions](https://support.apple.com/en-us/102445). Organization policies may prevent this override.
 
-### Coming in the next release
+### What's new in 1.5.0
 
 - **Ongoing sessions** let you keep working with the same agent until you end the session.
   Edit Chat, Iterate or Prototype in **Settings → Task presets**, or choose **Ongoing** for any preset.
 - **Continue a completed task** in the same conversation before marking it as finished.
+- **Images in replies**: paste a screenshot or copied image into Activity with **⌘V**.
+- **Shortcuts for any setup**: **Settings → Shortcuts** gives a key combination a project, a preset, an agent, a
+  model and thinking effort. Each project remembers its last preset.
+- **All updates in one place**: **Settings → Updates** checks Agenticious, Claude Code and Codex, and the globe in the
+  top right shows how many are available.
 - **Claude Code and Codex updates, like the app's**: Agenticious checks them every 6 hours, also in the background. A
   new version shows a card in the sidebar with **Update** and **Later**, and a notification that opens
   **Settings → Updates**.
