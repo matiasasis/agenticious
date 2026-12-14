@@ -137,7 +137,7 @@ struct ReplyComposer: View {
                     Label(attention.reason, systemImage: attention.symbol).scaledFont(.caption.weight(.semibold)).foregroundStyle(.orange).lineLimit(3)
                 }
                 SnippetEditor(text: $text, placeholder: session.isChat ? "Ask a follow-up or share your thoughts…" : "Reply to \(session.agent.displayName)…", minHeight: 40, maxHeight: 160,
-                              onPasteImages: { session.replyImages += $0 })
+                              focusOnAppear: session.isComposingFollowUp, onPasteImages: { session.replyImages += $0 })
                     .help("Type a reply or paste an image with ⌘V.")
                 if !session.replyImages.isEmpty {
                     ImageAttachmentStrip(images: $session.replyImages, thumbnailSize: 56)
@@ -149,15 +149,29 @@ struct ReplyComposer: View {
                     Text("You can send once the agent is ready for your reply.").scaledFont(.caption).foregroundStyle(.secondary)
                 }
             }
-            Button("Send", systemImage: "paperplane.fill", action: send)
-                .buttonStyle(AgenticiousButtonStyle())
-                .disabled(!session.canReplyInline || (session.replyImages.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
-                .keyboardShortcut(.return, modifiers: .command)
+            .frame(minWidth: session.isComposingFollowUp ? 130 : nil)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { replyActions }
+                VStack(spacing: 8) { replyActions }
+            }
         }
         .padding(14)
         .background(AgenticiousStyle.panel)
         .overlay(alignment: .top) { Rectangle().fill(AgenticiousStyle.violet.opacity(0.2)).frame(height: 1) }
         .onChange(of: text) { _, text in session.replyDraft = text }
+    }
+
+    @ViewBuilder
+    private var replyActions: some View {
+        if session.isComposingFollowUp {
+            Button("Cancel") { session.isComposingFollowUp = false }
+                .buttonStyle(AgenticiousButtonStyle(isPrimary: false))
+                .help("Keep your draft and return to the completed task.")
+        }
+        Button("Send", systemImage: "paperplane.fill", action: send)
+            .buttonStyle(AgenticiousButtonStyle())
+            .disabled(!session.canReplyInline || (session.replyImages.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+            .keyboardShortcut(.return, modifiers: .command)
     }
 
     private func send() {

@@ -154,6 +154,7 @@ final class AgentSession: ObservableObject, Identifiable {
         didSet {
             if let startupPrompt, status != .needsYou(startupPrompt.reason) { self.startupPrompt = nil }
             if case .ended = status { releasePermissions() }
+            if isComposingFollowUp && status != oldValue { isComposingFollowUp = false }
         }
     }
     @Published var startupProgress = StartupProgress()
@@ -182,6 +183,7 @@ final class AgentSession: ObservableObject, Identifiable {
     private(set) var terminalMenus: [PermissionRequest] = []
     /// A reply typed and not sent. A permission or question card takes the reply box away, and must not take the words.
     var replyDraft = ""
+    @Published var isComposingFollowUp = false
     @Published var replyImages: [PastedImage] = []
     /// A question Claude asked with AskUserQuestion, waiting for an answer in Activity.
     @Published var pendingQuestion: PendingQuestion?
@@ -234,12 +236,19 @@ final class AgentSession: ObservableObject, Identifiable {
     var canEndChat: Bool { isChat && !isMarkedFinished && !isArchiving && backgroundTask == nil }
 
     var canMarkFinished: Bool {
-        guard !isMarkedFinished, !isArchiving, backgroundTask == nil else { return false }
+        guard !isMarkedFinished, !isArchiving, !isComposingFollowUp, backgroundTask == nil else { return false }
         if case .done = status { return true }
         return false
     }
 
+    var canContinue: Bool {
+        guard canMarkFinished, !isChat, hasWorkingDirectory else { return false }
+        if isRunning { return hasReplyTarget && !isAwaitingPermission }
+        return conversationID?.isEmpty == false
+    }
+
     func recordExit(_ code: Int32?, launchFailure: LaunchFailure? = nil) {
+        isComposingFollowUp = false
         releaseHeldRequests()
         // The terminal's menus went with the process. Archiving releases too, but its process runs on for a while.
         terminalMenus = []
@@ -375,13 +384,17 @@ final class AgentSession: ObservableObject, Identifiable {
     /// Typing a reply is safe while the agent waits at its prompt: after its turn, or after asking via need_human.
     /// Permission menus, startup prompts and held questions take keystrokes as choices, so they're answered elsewhere.
     var canReplyInline: Bool {
-        guard isRunning, terminalView != nil, pendingQuestion == nil, pendingPermissions.isEmpty, terminalMenus.isEmpty,
-              startupPrompt == nil else { return false }
-        return statusOpensReplyBox
+        hasReplyTarget && statusOpensReplyBox
+    }
+
+    private var hasReplyTarget: Bool {
+        isRunning && terminalView != nil && pendingQuestion == nil && pendingPermissions.isEmpty
+            && terminalMenus.isEmpty && startupPrompt == nil
     }
 
     /// What the hooks last said would, on its own, let a reply be typed into the terminal.
     var statusOpensReplyBox: Bool {
+        if case .done = status { return isComposingFollowUp && !isAwaitingPermission && !isArchiving }
         if case .permissionRequired = status { return false }
         return status == .yourTurn || (status.needsAttention && !isAwaitingPermission)
     }
@@ -420,7 +433,11 @@ final class AgentSession: ObservableObject, Identifiable {
 
     /// Resuming reopens the conversation in the folder it ran in, so a deleted worktree can't come back.
     var canResume: Bool {
-        showsResumeAction && !isArchiving && backgroundTask == nil && !worktreeRemoved && FileManager.default.fileExists(atPath: directory.path)
+        showsResumeAction && !isArchiving && backgroundTask == nil && hasWorkingDirectory
+    }
+
+    private var hasWorkingDirectory: Bool {
+        !worktreeRemoved && FileManager.default.fileExists(atPath: directory.path)
     }
 
     var resumePrompt: String? {
