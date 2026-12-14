@@ -132,4 +132,30 @@ final class ActivityTranscriptTests: XCTestCase {
                                                 cached: missing.url, stamp: missing.stamp)
         XCTAssertEqual(recovered.entries.first?.body, "First")
     }
+
+    /// The line Codex wrote when its server refused a model, as the terminal showed it; Activity showed nothing.
+    func testCodexShowsATurnThatEndedOnAnError() {
+        let refused = #"{"timestamp":"2026-12-14T14:22:38Z","type":"event_msg","payload":{"type":"task_complete","turn_id":"t1","last_agent_message":null,"error":{"message":"The 'gpt-6.3-astra' model is not supported when using Codex with a ChatGPT account.","codex_error_info":"model_not_found"}}}"#
+        let other = #"{"type":"event_msg","payload":{"type":"task_complete","turn_id":"t2","error":{"message":"Stream disconnected before completion."}}}"#
+        let fine = #"{"type":"event_msg","payload":{"type":"task_complete","turn_id":"t3","last_agent_message":"Done"}}"#
+        let entries = ActivityTranscript.parse(lines: [refused, other, fine], agent: .codex)
+        XCTAssertEqual(entries.map(\.kind), [.error, .error])
+        XCTAssertEqual(entries.map(\.id), ["error-t1", "error-t2"])
+        XCTAssertEqual(entries[0].title, "Codex stopped")
+        XCTAssertEqual(entries[0].body, "The 'gpt-6.3-astra' model is not supported when using Codex with a ChatGPT account.")
+        XCTAssertEqual(entries.map(\.modelUnavailable), [true, false])
+        XCTAssertTrue(ActivityTranscript.parse(lines: [refused], agent: .claude).isEmpty, "Only Codex writes these lines")
+    }
+
+    /// A refused model is the agent's only activity: it waits for you, rather than looking busy.
+    func testAnAgentThatStoppedOnAnErrorNeedsYou() {
+        let error = ActivityEntry(id: "error-t1", kind: .error, title: "Codex stopped", body: "The model is not supported.")
+        let reply = ActivityEntry(id: "m1", kind: .message, title: "Codex", body: "Looking.")
+        XCTAssertEqual(SessionStore.status(after: [error], from: .starting, agent: .codex), .needsYou("Codex stopped: The model is not supported."))
+        XCTAssertEqual(SessionStore.status(after: [reply, error], from: .working, agent: .codex), .needsYou("Codex stopped: The model is not supported."))
+        XCTAssertEqual(SessionStore.status(after: [error, reply], from: .starting, agent: .codex), .working)
+        XCTAssertNil(SessionStore.status(after: [error, reply], from: .working, agent: .codex))
+        XCTAssertNil(SessionStore.status(after: [], from: .starting, agent: .codex))
+        XCTAssertNil(SessionStore.status(after: [error], from: .yourTurn, agent: .codex), "Only a starting or working agent changes")
+    }
 }

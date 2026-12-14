@@ -1,7 +1,7 @@
 import Foundation
 
 struct ActivityEntry: Identifiable, Equatable {
-    enum Kind: String { case message, userMessage, tool }
+    enum Kind: String { case message, userMessage, tool, error }
     enum State: String { case running, completed, failed, unknown }
     let id: String
     let kind: Kind
@@ -11,6 +11,8 @@ struct ActivityEntry: Identifiable, Equatable {
     var directory: String?
     var file: String?
     var state: State = .completed
+    /// The provider refused the model: usually one its CLI is too old to run.
+    var modelUnavailable = false
 
     var displayTitle: String {
         switch title {
@@ -129,6 +131,16 @@ enum ActivityTranscript {
         return payload["id"] as? String
     }
 
+    /// A turn Codex ended on an error, such as a model its server refuses. Otherwise it shows only in the terminal.
+    static func codexError(_ event: [String: Any], index: Int) -> ActivityEntry? {
+        guard event["type"] as? String == "task_complete", let error = event["error"] as? [String: Any],
+              let message = error["message"] as? String, !message.isEmpty else { return nil }
+        var entry = ActivityEntry(id: "error-" + (event["turn_id"] as? String ?? "\(index)"), kind: .error,
+                                  title: "Codex stopped", body: bounded(message))
+        entry.modelUnavailable = error["codex_error_info"] as? String == "model_not_found"
+        return entry
+    }
+
     /// Claude marks subagent lines in the agent's log as sidechain lines, which Activity skips.
     static func parse(lines: [String], agent: AgentKind, chatPrompt: String? = nil) -> [ActivityEntry] {
         var entries: [ActivityEntry] = []
@@ -173,6 +185,11 @@ enum ActivityTranscript {
                     }
                 }
             } else {
+                if object["type"] as? String == "event_msg", let event = object["payload"] as? [String: Any],
+                   let entry = codexError(event, index: index) {
+                    append(entry)
+                    continue
+                }
                 guard object["type"] as? String == "response_item", let item = object["payload"] as? [String: Any] else { continue }
                 switch item["type"] as? String {
                 case "message" where item["role"] as? String == "user":

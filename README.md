@@ -13,6 +13,12 @@ If macOS blocks the first launch and you trust the download, try opening it once
 **System Settings → Privacy & Security → Open Anyway** and confirm.
 See [Apple's instructions](https://support.apple.com/en-us/102445). Organization policies may prevent this override.
 
+### Coming in the next release
+
+- **Models your Codex can't run yet**: when Codex refuses a model, Activity says so instead of only the terminal, with
+  **Update** for Codex. The Summon window warns first when the model list came from a newer Codex than yours (another
+  app, such as an editor, can refresh it).
+
 ### What's new in 1.4.1
 
 - **Settings**: the button at the bottom of the sidebar is now called **Settings**, and **Updates** has a tab of its
@@ -313,7 +319,12 @@ The top bar shows Codex model-specific quota availability (such as **GPT-6 Astra
 
 Below the Agenticious name at the top of the sidebar, **Agents** counts tasks outside history, **Working** counts starting or actively working agents, and **Needs you** counts agents blocked on your input or approval, including those showing **Permission required**. Waiting and idle processes do not count as working.
 
-**Settings → Updates** checks Agenticious through Sparkle and the enabled coding agents through their release feeds. The globe in the top right shows the number of updates available and opens a shortcut to the list. Provider checks use the login shell for the last Summon workspace. Choose **Update** to run the provider’s updater or Homebrew for a cask, then Agenticious checks the installed version again. In Summon, **Later** keeps the current version for this session. Provider updates take effect for new processes. The background download and restart options apply to Agenticious itself.
+**Settings → Updates** checks Agenticious through Sparkle and the enabled coding agents through their release feeds. The globe in the top right shows the number of updates available and opens a shortcut to the list. Provider checks use the login shell for the last Summon workspace. Choose **Update** to run the provider’s updater or Homebrew for a cask, then Agenticious checks the installed version again. In Summon, **Later** keeps the current version for this session. Provider updates take effect for new processes.
+Codex's model list is shared with any other app that runs Codex, and it records which Codex version fetched it. When that
+version is newer than the Codex your agents run, picking a model other than **Default** in Summon says the model may need
+the newer Codex, with **Update** and no **Later**: OpenAI refuses new models to older Codex versions, with a message about
+ChatGPT accounts. When Codex ends a turn on an error, Activity shows it as **Codex stopped**; for a refused model it adds a
+note with **Update**, or says Codex is already up to date, so you can resume the agent or summon a new one. The background download and restart options apply to Agenticious itself.
 
 **Settings** keeps task presets, skills, preferences and updates together while the agent sidebar stays visible; **Back to queue** returns to the agent overview. Preferences are split into sections: **General** (default worktree behavior, where the Summon window opens), **Coding agents** (which agents you use), **Appearance** (text size, sidebar branch names), **Notifications**, and **Background refresh** (how often provider connections, usage limits and new models are checked). **Updates** shows the version you have, with **Check for Updates…** and whether updates are checked for, downloaded in the background, and installed once no agent is working. The macOS menu bar shows a monochrome “A” with a spark, with a count only when agents need your attention.
 

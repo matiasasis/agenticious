@@ -553,7 +553,12 @@ final class SessionStore: ObservableObject {
             isBaseline = false
             if !result.isUnchanged {
                 session.startupProgress.update(from: result)
-                if session.status == .starting, !result.entries.isEmpty { session.status = .working }
+                if let status = Self.status(after: result.entries, from: session.status, agent: session.agent) {
+                    let oldStatus = session.status
+                    session.status = status
+                    notifyTransition(from: oldStatus, for: session)
+                    updateBadge()
+                }
             }
             if session.conversationID == nil, let conversation = result.conversationID {
                 session.conversationID = conversation
@@ -561,6 +566,16 @@ final class SessionStore: ObservableObject {
             }
             do { try await Task.sleep(for: .seconds(2)) } catch { return }
         }
+    }
+
+    /// What an agent without a plan is doing, from its activity log: working once anything shows, but waiting for you
+    /// when the CLI ended its turn on an error, such as a model its server refused. Nil leaves the status as it is.
+    nonisolated static func status(after entries: [ActivityEntry], from status: SessionStatus, agent: AgentKind) -> SessionStatus? {
+        guard [.starting, .working].contains(status) else { return nil }
+        if let last = entries.last, last.kind == .error {
+            return .needsYou("\(agent.displayName) stopped: " + String(last.body.prefix(160)))
+        }
+        return status == .starting && !entries.isEmpty ? .working : nil
     }
 
     /// The shell's wait is deterministic text, so a reason that stops matching hands attention back as usual.
