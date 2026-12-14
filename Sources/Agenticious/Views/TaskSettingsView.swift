@@ -3,7 +3,6 @@ import AppKit
 
 struct TaskSettingsView: View {
     @EnvironmentObject private var presets: TaskPresetStore
-    @EnvironmentObject private var hotkeys: SummonHotkeys
     @Environment(\.textScale) private var textScale
     @AppStorage("presetGuideExpanded") private var showsGuide = true
     @State private var editing: TaskTemplate?
@@ -48,17 +47,8 @@ struct TaskSettingsView: View {
                             .foregroundStyle(AgenticiousStyle.lime)
                             Text(preset.summary.isEmpty ? "Your reusable agent prompt." : preset.summary)
                                 .foregroundStyle(.secondary).lineLimit(3).scaledFrame(minHeight: 40, alignment: .topLeading)
-                            HStack {
-                                Text("\(preset.skillPaths.count) attached skills")
-                                Spacer()
-                                if let hotkey = preset.hotkey {
-                                    Text(hotkey.display).monospaced().accessibilityLabel("Shortcut \(hotkey.display)")
-                                }
-                            }
-                            .scaledFont(.caption).foregroundStyle(AgenticiousStyle.violet)
-                            if let problem = hotkeys.problems[preset.id] {
-                                Label(problem, systemImage: "exclamationmark.triangle.fill").scaledFont(.caption).foregroundStyle(.orange)
-                            }
+                            Text("\(preset.skillPaths.count) attached skills")
+                                .scaledFont(.caption).foregroundStyle(AgenticiousStyle.violet)
                             HStack {
                                 Button("Edit preset", systemImage: "pencil") { editing = preset }
                                     .buttonStyle(AgenticiousButtonStyle(isCompact: true))
@@ -160,7 +150,6 @@ private struct PresetEditorSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     identity
-                    shortcut
                     summonForm
                     promptSection
                     skills
@@ -224,15 +213,6 @@ private struct PresetEditorSheet: View {
         }
     }
 
-    private var shortcut: some View {
-        card("Shortcut", symbol: "keyboard",
-             caption: "Press it in any app to open a floating Summon window on this preset, in the workspace you last summoned in.") {
-            HotkeyRecorder(hotkey: $draft.hotkey)
-        }
-    }
-
-    private var shortcutProblem: String? { HotkeyPlan(presets: presets.presets, editing: draft).problems[draft.id] }
-
     private var summonForm: some View {
         card("Task title", symbol: "rectangle.and.pencil.and.ellipsis") {
             field("CARD TITLE", caption: "{{input}} becomes what you typed.") {
@@ -291,7 +271,7 @@ private struct PresetEditorSheet: View {
 
     private var footer: some View {
         HStack(spacing: 12) {
-            if let message = error ?? draft.validationMessage ?? shortcutProblem {
+            if let message = error ?? draft.validationMessage {
                 Label(message, systemImage: "exclamationmark.triangle.fill").scaledFont(.callout).foregroundStyle(.orange)
             } else {
                 Text("⌘ Return to save").scaledFont(.caption).foregroundStyle(.secondary)
@@ -306,7 +286,7 @@ private struct PresetEditorSheet: View {
             }
             .keyboardShortcut(.return, modifiers: .command)
             .buttonStyle(AgenticiousButtonStyle())
-            .disabled(draft.validationMessage != nil || shortcutProblem != nil)
+            .disabled(draft.validationMessage != nil)
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 18)

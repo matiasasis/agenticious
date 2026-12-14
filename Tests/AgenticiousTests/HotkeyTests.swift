@@ -38,63 +38,92 @@ final class HotkeyTests: XCTestCase {
         XCTAssertFalse(controlOptionR.matches(Hotkey(keyCode: 14, modifiers: [.control, .option], key: "R")))
     }
 
-    func testFirstPresetKeepsASharedShortcutAndTheOthersSayWhy() {
-        let presets = [
-            TaskTemplate(id: "review", name: "Review PR", hotkey: controlOptionR),
-            TaskTemplate(id: "plain", name: "Plain"),
-            TaskTemplate(id: "implement", name: "Implement", hotkey: Hotkey(keyCode: 15, modifiers: [.option, .control], key: "R")),
-            TaskTemplate(id: "bare", name: "Bare", hotkey: Hotkey(keyCode: 15, modifiers: [], key: "R")),
-        ]
-        let plan = HotkeyPlan(presets: presets)
-        XCTAssertEqual(plan.bindings, [.init(hotkey: controlOptionR, presetID: "review")])
-        XCTAssertEqual(plan.problems["implement"], "Review PR already uses ⌃⌥R.")
-        XCTAssertNotNil(plan.problems["bare"])
-        XCTAssertEqual(Set(plan.problems.keys), ["implement", "bare"])
+    func testMultipleShortcutsForOnePresetAndConflictsAcrossProjects() {
+        let project = Project(path: "/work/app")
+        let review = SummonShortcut(hotkey: controlOptionR, target: SummonTarget(project: project, presetID: "reviewPR"))
+        let other = SummonShortcut(hotkey: Hotkey(keyCode: 17, modifiers: [.control], key: "T"),
+                                   target: SummonTarget(project: Project.none, presetID: "reviewPR", agent: .codex))
+        let duplicate = SummonShortcut(hotkey: Hotkey(keyCode: 15, modifiers: [.option, .control], key: "P"), target: other.target)
+        let bare = SummonShortcut(hotkey: Hotkey(keyCode: 15, modifiers: [], key: "R"), target: review.target)
+        let plan = HotkeyPlan(shortcuts: [review, other, duplicate, bare], presets: TaskTemplate.defaults,
+                              projects: [project], agents: AgentKind.allCases)
+        XCTAssertEqual(plan.bindings, [review, other])
+        XCTAssertEqual(Set(plan.problems.keys), [duplicate.id, bare.id])
     }
 
-    func testEditorAgreesWithTheCardsAboutWhoKeepsASharedShortcut() {
-        let review = TaskTemplate(id: "review", name: "Review PR", hotkey: controlOptionR)
-        let implement = TaskTemplate(id: "implement", name: "Implement", hotkey: controlOptionR)
-        let plain = TaskTemplate(id: "plain", name: "Plain")
-        // A hand-edited file where two presets share a shortcut: the first keeps it, and can still be edited.
-        let saved = [review, implement, plain]
-        XCTAssertNil(HotkeyPlan(presets: saved, editing: review).problems["review"])
-        XCTAssertEqual(HotkeyPlan(presets: saved, editing: implement).problems["implement"], "Review PR already uses ⌃⌥R.")
-        // Newly recorded on another preset, even one earlier in the order, it stays with its owner.
-        var first = TaskTemplate(id: "first", name: "First")
-        first.hotkey = controlOptionR
-        XCTAssertEqual(HotkeyPlan(presets: [TaskTemplate(id: "first", name: "First"), review], editing: first).problems["first"],
-                       "Review PR already uses ⌃⌥R.")
-        var new = plain
-        new.id = "new"
-        new.hotkey = Hotkey(keyCode: 17, modifiers: [.control, .option], key: "T")
-        XCTAssertNil(HotkeyPlan(presets: saved, editing: new).problems["new"])
+    func testRemovedTargetsAndDisabledAgentsNeverOpenAnotherProjectOrPreset() {
+        let targets = [SummonTarget(project: Project(path: "/missing")), SummonTarget(presetID: "removed"), SummonTarget(agent: .codex)]
+        let broken = targets.map { SummonShortcut(hotkey: controlOptionR, target: $0) }
+        let chat = SummonShortcut(hotkey: controlOptionR, target: SummonTarget(project: Project.none, presetID: "chat"))
+        let plan = HotkeyPlan(shortcuts: broken + [chat], presets: [.chat], projects: [], agents: [.claude])
+        XCTAssertEqual(plan.bindings, [chat])
+        XCTAssertEqual(Set(plan.problems.keys), Set(broken.map(\.id)))
+    }
+
+    func testChangingModelsAndProvidersClearsDependentChoices() {
+        var target = SummonTarget(agent: .claude, modelID: "opus", effort: "high", useWorktree: false)
+        XCTAssertNil(target.modelProblem)
+        target.chooseModel("unavailable")
+        XCTAssertNotNil(target.modelProblem)
+        target.chooseModel("sonnet")
+        target.effort = "unsupported"
+        XCTAssertNotNil(target.modelProblem)
+        target.chooseModel("opus")
+        XCTAssertEqual(target.effort, "")
+        target.effort = "max"
+        target.chooseAgent(.codex)
+        XCTAssertEqual(target, SummonTarget(agent: .codex, useWorktree: false))
     }
 
     @MainActor
-    func testPresetsSavedBeforeShortcutsLoadAndAShortcutSurvivesRelaunch() throws {
+    func testLegacyShortcutsMoveOnceWithoutResurrectingDeletedKeys() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let url = directory.appendingPathComponent("task-presets.json")
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: #function))
-        defer { defaults.removePersistentDomain(forName: #function) }
+        let store = TaskPresetStore(url: url)
+        XCTAssertEqual(try store.shortcutFile.load(), [])
+        let data = try Data(contentsOf: url)
+        var saved = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+        let review = try XCTUnwrap(saved.firstIndex { $0["id"] as? String == "reviewPR" })
+        saved[review]["hotkey"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(controlOptionR))
+        try JSONSerialization.data(withJSONObject: saved).write(to: url)
 
-        let store = TaskPresetStore(url: url, defaults: defaults)
+        let migrated = TaskPresetStore(url: url)
+        XCTAssertNil(migrated.loadError)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: migrated.shortcutFile.url.path))
+        let shortcut = try XCTUnwrap(migrated.shortcutFile.load().first)
+        XCTAssertEqual(shortcut.hotkey, controlOptionR)
+        XCTAssertEqual(shortcut.target, SummonTarget(presetID: "reviewPR"))
+        try migrated.shortcutFile.save([])
+        let reloaded = TaskPresetStore(url: url)
+        XCTAssertEqual(try reloaded.shortcutFile.load(), [])
+        try reloaded.save(reloaded.preset(id: "reviewPR"))
         XCTAssertFalse(try String(contentsOf: url, encoding: .utf8).contains("hotkey"))
-        XCTAssertTrue(store.presets.allSatisfy { $0.hotkey == nil })
+    }
 
-        var review = store.preset(id: "reviewPR")
-        review.hotkey = controlOptionR
-        try store.save(review)
-        let saved = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [[String: Any]])
-        let hotkey = try XCTUnwrap(saved.first { $0["id"] as? String == "reviewPR" }?["hotkey"] as? [String: Any])
-        XCTAssertEqual(hotkey["keyCode"] as? Int, 15)
-        XCTAssertEqual(hotkey["modifiers"] as? [String], ["control", "option"])
-        XCTAssertEqual(hotkey["key"] as? String, "R")
-
-        let relaunched = TaskPresetStore(url: url, defaults: defaults)
-        XCTAssertNil(relaunched.loadError)
-        XCTAssertEqual(relaunched.preset(id: "reviewPR").hotkey, controlOptionR)
+    @MainActor
+    func testShortcutConfigurationRoundTripsAndExplicitPresetOverridesProjectMemory() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let domain = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let store = TaskPresetStore(url: directory.appendingPathComponent("presets.json"), defaults: defaults)
+        let project = Project(path: "/work/app")
+        store.remember(.chat, for: project)
+        let target = SummonTarget(project: project, presetID: "fixCI", agent: .claude, modelID: "opus", effort: "high", useWorktree: true)
+        let shortcut = SummonShortcut(hotkey: controlOptionR, target: target)
+        let file = store.shortcutFile
+        try file.save([shortcut])
+        XCTAssertEqual(try file.load(), [shortcut])
+        XCTAssertEqual(target.preset(for: project, in: store).id, "fixCI")
+        XCTAssertTrue(SummonTarget().preset(for: project, in: store).isChat)
+        try file.save([shortcut, shortcut])
+        XCTAssertThrowsError(try file.load())
+        let corrupt = Data("broken".utf8)
+        try corrupt.write(to: file.url)
+        XCTAssertThrowsError(try file.load())
+        XCTAssertEqual(try Data(contentsOf: file.url), corrupt)
     }
 
     func testFloatingWindowUsesTheLastWorkspaceWhateverAgentIsSelected() {

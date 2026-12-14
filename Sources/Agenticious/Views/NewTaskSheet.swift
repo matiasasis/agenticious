@@ -12,20 +12,18 @@ struct NewTaskSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.textScale) private var textScale
 
-    @AppStorage("lastTaskPreset") private var lastTaskPreset = "custom"
-    @AppStorage("lastWorkspace") private var lastWorkspace = ""
-    private let restoreTemplate: Bool
+    @State private var target: SummonTarget
     /// Set in the floating Summon window, which isn't a SwiftUI presentation: `dismiss` has nothing to end there.
     private let host: SummonWindowHost?
     /// Opened from a project's own +: that's the project, so the title names it without offering others.
     private let projectIsFixed: Bool
 
-    @AppStorage("lastAgent") private var agent: AgentKind = .claude
+    @AppStorage("lastAgent") private var lastAgent: AgentKind = .claude
     @AppStorage("claudeModel") private var claudeModel = ""
     @AppStorage("claudeEffort") private var claudeEffort = ""
     @AppStorage("codexModel") private var codexModel = ""
     @AppStorage("codexEffort") private var codexEffort = ""
-    @AppStorage("useWorktree") private var useWorktree = true
+    @AppStorage("useWorktree") private var defaultWorktree = true
     @State private var project: Project
     @State private var template: TaskTemplate
     @StateObject private var repository = WorkspaceRepository()
@@ -46,19 +44,19 @@ struct NewTaskSheet: View {
     @State private var taskInputExtra: CGFloat = 0
     @State private var taskInputHeight: CGFloat = 0
 
-    init(project: Project, template: TaskTemplate? = nil, host: SummonWindowHost? = nil, projectIsFixed: Bool = false) {
-        restoreTemplate = template == nil
+    init(target: SummonTarget, lastProject: Project, host: SummonWindowHost? = nil, projectIsFixed: Bool = false) {
+        _target = State(initialValue: target)
         self.host = host
         self.projectIsFixed = projectIsFixed
-        _project = State(initialValue: project)
-        _template = State(initialValue: template ?? .custom)
+        _project = State(initialValue: target.project ?? lastProject)
+        _template = State(initialValue: .custom)
         _catalog = State(initialValue: Dictionary(uniqueKeysWithValues: AgentKind.allCases.map { ($0, ModelCatalog.menu(for: $0)) }))
     }
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            TaskTemplatePicker(selection: $template, templates: presets.offeredPresets)
+            TaskTemplatePicker(selection: Binding(get: { template }, set: selectPreset), templates: presets.offeredPresets)
                 .padding(.horizontal, 24)
                 .padding(.vertical, 12)
             ScrollView {
@@ -94,19 +92,15 @@ struct NewTaskSheet: View {
         .onDisappear { pasteMonitor.map(NSEvent.removeMonitor) }
         .onAppear {
             guard !loadedPreset else { return }
+            selectPreset(target.preset(for: project, in: presets))
             loadedPreset = true
-            agent = clients.preferred(agent)
-            template = presets.preset(id: restoreTemplate ? lastTaskPreset : template.id)
-            lastTaskPreset = template.id
-            lastWorkspace = project.path ?? ""
-            skillPaths = template.skillPaths
         }
-        .onChange(of: template.id) { _, id in
-            skillPaths = template.skillPaths
-            lastTaskPreset = id
+        .onReceive(requests) { request in
+            target = request
+            project = request.project ?? store.lastUsedProject
+            selectPreset(request.preset(for: project, in: presets))
+            launchError = nil
         }
-        .onChange(of: project) { _, project in lastWorkspace = project.path ?? "" }
-        .onReceive(presetRequests) { template = presets.preset(id: $0) }
         .task(id: project.path) { await repository.check(project.path) }
         .onChange(of: project, initial: true) { _, project in
             updates.configure(project: project, agents: clients.enabled)
@@ -120,8 +114,35 @@ struct NewTaskSheet: View {
     /// The floating window says which screen it opened on; `NSScreen.main` needn't be it while another app has the keyboard.
     private var screen: CGSize { (host?.visibleFrame ?? NSScreen.main?.visibleFrame)?.size ?? CGSize(width: 1160, height: 1020) }
 
-    private var presetRequests: AnyPublisher<String, Never> {
-        host?.presetRequests.eraseToAnyPublisher() ?? Empty().eraseToAnyPublisher()
+    private var requests: AnyPublisher<SummonTarget, Never> {
+        host?.requests.eraseToAnyPublisher() ?? Empty().eraseToAnyPublisher()
+    }
+
+    private var agent: AgentKind { clients.preferred(target.agent ?? lastAgent) }
+
+    private func selectAgent(_ choice: AgentKind) {
+        guard choice != agent else { return }
+        target.chooseAgent(nil)
+        lastAgent = choice
+    }
+
+    private var worktreeSelection: Binding<Bool> {
+        Binding(get: { target.useWorktree ?? defaultWorktree }, set: { value in
+            if target.useWorktree == nil { defaultWorktree = value }
+            else { target.useWorktree = value }
+        })
+    }
+
+    private func selectPreset(_ preset: TaskTemplate) {
+        if template.id != preset.id || !loadedPreset { skillPaths = preset.skillPaths }
+        template = preset
+        presets.remember(preset, for: project)
+    }
+
+    private func selectProject(_ choice: Project) {
+        guard choice != project else { return }
+        project = choice
+        selectPreset(presets.lastPreset(for: choice))
     }
 
     private func close() {
@@ -157,7 +178,6 @@ struct NewTaskSheet: View {
         .background(AgenticiousStyle.panel)
     }
 
-    /// The project, in the title. Opened from ⌘N or a shortcut, which start on the last project, clicking it picks another.
     @ViewBuilder
     private var projectTitle: some View {
         let name = HStack(alignment: .center, spacing: 7) {
@@ -193,7 +213,7 @@ struct NewTaskSheet: View {
                     DropdownRow(title: choice.name, detail: choice.path.map { URL(fileURLWithPath: $0).deletingLastPathComponent().path }
                                     ?? "Ideas without a codebase",
                                 project: choice, isSelected: project == choice) {
-                        project = choice
+                        selectProject(choice)
                         showingProjects = false
                     }
                     .help(choice.path ?? "Run from your home folder")
@@ -257,7 +277,7 @@ struct NewTaskSheet: View {
                 .scaledFont(.headline).foregroundStyle(AgenticiousStyle.violet)
             HStack(spacing: 10) {
                 ForEach(clients.enabled) { choice in
-                    Button { agent = choice } label: {
+                    Button { selectAgent(choice) } label: {
                         HStack(spacing: 8) {
                             ProviderIcon(agent: choice).foregroundStyle(Color.primary)
                             Text(choice.displayName).scaledFont(.callout.weight(.semibold)).lineLimit(1)
@@ -359,7 +379,9 @@ struct NewTaskSheet: View {
     }
 
     private func pickModel(_ model: ModelChoice) {
-        modelSelection.wrappedValue = model.id
+        if target.agent == agent { target.chooseModel(model.id) }
+        else if agent == .claude { claudeModel = model.id }
+        else { codexModel = model.id }
         showingModels = false
     }
 
@@ -385,7 +407,9 @@ struct NewTaskSheet: View {
     }
 
     private func pickEffort(_ effort: String) {
-        effortSelection.wrappedValue = effort
+        if target.agent == agent { target.effort = effort }
+        else if agent == .claude { claudeEffort = effort }
+        else { codexEffort = effort }
         showingEfforts = false
     }
 
@@ -407,7 +431,7 @@ struct NewTaskSheet: View {
     }
 
     private var worktreeToggle: some View {
-        Toggle(isOn: $useWorktree) {
+        Toggle(isOn: worktreeSelection) {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "arrow.triangle.branch")
                     .foregroundStyle(AgenticiousStyle.violet)
@@ -460,26 +484,16 @@ struct NewTaskSheet: View {
     private var menu: ModelMenu { catalog[agent] ?? ModelCatalog.menu(for: agent) }
     private var models: [ModelChoice] { menu.all }
 
-
-
-    /// Remembered per agent. A model that's no longer offered falls back to Default.
     private var selectedModel: ModelChoice {
-        let id = agent == .claude ? claudeModel : codexModel
-        return models.first { $0.id == id } ?? models[0]
+        let lastModel = agent == .claude ? claudeModel : codexModel
+        let id = target.agent == agent ? target.modelID : lastModel
+        return models.first { $0.id == id } ?? menu.defaultChoice
     }
 
-    /// An effort the selected model doesn't support falls back to Default.
     private var selectedEffort: String {
-        let effort = agent == .claude ? claudeEffort : codexEffort
+        let lastEffort = agent == .claude ? claudeEffort : codexEffort
+        let effort = target.agent == agent ? target.effort : lastEffort
         return selectedModel.efforts.contains(effort) ? effort : ""
-    }
-
-    private var modelSelection: Binding<String> {
-        Binding(get: { selectedModel.id }, set: { if agent == .claude { claudeModel = $0 } else { codexModel = $0 } })
-    }
-
-    private var effortSelection: Binding<String> {
-        Binding(get: { selectedEffort }, set: { if agent == .claude { claudeEffort = $0 } else { codexEffort = $0 } })
     }
 
     private var defaultEffortName: String {
@@ -491,7 +505,7 @@ struct NewTaskSheet: View {
     }
 
     private func addFolder() {
-        if let url = FolderPicker.choose(startingAt: project.path) { project = store.addFavorite(url) }
+        if let url = FolderPicker.choose(startingAt: project.path) { selectProject(store.addFavorite(url)) }
     }
 
     /// Text fields don't take images, so ⌘V with an image on the clipboard attaches it instead; text pastes as usual.
@@ -520,7 +534,7 @@ struct NewTaskSheet: View {
                 model: selectedModel.isDefault ? nil : menu.launchChoice(selectedModel),
                 effort: selectedEffort.isEmpty ? nil : selectedEffort,
                 project: project,
-                isolated: offersWorktree && useWorktree,
+                isolated: offersWorktree && worktreeSelection.wrappedValue,
                 taskType: TaskType(template: template, input: task, notes: ""),
                 images: images,
                 select: host?.showsNewAgent() ?? true

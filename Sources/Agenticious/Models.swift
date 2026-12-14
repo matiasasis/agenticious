@@ -1,7 +1,7 @@
 import Foundation
 import SwiftTerm
 
-enum AgentKind: String, CaseIterable, Identifiable {
+enum AgentKind: String, Codable, CaseIterable, Identifiable {
     case claude, codex
 
     var id: String { rawValue }
@@ -22,7 +22,7 @@ enum AgentKind: String, CaseIterable, Identifiable {
 }
 
 /// A folder agents work in, or `none` for questions that don't belong to any codebase.
-struct Project: Identifiable, Hashable {
+struct Project: Codable, Identifiable, Hashable {
     let path: String?
 
     static let none = Project(path: nil)

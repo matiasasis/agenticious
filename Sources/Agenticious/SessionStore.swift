@@ -6,6 +6,7 @@ enum Selection: Hashable {
     case overview
     case history
     case settings
+    case shortcuts
     case preferences
     case skills
     case updates
@@ -69,7 +70,7 @@ final class SessionStore: ObservableObject {
     let usage = UsageMonitor()
     let modelNews = ModelNews()
     let diagnostics = ProviderDiagnostics()
-    let presets = TaskPresetStore()
+    let presets: TaskPresetStore
     let promptHistory: PromptHistory
     let skillLocations = SkillLocations()
     let summon = SummonHotkeys()
@@ -96,10 +97,11 @@ final class SessionStore: ObservableObject {
 
     /// Only the app registers shortcuts and watches keys: a store built in a test reads the same presets file.
     /// A test may also name its own port, 0 for any free one.
-    init(databaseURL: URL? = nil, registersHotkeys: Bool = false, port: UInt16? = nil) {
+    init(databaseURL: URL? = nil, registersHotkeys: Bool = false, port: UInt16? = nil, presets: TaskPresetStore? = nil) {
+        self.presets = presets ?? TaskPresetStore()
         self.port = port ?? ProcessInfo.processInfo.environment["AGENTICIOUS_PORT"].flatMap(UInt16.init) ?? Self.defaultPort
         favorites = (UserDefaults.standard.stringArray(forKey: Self.favoritesKey) ?? []).map(Project.init(path:))
-        promptHistory = PromptHistory { [presets] in presets.loadError == nil ? Set(presets.allPresets.map(\.id)) : nil }
+        promptHistory = PromptHistory { [presets = self.presets] in presets.loadError == nil ? Set(presets.allPresets.map(\.id)) : nil }
         openDatabase(url: databaseURL)
         startServer()
         snapshotter = LaunchOptions.current.snapshotDirectory.map(WindowSnapshotter.init)

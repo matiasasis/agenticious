@@ -8,7 +8,7 @@ struct SummonWindowHost {
     weak var window: NSWindow?
     let visibleFrame: CGRect
     /// A shortcut pressed while the window is open switches the task and keeps what's typed.
-    let presetRequests = PassthroughSubject<String, Never>()
+    let requests = PassthroughSubject<SummonTarget, Never>()
     /// Whether the main window should turn to the agent that was just started, as it does for the sheet.
     let showsNewAgent: () -> Bool
     let close: () -> Void
@@ -37,7 +37,7 @@ final class SummonPanelController {
 
     /// False when the window couldn't be shown, so whoever asked can say so.
     @discardableResult
-    func show(presetID: String, store: SessionStore) -> Bool {
+    func show(_ request: SummonTarget, store: SessionStore) -> Bool {
         // A modal window (the folder picker, say) owns the keyboard until it's answered.
         guard NSApp.modalWindow == nil else {
             NSSound.beep()
@@ -45,7 +45,7 @@ final class SummonPanelController {
         }
         if let panel, let host {
             // Pressed again while open: switch the task and stay where it is, so a window moved by hand stays put.
-            host.presetRequests.send(presetID)
+            host.requests.send(request)
             present(panel)
             return true
         }
@@ -55,7 +55,7 @@ final class SummonPanelController {
         let host = SummonWindowHost(window: panel, visibleFrame: target.visible,
                                     showsNewAgent: { [weak self] in self?.isOverAnotherApp == false },
                                     close: { [weak self] in self?.close() })
-        let sheet = NewTaskSheet(project: store.lastUsedProject, template: store.presets.preset(id: presetID), host: host)
+        let sheet = NewTaskSheet(target: request, lastProject: store.lastUsedProject, host: host)
         let hosting = NSHostingView(rootView: sheet.agenticiousEnvironment(store))
         // The sheet draws its own header under the hidden title bar, instead of leaving a strip for it.
         hosting.safeAreaRegions = []
