@@ -126,7 +126,7 @@ final class AgentResumeTests: XCTestCase {
     }
 
     @MainActor
-    func testContinueKeepsTheResultUntilTheFollowUpReachesTheSameTerminal() throws {
+    func testContinueKeepsTheResultUntilTheFollowUpReachesTheSameTerminal() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let store = SessionStore(databaseURL: folder.appendingPathComponent("test.sqlite"), port: 0)
@@ -158,7 +158,10 @@ final class AgentResumeTests: XCTestCase {
         XCTAssertTrue(try store.reply(session.replyDraft, to: session))
         XCTAssertEqual(session.status, .working)
         XCTAssertFalse(session.canReplyInline)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.35))
+        for _ in 0..<100 {
+            if (try? String(contentsOf: output, encoding: .utf8))?.hasSuffix("\n") == true { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
         XCTAssertEqual(try String(contentsOf: output, encoding: .utf8), "How does it handle accents?\n")
         EventInterpreter.apply("mcp", ["tool": "finish", "args": ["summary": "Accents explained"]], to: session)
         XCTAssertEqual(session.conversationID, "search")
