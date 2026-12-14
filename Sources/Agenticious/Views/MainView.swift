@@ -301,7 +301,7 @@ struct ContinueTaskButton: View {
     }
 }
 
-private struct SessionRow: View {
+struct SessionRow: View {
     @EnvironmentObject private var store: SessionStore
     @ObservedObject var session: AgentSession
     let isSelected: Bool
@@ -363,6 +363,7 @@ private struct SessionRow: View {
                 .buttonStyle(PillButtonStyle(tint: AgenticiousStyle.violet))
         }
         if session.isMarkedFinished || session.canMarkFinished {
+            Spacer(minLength: 0)
             Button(session.archiveActionTitle, systemImage: session.archiveActionSymbol) {
                 store.markFinished(session, finished: !session.isMarkedFinished)
             }
