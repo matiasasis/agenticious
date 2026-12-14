@@ -240,12 +240,17 @@ private struct ProjectHeader: View {
 
             Spacer()
 
-            // Just the +, so long project names keep their room; the tooltip and VoiceOver say what it does.
-            Button("Summon agent", systemImage: "plus") { store.composer = Composer(project: group.project, isProjectFixed: true) }
-                .labelStyle(.iconOnly)
-                .buttonStyle(SummonPlusButtonStyle())
-                .help("Summon agent in \(group.project.name)")
-                .accessibilityLabel("Summon agent in \(group.project.name)")
+            // Short, so long project names keep their room; the tooltip and VoiceOver say the rest.
+            Button { store.composer = Composer(project: group.project, isProjectFixed: true) } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "plus").scaledFont(.system(size: 11, weight: .heavy))
+                    Text("Agent")
+                }
+            }
+            .buttonStyle(SummonAgentButtonStyle())
+            .fixedSize()
+            .tooltip("Summon an agent in \(group.project.name)")
+            .accessibilityLabel("Summon agent in \(group.project.name)")
         }
         .padding(.horizontal, 2)
         .contextMenu {
@@ -554,17 +559,18 @@ enum FolderPicker {
     }
 }
 
-/// A small round + in the app's green, brighter under the pointer.
-private struct SummonPlusButtonStyle: ButtonStyle {
+/// A small "+ Agent" pill in the app's green, brighter under the pointer.
+private struct SummonAgentButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         Hover { isHovered in
             configuration.label
-                .scaledFont(.system(size: 13, weight: .bold))
+                .scaledFont(.system(size: 12, weight: .bold))
                 .foregroundStyle(AgenticiousStyle.ink)
-                .scaledFrame(width: 26, height: 26)
-                .background(AgenticiousStyle.lime.opacity(configuration.isPressed ? 0.7 : isHovered ? 1 : 0.85), in: Circle())
-                .scaleEffect(configuration.isPressed ? 0.94 : 1)
-                .contentShape(Circle())
+                .padding(.horizontal, 10)
+                .scaledFrame(height: 26)
+                .background(AgenticiousStyle.lime.opacity(configuration.isPressed ? 0.7 : isHovered ? 1 : 0.85), in: Capsule())
+                .scaleEffect(configuration.isPressed ? 0.96 : 1)
+                .contentShape(Capsule())
         }
     }
 

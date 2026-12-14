@@ -679,3 +679,48 @@ extension View {
         modifier(BackgroundTaskOverlay(task: task, isCompact: isCompact))
     }
 }
+
+extension View {
+    /// A tooltip in the app's own style, larger than the system's: it appears beside the view, on the side given,
+    /// after the pointer rests on it for a moment. Use instead of `.help` where the system's small text is hard to read.
+    func tooltip(_ text: String, on side: HorizontalEdge = .leading) -> some View {
+        modifier(Tooltip(text: text, side: side))
+    }
+}
+
+private struct Tooltip: ViewModifier {
+    let text: String
+    let side: HorizontalEdge
+    @State private var isHovered = false
+    @State private var isShown = false
+
+    func body(content: Content) -> some View {
+        content
+            .onHover { hovering in
+                isHovered = hovering
+                guard hovering else { return isShown = false }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                    if isHovered { withAnimation(.easeOut(duration: 0.12)) { isShown = true } }
+                }
+            }
+            .overlay(alignment: side == .leading ? .leading : .trailing) {
+                if isShown {
+                    Text(text)
+                        .scaledFont(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 10))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(AgenticiousStyle.lime.opacity(0.5)))
+                        .shadow(color: .black.opacity(0.45), radius: 10, y: 4)
+                        .fixedSize()
+                        // Its far edge lines up with the view's near edge, 8 points away.
+                        .alignmentGuide(side == .leading ? .leading : .trailing) { d in
+                            side == .leading ? d[.trailing] + 8 : d[.leading] - 8
+                        }
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                        .accessibilityHidden(true)
+                }
+            }
+    }
+}
