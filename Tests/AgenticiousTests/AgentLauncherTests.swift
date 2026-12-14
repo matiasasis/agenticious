@@ -20,7 +20,7 @@ final class AgentLauncherTests: XCTestCase {
             for resuming in [false, true] {
                 let session = AgentSession(task: "Fix it", agent: agent, project: .none, directory: folder)
                 session.conversationID = UUID().uuidString
-                let launcher = AgentLauncher(port: 1, supportDirectory: folder, inherited: ["PATH": "/usr/bin:/bin"])
+                let launcher = AgentLauncher(socket: "/tmp/agenticious-test.sock", supportDirectory: folder, inherited: ["PATH": "/usr/bin:/bin"])
                 let spec = try launcher.spec(for: session, resuming: resuming)
                 XCTAssertTrue(spec.environment.contains("DISABLE_AUTO_UPDATE=true"))
                 XCTAssertTrue(spec.environment.contains("ZSH_TMUX_AUTOSTARTED=true"))
@@ -34,13 +34,13 @@ final class AgentLauncherTests: XCTestCase {
     @MainActor
     func testTheUsersOwnSettingIsLeftAloneAndNotUnset() throws {
         let session = AgentSession(task: "Fix it", agent: .claude, project: .none, directory: folder)
-        let launcher = AgentLauncher(port: 1, supportDirectory: folder, inherited: ["DISABLE_AUTO_UPDATE": "false"])
+        let launcher = AgentLauncher(socket: "/tmp/agenticious-test.sock", supportDirectory: folder, inherited: ["DISABLE_AUTO_UPDATE": "false"])
         let spec = try launcher.spec(for: session)
         XCTAssertTrue(spec.environment.contains("DISABLE_AUTO_UPDATE=false"))
         XCTAssertFalse(spec.environment.contains("DISABLE_AUTO_UPDATE=true"))
         XCTAssertTrue(spec.arguments[1].hasPrefix("unset ZSH_TMUX_AUTOSTARTED; exec claude"), spec.arguments[1])
 
-        let both = AgentLauncher(port: 1, supportDirectory: folder, inherited: ["DISABLE_AUTO_UPDATE": "true", "ZSH_TMUX_AUTOSTARTED": "true"])
+        let both = AgentLauncher(socket: "/tmp/agenticious-test.sock", supportDirectory: folder, inherited: ["DISABLE_AUTO_UPDATE": "true", "ZSH_TMUX_AUTOSTARTED": "true"])
         XCTAssertTrue(try both.spec(for: session).arguments[1].hasPrefix("exec claude"))
     }
 }

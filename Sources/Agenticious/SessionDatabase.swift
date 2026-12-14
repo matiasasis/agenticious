@@ -6,9 +6,13 @@ import Foundation
 struct SessionDatabase {
     private let database: Database
 
-    init(url: URL? = nil) throws {
-        let url = url ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    nonisolated static var defaultURL: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Agenticious/agenticious.sqlite")
+    }
+
+    init(url: URL? = nil) throws {
+        let url = url ?? Self.defaultURL
         database = try Database(url: url)
         try migrate()
     }
@@ -16,8 +20,7 @@ struct SessionDatabase {
     // MARK: - Schema
 
     private func migrate() throws {
-        if database.schemaVersion < 1 {
-            try database.transaction {
+        try database.migrate(to: 1) {
                 try database.execute("""
                     CREATE TABLE sessions (
                         id TEXT PRIMARY KEY,
@@ -51,25 +54,11 @@ struct SessionDatabase {
                         PRIMARY KEY (session_id, id)
                     )
                     """)
-            }
-            database.schemaVersion = 1
         }
-        if database.schemaVersion < 2 {
-            try database.execute("ALTER TABLE sessions ADD COLUMN pull_requests TEXT NOT NULL DEFAULT '[]'")
-            database.schemaVersion = 2
-        }
-        if database.schemaVersion < 3 {
-            try database.execute("ALTER TABLE sessions ADD COLUMN is_marked_finished INTEGER NOT NULL DEFAULT 0")
-            database.schemaVersion = 3
-        }
-        if database.schemaVersion < 4 {
-            try database.execute("ALTER TABLE sessions ADD COLUMN task_type TEXT")
-            database.schemaVersion = 4
-        }
-        if database.schemaVersion < 5 {
-            try database.execute("ALTER TABLE sessions ADD COLUMN cleanup_tasks TEXT NOT NULL DEFAULT '[]'")
-            database.schemaVersion = 5
-        }
+        try database.migrate(to: 2) { try database.execute("ALTER TABLE sessions ADD COLUMN pull_requests TEXT NOT NULL DEFAULT '[]'") }
+        try database.migrate(to: 3) { try database.execute("ALTER TABLE sessions ADD COLUMN is_marked_finished INTEGER NOT NULL DEFAULT 0") }
+        try database.migrate(to: 4) { try database.execute("ALTER TABLE sessions ADD COLUMN task_type TEXT") }
+        try database.migrate(to: 5) { try database.execute("ALTER TABLE sessions ADD COLUMN cleanup_tasks TEXT NOT NULL DEFAULT '[]'") }
     }
 
     // MARK: - Writing

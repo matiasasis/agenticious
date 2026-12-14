@@ -87,7 +87,7 @@ final class TaskConfigurationTests: XCTestCase {
             let legacy = try Database(url: url)
             try legacy.execute("ALTER TABLE sessions DROP COLUMN cleanup_tasks")
             try legacy.execute("ALTER TABLE sessions DROP COLUMN task_type")
-            legacy.schemaVersion = 3
+            try legacy.execute("PRAGMA user_version = 3")
         }
         let sessions = try SessionDatabase(url: url).load()
         let symbols = Dictionary(uniqueKeysWithValues: sessions.map { ($0.task, $0.displayedTaskType.symbol) })

@@ -125,11 +125,15 @@ struct ActivityView: View {
                                             cached: file, stamp: lastStamp, chatPrompt: chatPrompt)
                 }.value
                 guard !Task.isCancelled else { return }
+                guard session.conversationID == conversation else { continue }
                 cached = result.url
                 stamp = result.stamp
                 if !result.isUnchanged {
                     entries = result.entries
                     notice = result.notice
+                    if agent == .codex, session.contextUsage != result.contextUsage {
+                        session.contextUsage = result.contextUsage
+                    }
                 }
                 loadedSession = id
                 if session.conversationID == nil, let conversation = result.conversationID {
@@ -235,7 +239,8 @@ struct ActivityCard: View {
                         .scaledFont(.caption).buttonStyle(.plain).foregroundStyle(AgenticiousStyle.violet)
                 }
                 if let file = entry.file, file.hasPrefix("/") {
-                    Link(destination: URL(fileURLWithPath: file)) { Label(file, systemImage: "doc.text") }
+                    Button { SafeLink.reveal(file) } label: { Label(file, systemImage: "doc.text") }
+                        .buttonStyle(.plain).help("Show in Finder")
                         .scaledFont(.caption).foregroundStyle(AgenticiousStyle.violet).linkCursor()
                 }
                 if !entry.output.isEmpty {
@@ -390,7 +395,10 @@ private struct MarkdownTableView: View {
 /// Inline Markdown for SwiftUI `Text`, with links in the app's violet.
 private func inlineMarkdown(_ text: String) -> AttributedString {
     var parsed = (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
-    for run in parsed.runs where run.link != nil { parsed[run.range].foregroundColor = AgenticiousStyle.violet }
+    for run in parsed.runs {
+        guard let link = run.link else { continue }
+        if SafeLink.opens(link) { parsed[run.range].foregroundColor = AgenticiousStyle.violet } else { parsed[run.range].link = nil }
+    }
     return parsed
 }
 

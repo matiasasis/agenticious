@@ -181,10 +181,9 @@ final class AgentSession: ObservableObject, Identifiable {
     /// Subagents' requests handed to Claude's own menu and not yet seen answered. Only that subagent's own hooks
     /// clear one: the main agent's tool events and turn ends say nothing about another agent's menu.
     private(set) var terminalMenus: [PermissionRequest] = []
-    /// A reply typed and not sent. A permission or question card takes the reply box away, and must not take the words.
-    var replyDraft = ""
+    let replyDraft = ReplyDraft()
+    @Published var contextUsage: ContextUsage?
     @Published var isComposingFollowUp = false
-    @Published var replyImages: [PastedImage] = []
     /// A question Claude asked with AskUserQuestion, waiting for an answer in Activity.
     @Published var pendingQuestion: PendingQuestion?
     /// Permission requests held open by Claude's PermissionRequest hook, oldest first. Never saved: a held hook dies with the app.
@@ -199,6 +198,10 @@ final class AgentSession: ObservableObject, Identifiable {
     var terminalBridge: TerminalBridge?
     /// Something showed the CLI running since this launch: a hook, a CLI screen, or its transcript moving.
     var cliConfirmed = false
+    /// Hooks and tool calls received, so a CLI that works but never reaches the app can be told apart.
+    var reportCount = 0
+    /// The agent is working, by its log, but none of its reports have arrived.
+    @Published var isUnheard = false
     /// What a start-up prompt took attention from, given back when it clears.
     var statusBeforeStartupPrompt: SessionStatus?
 
@@ -387,9 +390,9 @@ final class AgentSession: ObservableObject, Identifiable {
         hasReplyTarget && statusOpensReplyBox
     }
 
-    private var hasReplyTarget: Bool {
-        isRunning && terminalView != nil && pendingQuestion == nil && pendingPermissions.isEmpty
-            && terminalMenus.isEmpty && startupPrompt == nil
+    var hasReplyTarget: Bool {
+        isRunning && !isArchiving && !isMarkedFinished && terminalView != nil
+            && pendingQuestion == nil && pendingPermissions.isEmpty && terminalMenus.isEmpty && startupPrompt == nil
     }
 
     /// What the hooks last said would, on its own, let a reply be typed into the terminal.
@@ -407,9 +410,10 @@ final class AgentSession: ObservableObject, Identifiable {
     }
 
     var startupSteps: [Chunk] {
-        guard !isOngoing, chunks.isEmpty, backgroundTask == nil, !isArchiving, !isMarkedFinished,
+        guard chunks.isEmpty, backgroundTask == nil, !isArchiving, !isMarkedFinished,
               status == .starting || (status == .working && isRunning) else { return [] }
-        return startupProgress.steps(for: agent, submitted: status == .working)
+        let unheard = isUnheard ? [Chunk(id: 9, title: "Agenticious can't hear from this agent. Its terminal still works.", status: .blocked)] : []
+        return isOngoing ? unheard : startupProgress.steps(for: agent, submitted: status == .working) + unheard
     }
 
     var allChunksDone: Bool { !chunks.isEmpty && completedChunks == chunks.count }

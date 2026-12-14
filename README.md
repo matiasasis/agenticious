@@ -18,6 +18,14 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 - **The newest Codex models stay in the list**: an older Codex still running in another app could rewrite the shared
   model list without the newest models (such as Astra 6.3). Agenticious now asks your own Codex for its list and
   shows the newer one.
+- **Safer by default**: an agent's cleanup commands run only after you approve them on its page, links in an
+  agent's replies open only web pages and email, and files it names open in Finder instead of running.
+- **Agents' reports are no longer lost**: agents report over a private connection only you can use, retry when the app
+  is briefly unavailable, and progress saved while it was away shows once it's back. A proxy set in your shell no
+  longer blocks them, and an agent whose reports aren't arriving says so on its card.
+- **One copy at a time**: opening Agenticious again brings the running copy forward instead of starting a second one
+  that couldn't hear its agents.
+- A damaged list of agents is set aside and replaced instead of stopping the app from saving.
 
 ### What's new in 1.5.1
 
@@ -31,7 +39,7 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 - **Ongoing sessions** let you keep working with the same agent until you end the session.
   Edit Chat, Iterate or Prototype in **Settings → Task presets**, or choose **Ongoing** for any preset.
 - **Continue a completed task** in the same conversation before marking it as finished.
-- **Images in replies**: paste a screenshot or copied image into Activity with **⌘V**.
+- **Reply composer**: attach local files with **+**, paste screenshots with **⌘V**, and see how much context the agent has used.
 - **Shortcuts for any setup**: **Settings → Shortcuts** gives a key combination a project, a preset, an agent, a
   model and thinking effort. Each project remembers its last preset.
 - **All updates in one place**: **Settings → Updates** checks Agenticious, Claude Code and Codex, and the globe in the
@@ -122,8 +130,9 @@ A native macOS dashboard for running many coding agents (Claude Code and Codex) 
 - **"Needs you" and "Permission required" float to the top** with the reason. You also get a dock badge, a sound and a menu-bar counter.
 - **Approve in place**: when Claude asks to run a command or change a file, the request is pinned at the top of
   Activity with **Allow** and **Deny**. Its own menu stays usable in the terminal.
-- **Follow up on a Done task** with **Continue** beside **Mark as finished**. The reply box opens in Activity.
+- **Follow up on a Done task** with **Continue**. The reply box opens in Activity.
   **Send** gives the agent your next message. **Cancel** keeps your draft and leaves the task complete.
+  To archive the task, choose **Mark as finished** on the right of its sidebar card.
 - **Images in replies**: paste a screenshot or copied image into Activity, then send it on its own or with a question.
 - **Software updates**: check Agenticious, Claude Code and Codex in Settings → Updates. The globe shows how many updates are available.
 - **The real terminal** is one click away. Each agent runs in an embedded terminal (SwiftTerm) that keeps running when you close its window.
@@ -163,9 +172,15 @@ Requires macOS 14+ and the `claude` / `codex` CLIs on your login shell's PATH. I
 
 ```
 agent ──hooks / notify──┐
-                        ├──► POST http://127.0.0.1:47821/hook/<session>/<event> ──► Agenticious
+                        ├──► POST /hook/<session>/<event> on ~/Library/Application Support/Agenticious/events.sock ──► Agenticious
 agent ──agenticious MCP───┘
 ```
+
+Agents report on a Unix socket in your own Library folder, so only your user can send reports or pose as the app
+(and a web page can't reach it at all). Port 47821 serves only the Stream Deck plugin and turns hook requests away.
+Hooks call `/usr/bin/curl` with `--noproxy '*'`, so a proxy set in your shell doesn't catch them, and retry for a few
+seconds if the app is briefly unavailable. The MCP bridge retries too, then keeps undelivered calls in
+`~/Library/Application Support/Agenticious/outbox/` and sends them, in order, once the app is back.
 
 | Signal | Claude Code | Codex |
 |---|---|---|
@@ -180,8 +195,15 @@ agent ──agenticious MCP───┘
 | Subagents | `SubagentStart` / `SubagentStop` hooks and tool hooks carrying `agent_id` | — |
 | Start-up | Until the login shell runs the CLI: its process, terminal mode and screen (waiting for an answer, or ended before the CLI started). Then the folder-trust, sign-in and update screens | same |
 
-If Agenticious can't listen on its port (for example while another copy of the app still holds it), the
-Control Room shows a red warning and the app keeps retrying until the port is free, so agents start reporting again.
+**Self-healing.** If Agenticious can't listen for its agents, the sidebar shows a warning on every screen, a
+notification says so once, and the app keeps retrying every 2 seconds until it can. The socket is checked again (one
+`stat`) before every agent launch and whenever the app comes forward, and made again if something deleted it. Opening
+the app a second time brings the running copy forward instead. Reports for an agent this app doesn't run get a 404, so
+nothing counts them as delivered. A Codex agent's log is watched for the end of its turn (one `stat` every 2 seconds,
+then only the log's last 64 KB), so a lost notice can't leave it on Working. A Claude agent that runs tools for 45
+seconds without a single report reaching the app says "Agenticious can't hear from this agent" on its card. The list
+of agents upgrades its storage in one step at a time, so an interrupted upgrade can run again, and a damaged file is
+kept aside as `agenticious.sqlite.damaged-<date>` and replaced.
 
 The built-in "skill" is `Sources/Agenticious/ChunkingPrompt.swift`. Claude gets it through `--append-system-prompt`. Codex gets it prepended to the task.
 
@@ -404,9 +426,9 @@ Step cards use equal heights; hover a card to read its complete title and note.
 
 ### Activity and terminal
 
-Agent details default to **Activity**, a structured view of provider messages and tool calls. Command/input blocks include copy controls and working-directory context; long inputs and output can be expanded, errors open automatically, and unknown result statuses remain neutral. Markdown emphasis, links, and fenced code blocks render separately. Use **Terminal** or **Respond in terminal** for replies, approvals, interactive prompts, and raw output. Switching tabs keeps the agent process alive.
+Agent details default to **Activity**, a structured view of provider messages and tool calls. Command/input blocks include copy controls and working-directory context; long inputs and output can be expanded, errors open automatically, and unknown result statuses remain neutral. Markdown emphasis, links, and fenced code blocks render separately. Only web (`http`, `https`) and email links are clickable; a file the agent names opens its folder in Finder with the file selected, so a script can't run from a click. Use **Terminal** or **Respond in terminal** for replies, approvals, interactive prompts, and raw output. Switching tabs keeps the agent process alive.
 
-When Claude asks with its question tool, the question appears pinned at the top of Activity: each question with its options (single or multiple choice) and an **Other** field. **Send answers** returns them to Claude through a held `PreToolUse` hook, so Claude continues without showing its menu. **Answer in terminal instead** releases the hook and Claude's own menu appears. A held question waits up to a day before falling back to the terminal. When the agent finishes its turn or asks with `need_human`, a reply box at the bottom of Activity types your reply into its prompt. Paste one or more images with **⌘V** and remove any preview before sending. If a card appears, the box returns with your draft text and images after you answer it. Claude's permission requests get a card of their own (see **Permission requests** below); startup prompts are still answered in the terminal.
+When Claude asks with its question tool, the question appears pinned at the top of Activity: each question with its options (single or multiple choice) and an **Other** field. **Send answers** returns them to Claude through a held `PreToolUse` hook, so Claude continues without showing its menu. **Answer in terminal instead** releases the hook and Claude's own menu appears. A held question waits up to a day before falling back to the terminal. When the agent finishes its turn or asks with `need_human`, a reply box at the bottom of Activity types your reply into its prompt. Press **Return** to send or **Shift + Return** for a new line. Use **+** to attach files by local path, or paste images with **⌘V**. Remove any attachment before sending. Hover over the context ring to see the percentage used. A question mark means the agent hasn’t reported a reading. If a card appears, the box returns with your draft text and images after you answer it. Claude's permission requests get a card of their own (see **Permission requests** below); startup prompts are still answered in the terminal.
 
 Activity reads the session's local Claude or Codex JSONL log every two seconds while visible. Claude sessions are matched by conversation ID. Codex uses its reported conversation ID or a unique marker added to new Agenticious prompts, never just the workspace folder. Older Codex sessions without a known ID may need to finish a turn before activity becomes available. Private reasoning records are not displayed. Provider log formats may change; when a log is unavailable, use the terminal.
 
@@ -458,7 +480,7 @@ When a Claude agent starts subagents with its Agent tool, they are not listed in
 
 ### Cleanup tasks
 
-Agents often make things outside their worktree's files: a test database, another git worktree, a dev server, a Docker container. The built-in prompt asks them to register a command that removes each one with the `add_cleanup` tool as soon as they create it. The agent's page lists these under **cleanup tasks run when this agent ends**, where you can drop any you don't want.
+Agents often make things outside their worktree's files: a test database, another git worktree, a dev server, a Docker container. The built-in prompt asks them to register a command that removes each one with the `add_cleanup` tool as soon as they create it. The agent's page lists these under its cleanup tasks with the whole command. An agent's command runs only after you choose **Approve**: text the agent read (a file, an issue, a web page) could trick it into registering anything, and cleanup runs on your Mac outside the agent's sandbox. Unapproved commands are skipped when the agent is archived, with a note; approve them and use **Retry archive cleanup** to run them. Commands saved by earlier versions keep running as before. You can drop any you don't want.
 
 For commands every agent in a workspace needs, right-click the workspace in the sidebar and choose **Cleanup commands…**. Enter one per line; lines starting with `#` are skipped. For example:
 

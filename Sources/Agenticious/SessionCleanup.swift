@@ -12,7 +12,9 @@ struct CleanupResult {
 enum SessionCleanup {
     /// `progress` hears each step as it starts, for the card to show. Cleanup `tasks` run in `directory` once the agent
     /// has stopped and before its worktree is removed, so they can still use the worktree's own scripts.
-    static func run(id: UUID, processID: Int32?, worktree: Worktree?, sharedWorktree: Bool,
+    /// With `awaitingApproval`, some of the agent's cleanup hasn't been approved yet, so its worktree stays for
+    /// those commands to run in on retry.
+    static func run(id: UUID, processID: Int32?, worktree: Worktree?, sharedWorktree: Bool, awaitingApproval: Bool = false,
                     tasks: [CleanupTask] = [], directory: URL? = nil, environment: [String: String] = [:],
                     supportDirectory: URL? = nil, progress: (String) -> Void = { _ in }) -> CleanupResult {
         var result = CleanupResult()
@@ -34,7 +36,9 @@ enum SessionCleanup {
             }
         }
         if let worktree {
-            if sharedWorktree {
+            if awaitingApproval {
+                result.warnings.append("Kept the agent's worktree, so its unapproved cleanup can still run there once you approve it.")
+            } else if sharedWorktree {
                 result.warnings.append("Archived the agent, but kept its worktree because another queued agent uses it.")
             } else {
                 progress("Removing its worktree…")

@@ -70,7 +70,7 @@ final class PastedImageTests: XCTestCase {
         let files = [directory.appendingPathComponent("image-1.png"), directory.appendingPathComponent("image-2.png")]
         let session = AgentSession(task: "Match the mockup", agent: .codex, project: .none, directory: directory)
 
-        let spec = try AgentLauncher(port: 1).spec(for: session, images: files)
+        let spec = try AgentLauncher(socket: "/tmp/agenticious-test.sock").spec(for: session, images: files)
 
         XCTAssertTrue(spec.arguments[1].contains(#"--image "$AD_IMAGE_0" --image "$AD_IMAGE_1""#))
         XCTAssertTrue(spec.environment.contains("AD_IMAGE_1=" + files[1].path))
@@ -104,7 +104,7 @@ final class PastedImageTests: XCTestCase {
         pasteboard.clearContents()
         pasteboard.setData(try png(), forType: .png)
         XCTAssertTrue(field.readSelection(from: pasteboard))
-        XCTAssertEqual(session.replyImages.count, 1)
+        XCTAssertEqual(session.replyDraft.images.count, 1)
         XCTAssertEqual(field.string, "How does this icon look?")
     }
 
@@ -125,8 +125,8 @@ final class PastedImageTests: XCTestCase {
         let output = directory.appendingPathComponent("received")
         terminal.startProcess(executable: "/usr/bin/tee", args: [output.path])
         defer { terminal.terminate() }
-        session.status = .yourTurn
         for text in ["", "Compare this one"] {
+            session.status = .yourTurn
             XCTAssertTrue(try store.reply(text, images: images, to: session))
             RunLoop.main.run(until: Date().addingTimeInterval(0.35))
         }
@@ -141,7 +141,7 @@ final class PastedImageTests: XCTestCase {
     @MainActor
     func testClaudeCanReadReplyImagesAfterAStartOrResumeWithoutLaunchImages() throws {
         let session = AgentSession(task: "Review screenshots", agent: .claude, project: .none, directory: directory)
-        let launcher = AgentLauncher(port: 1, supportDirectory: directory)
+        let launcher = AgentLauncher(socket: "/tmp/agenticious-test.sock", supportDirectory: directory)
         let images = try AgentLauncher.sessionDirectory(for: session.id, supportDirectory: directory).appendingPathComponent("images")
         for resuming in [false, true] {
             let spec = try launcher.spec(for: session, resuming: resuming)
