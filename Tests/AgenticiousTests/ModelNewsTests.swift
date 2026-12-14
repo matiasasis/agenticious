@@ -75,37 +75,77 @@ final class ModelCatalogTests: XCTestCase {
         XCTAssertFalse(ModelCatalog.codexMenu(cache: ["models": models]).mayNeedNewerCLI(than: "0.1.0"))
     }
 
-    /// A long-running older Codex (another app's session) rewrote the shared list without the newest models.
-    func testTheInstalledCodexsOwnListWinsOverAnOlderSharedOne() throws {
-        let old = ModelCatalog.codexMenu(cache: ["client_version": "0.171.0", "models": [codexModel("gpt-6.2-astra", "GPT-6.2-Astra", priority: 1)]])
-        let newer = ModelCatalog.codexMenu(cache: ["client_version": "0.177.4", "models": [codexModel("gpt-6.3-astra", "GPT-6.3-Astra", priority: 1)]])
-        XCTAssertEqual(ModelCatalog.newerList(old, newer).families.first?.newest.version, "6.3")
-        XCTAssertEqual(ModelCatalog.newerList(newer, old).families.first?.newest.version, "6.3", "a newer shared list wins")
-        XCTAssertEqual(ModelCatalog.newerList(old, ModelCatalog.codexMenu(cache: nil)).listedBy, "0.171.0")
+    private let installed = ProviderInstallation(agent: .codex, executable: "/opt/it's/codex", launcher: "/opt/it's/codex",
+                                                 version: "0.177.4", source: .codex)
 
+    private func astraMenu(_ version: String, from client: String) -> ModelMenu {
+        let model = codexModel("gpt-\(version)-astra", "GPT-\(version)-Astra", priority: 1)
+        return ModelCatalog.codexMenu(cache: ["client_version": client, "models": [model]])
+    }
+
+    func testNewerCodexListWinsAndSharedListBreaksTies() {
+        let old = astraMenu("6.2", from: "0.171.0")
+        let newer = astraMenu("6.3", from: installed.version)
+        let shared = astraMenu("6.4", from: installed.version)
+        XCTAssertEqual(ModelCatalog.newerList(old, newer).families.first?.newest.version, "6.3")
+        XCTAssertEqual(ModelCatalog.newerList(newer, old).families.first?.newest.version, "6.3")
+        XCTAssertEqual(ModelCatalog.newerList(shared, newer).families.first?.newest.version, "6.4")
+        XCTAssertEqual(ModelCatalog.newerList(old, ModelCatalog.codexMenu(cache: nil)).listedBy, "0.171.0")
+    }
+
+    func testCurrentOrNewerListDoesNotLaunchCodex() {
+        for version in [installed.version, "0.178.0"] {
+            let menu = astraMenu("6.3", from: version)
+            XCTAssertNil(ModelCatalog.fetchCodexModels(with: installed, in: "/tmp", current: menu) { _, _, _ in
+                XCTFail("Already have a current model list")
+                return DiagnosticCommand.Result()
+            })
+        }
+    }
+
+    private func writeResponse(_ data: Data, for script: String) -> URL? {
+        let prefix = #"exec '/opt/it'\''s/codex' 'debug' 'models' > '"#
+        guard script.hasPrefix(prefix), script.hasSuffix("'") else {
+            XCTFail("Unexpected Codex command: \(script)")
+            return nil
+        }
+        let target = URL(fileURLWithPath: String(script.dropFirst(prefix.count).dropLast()))
+        XCTAssertNoThrow(try data.write(to: target))
+        return target
+    }
+
+    func testInstalledCodexReplacesAnOlderList() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let url = folder.appendingPathComponent("codex-models.json")
-        let installed = ProviderInstallation(agent: .codex, executable: "/opt/it's/codex", launcher: "/opt/it's/codex",
-                                             version: "0.177.4", source: .codex)
-        var scripts: [String] = []
-        let catalog = #"{"models":[{"slug":"gpt-6.3-astra","display_name":"GPT-6.3-Astra","visibility":"list","priority":1,"supported_reasoning_levels":[{"effort":"high"}]}]}"#
-        let run: ProviderInstallation.Run = { script, _, _ in
-            scripts.append(script)
-            let target = script.components(separatedBy: "> ").last!.trimmingCharacters(in: CharacterSet(charactersIn: "'"))
-            try? catalog.write(toFile: target, atomically: true, encoding: .utf8)
+        let old = astraMenu("6.2", from: "0.171.0")
+        let model = codexModel("gpt-6.3-astra", "GPT-6.3-Astra", priority: 1)
+        let catalog = try JSONSerialization.data(withJSONObject: ["models": [model]])
+        var partial: URL?
+        let data = ModelCatalog.fetchCodexModels(with: installed, in: "/tmp", current: old) { script, _, _ in
+            partial = self.writeResponse(catalog, for: script)
             return DiagnosticCommand.Result()
         }
-        XCTAssertFalse(ModelCatalog.refreshCodexModels(with: installed, in: "/tmp", current: newer, to: url, run: run),
-                       "a list from this Codex needs no refresh")
-        XCTAssertTrue(scripts.isEmpty)
-        XCTAssertTrue(ModelCatalog.refreshCodexModels(with: installed, in: "/tmp", current: old, to: url, run: run))
-        XCTAssertTrue(scripts[0].hasPrefix(#"exec '/opt/it'\''s/codex' debug models > "#))
+        try ModelCatalog.saveCodexModels(XCTUnwrap(data), to: url)
         let kept = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         let menu = ModelCatalog.codexMenu(cache: kept)
-        XCTAssertEqual(menu.listedBy, "0.177.4")
+        XCTAssertEqual(menu.listedBy, installed.version)
         XCTAssertEqual(menu.families.first?.newest.version, "6.3")
-        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path + ".partial"))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: try XCTUnwrap(partial).path))
+    }
+
+    func testFailedOrUnusableModelResponsesCannotReplaceTheCatalog() {
+        let old = astraMenu("6.2", from: "0.171.0")
+        for response in ["invalid", #"{"models":[]}"#, #"{"models":[{"slug":"hidden","visibility":"hide"}]}"#] {
+            let data = ModelCatalog.fetchCodexModels(with: installed, in: "/tmp", current: old) { script, _, _ in
+                _ = self.writeResponse(Data(response.utf8), for: script)
+                return DiagnosticCommand.Result()
+            }
+            XCTAssertNil(data)
+        }
+        XCTAssertNil(ModelCatalog.fetchCodexModels(with: installed, in: "/tmp", current: old) { _, _, _ in
+            DiagnosticCommand.Result(exitCode: 1)
+        })
     }
 }
 

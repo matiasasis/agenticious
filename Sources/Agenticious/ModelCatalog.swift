@@ -161,42 +161,40 @@ enum ModelCatalog {
 
     private static let ownCodexCache = FileCache()
 
-    /// The list the installed Codex gave itself, kept by Agenticious. Every Codex on this Mac rewrites the shared
-    /// cache with its own list, so a long-running older one (another app's session) can drop newer models from it.
-    static var ownCodexList: URL {
+    // Older sessions in other apps can overwrite Codex's shared list.
+    private static var ownCodexList: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Agenticious/codex-models.json")
     }
 
-    /// The list a newer Codex fetched; the shared one when they match, since it is refreshed more often.
     static func newerList(_ shared: ModelMenu, _ own: ModelMenu) -> ModelMenu {
         guard let ownVersion = own.listedBy, !own.families.isEmpty else { return shared }
         guard let sharedVersion = shared.listedBy, !shared.families.isEmpty else { return own }
+        // Codex refreshes the shared list more often, so it wins ties.
         return ownVersion.compare(sharedVersion, options: .numeric) == .orderedDescending ? own : shared
     }
 
-    /// When the menu's list came from an older Codex than the installed one, asks the installed one for its own
-    /// list and keeps it in `url`. True when a new list was kept.
-    static func refreshCodexModels(with installation: ProviderInstallation, in directory: String,
-                                   current: ModelMenu = menu(for: .codex), to url: URL = ownCodexList,
-                                   run: ProviderInstallation.Run = DiagnosticCommand.runScript) -> Bool {
-        guard installation.agent == .codex,
-              current.listedBy.map({ $0.compare(installation.version, options: .numeric) == .orderedAscending }) ?? true
-        else { return false }
-        let partial = url.appendingPathExtension("partial")
+    static func fetchCodexModels(with installation: ProviderInstallation, in directory: String,
+                                 current: ModelMenu = menu(for: .codex),
+                                 run: ProviderInstallation.Run = DiagnosticCommand.runScript) -> Data? {
+        guard installation.agent == .codex else { return nil }
+        if !current.families.isEmpty, let version = current.listedBy,
+           version.compare(installation.version, options: .numeric) != .orderedAscending { return nil }
+
+        // The catalog can exceed the diagnostic command's stdout limit.
+        let partial = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: partial) }
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let result = run("exec \(shellQuoted(installation.executable)) debug models > \(shellQuoted(partial.path))", directory, 35)
+        let command = AgentLauncher.shellCommand([installation.executable, "debug", "models"])
+        let result = run("exec \(command) > \(AgentLauncher.shellCommand([partial.path]))", directory, 35)
         guard result.failure == nil, result.exitCode == 0, var list = jsonObject(partial),
-              let models = list["models"] as? [[String: Any]], !models.isEmpty else { return false }
+              !codexMenu(cache: list).families.isEmpty else { return nil }
         list["client_version"] = installation.version
-        guard let data = try? JSONSerialization.data(withJSONObject: list),
-              (try? data.write(to: url, options: .atomic)) != nil else { return false }
-        return true
+        return try? JSONSerialization.data(withJSONObject: list)
     }
 
-    private static func shellQuoted(_ text: String) -> String {
-        "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    static func saveCodexModels(_ data: Data, to url: URL = ownCodexList) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: url, options: .atomic)
     }
 
     static func codexMenu(cache: [String: Any]?) -> ModelMenu {

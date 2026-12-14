@@ -67,6 +67,33 @@ final class UpdateCenterTests: XCTestCase {
         XCTAssertEqual(center.count, 1)
     }
 
+    func testSwitchingWorkspacesDuringModelRefreshLeavesTheNewCheckDue() async {
+        weak var active: UpdateCenter?
+        let center = UpdateCenter(check: { agent, _ in self.release(agent) }, fetchModels: { _, _ in
+            active?.configure(project: Project(path: "/second"), agents: [.claude])
+            return nil
+        })
+        active = center
+        center.configure(project: Project(path: "/first"), agents: [.codex])
+        await center.checkProviders()
+        XCTAssertNil(center.lastChecked)
+        XCTAssertTrue(center.releases.isEmpty)
+    }
+
+    func testModelRefreshUsesTheVerifiedCodexAfterInstall() async {
+        var versions: [String] = []
+        let center = UpdateCenter(check: { agent, _ in self.release(agent) }, apply: { release, _ in
+            self.release(installed: release.latest).installation
+        }, fetchModels: { installation, _ in
+            versions.append(installation.version)
+            return nil
+        })
+        center.configure(project: .none, agents: [.codex])
+        await center.checkProviders()
+        await center.install(release(), in: center.directory)
+        XCTAssertEqual(versions, ["0.9.0", "0.10.0"])
+    }
+
     func testRepeatedClicksInstallOnlyOnce() async {
         var resume: CheckedContinuation<Void, Never>?
         var calls = 0
