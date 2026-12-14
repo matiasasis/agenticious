@@ -173,6 +173,16 @@ private struct Sidebar: View {
 
     private var footer: some View {
         VStack(spacing: 8) {
+            // On every screen: while it shows, agents' plans and finished turns can't reach the app.
+            if let error = store.serverError {
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .scaledFont(.caption)
+                    .foregroundStyle(AgenticiousStyle.coral)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+                    .background(AgenticiousStyle.coral.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+            }
             UpdateReadyCard()
             ProviderUpdateCards()
             Button("Mark all as finished", systemImage: "checkmark.circle", action: store.markAllFinished)
@@ -454,9 +464,6 @@ private struct OverviewView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 ControlRoomHero(isEmpty: store.visibleSessions.isEmpty)
-                if let error = store.serverError {
-                    Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
-                }
                 if store.visibleSessions.isEmpty {
                     Label("No agents in your queue. Finished work is saved in History.", systemImage: "sparkles")
                         .foregroundStyle(.secondary)

@@ -5,13 +5,27 @@ import Foundation
 struct CleanupTask: Codable, Equatable, Identifiable {
     let command: String
     let title: String
+    /// An agent's own command runs only once you approve it: text the agent read (a file, an issue, a web page) can
+    /// trick it into registering anything, and cleanup runs outside its sandbox. Workspace commands are yours.
+    var isApproved: Bool
 
     var id: String { command }
 
-    init(command: String, title: String? = nil) {
+    init(command: String, title: String? = nil, isApproved: Bool = true) {
         self.command = command.trimmingCharacters(in: .whitespacesAndNewlines)
         let title = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         self.title = title.isEmpty ? self.command.split(whereSeparator: \.isNewline).first.map(String.init) ?? "" : title
+        self.isApproved = isApproved
+    }
+
+    private enum CodingKeys: String, CodingKey { case command, title, isApproved }
+
+    /// Tasks saved before approval existed already ran unasked, so they keep doing so.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        command = try container.decode(String.self, forKey: .command)
+        title = try container.decode(String.self, forKey: .title)
+        isApproved = try container.decodeIfPresent(Bool.self, forKey: .isApproved) ?? true
     }
 
     /// A workspace's commands, one per line. Blank lines and `#` comments are skipped.
@@ -23,12 +37,21 @@ struct CleanupTask: Codable, Equatable, Identifiable {
 }
 
 extension AgentSession {
-    /// Registering the same command twice keeps one, with the newer title.
+    /// Registering the same command twice keeps one, with the newer title, approved if the earlier one was.
     func addCleanup(_ task: CleanupTask) {
         guard !task.command.isEmpty else { return }
+        var task = task
+        task.isApproved = task.isApproved || cleanupTasks.contains { $0.command == task.command && $0.isApproved }
         cleanupTasks.removeAll { $0.command == task.command }
         cleanupTasks.append(task)
     }
+
+    func approveCleanup(_ task: CleanupTask) {
+        guard let index = cleanupTasks.firstIndex(where: { $0.command == task.command }) else { return }
+        cleanupTasks[index].isApproved = true
+    }
+
+    var unapprovedCleanup: [CleanupTask] { cleanupTasks.filter { !$0.isApproved } }
 }
 
 /// Cleanup commands set for a whole workspace, run for every agent in it. Kept per project folder in user defaults.

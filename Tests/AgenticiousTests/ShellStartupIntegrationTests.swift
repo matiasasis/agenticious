@@ -99,7 +99,7 @@ final class ShellStartupIntegrationTests: XCTestCase {
     @MainActor
     func testTheCLIDoesNotInheritTheStartupSwitches() throws {
         let session = AgentSession(task: "Check", agent: .claude, project: .none, directory: home)
-        let spec = try AgentLauncher(port: 1, supportDirectory: home, inherited: [:]).spec(for: session)
+        let spec = try AgentLauncher(socket: "/tmp/agenticious-test.sock", supportDirectory: home, inherited: [:]).spec(for: session)
         let command = spec.arguments[1]
         let exec = try XCTUnwrap(command.range(of: "exec claude"))
         let prefix = String(command[..<exec.lowerBound])

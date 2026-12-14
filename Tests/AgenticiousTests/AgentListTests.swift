@@ -152,7 +152,7 @@ final class AgentListTests: XCTestCase {
             try legacy.execute("ALTER TABLE sessions DROP COLUMN is_marked_finished")
             try legacy.execute("ALTER TABLE sessions DROP COLUMN task_type")
             try legacy.execute("ALTER TABLE sessions DROP COLUMN cleanup_tasks")
-            legacy.schemaVersion = 2
+            try legacy.execute("PRAGMA user_version = 2")
         }
         let migrated = try SessionDatabase(url: url)
         let restored = try XCTUnwrap(migrated.load().first)

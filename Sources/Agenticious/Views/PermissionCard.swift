@@ -136,7 +136,8 @@ struct PermissionCard: View {
     @ViewBuilder private func fileLine(_ file: String) -> some View {
         let name = Label { Text(verbatim: PermissionText.visible(file)) } icon: { Image(systemName: "doc.text") }
         if file.hasPrefix("/") {
-            Link(destination: URL(fileURLWithPath: file)) { name }
+            Button { SafeLink.reveal(file) } label: { name }
+                .buttonStyle(.plain).help("Show in Finder")
                 .scaledFont(.callout.monospaced()).foregroundStyle(AgenticiousStyle.violet).linkCursor()
             if request.toolName == "Write", FileManager.default.fileExists(atPath: file) {
                 Text("Replaces everything in the existing file.").scaledFont(.caption).foregroundStyle(AgenticiousStyle.coral)
