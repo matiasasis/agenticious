@@ -160,19 +160,21 @@ struct ProjectLabel: View {
     }
 }
 
-/// The repository's owner under a project's name, from its git remote. Nothing for a folder without one.
+/// The repository's owner as a small label over a project's name, the way the app labels its sections. Nothing
+/// for a folder without a remote.
 struct ProjectOwner: View {
     let project: Project
     @ObservedObject private var details = ProjectDetails.shared
 
     var body: some View {
         if let owner = details.owner(for: project) {
-            Label(owner, systemImage: "person.2")
-                .labelStyle(.titleAndIcon)
-                .scaledFont(.caption)
-                .foregroundStyle(.secondary)
+            Text(owner.uppercased())
+                .scaledFont(.system(size: 9, weight: .bold, design: .monospaced))
+                .tracking(0.6)
+                .foregroundStyle(AgenticiousStyle.violet)
                 .lineLimit(1)
                 .help(details.remote(for: project).map { "Owned by \(owner) · \($0)" } ?? "Owned by \(owner)")
+                .accessibilityLabel("Owned by \(owner)")
         }
     }
 }

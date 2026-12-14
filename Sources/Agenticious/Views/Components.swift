@@ -592,7 +592,7 @@ struct TaskHeading: View {
                     Text(details)
                         .scaledFont(detailsFont)
                         .foregroundStyle(.secondary)
-                        .lineLimit(size == .large ? 4 : 3)
+                        .lineLimit(size == .large ? 4 : size == .compact ? 2 : 3)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

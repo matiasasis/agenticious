@@ -222,21 +222,15 @@ private struct ProjectHeader: View {
                         .rotationEffect(.degrees(isCollapsed ? 0 : 90))
                         .frame(width: 12)
                         .opacity(group.sessions.isEmpty ? 0 : 1)
-                    HStack(alignment: .top, spacing: 7) {
-                        ProjectSymbol(project: group.project, size: 18)
-                            .scaledFont(.body.weight(.semibold))
-                            .padding(.top, 1)
+                    HStack(spacing: 8) {
+                        ProjectSymbol(project: group.project, size: 20)
+                            .scaledFont(.system(size: 15, weight: .semibold))
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(group.project.name)
-                                .scaledFont(.body.weight(.semibold))
-                                .lineLimit(1)
                             ProjectOwner(project: group.project)
+                            Text(group.project.name)
+                                .scaledFont(.system(size: 15, weight: .semibold))
+                                .lineLimit(1)
                         }
-                    }
-                    if !group.sessions.isEmpty {
-                        Text("\(group.sessions.count)")
-                            .scaledFont(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
                     }
                 }
                 .contentShape(Rectangle())
@@ -274,14 +268,21 @@ private struct SessionRow: View {
     @State private var isHovered = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 7) {
             Button { store.selection = .session(session.id) } label: {
                 details.contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
-            if session.showsResumeAction || session.isMarkedFinished || session.canMarkFinished {
+            if hasActions || branch != nil {
+                // The branch and the card's buttons share one line, so the card is a line shorter.
                 HStack(spacing: 8) {
+                    if let branch {
+                        Button { store.selection = .session(session.id) } label: {
+                            BranchLabel(worktree: branch, isRemoved: session.worktreeRemoved).lineLimit(1).truncationMode(.middle)
+                        }
+                        .buttonStyle(.plain)
+                    }
                     Spacer(minLength: 0)
                     if session.showsResumeAction {
                         Button("Resume", systemImage: "play.fill") { store.resume(session) }
@@ -300,7 +301,7 @@ private struct SessionRow: View {
                 }
             }
         }
-        .padding(12)
+        .padding(10)
         .background(session.presentedStatus.color.opacity(isSelected ? 0.22 : 0.1), in: RoundedRectangle(cornerRadius: 12))
         .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12)
@@ -311,8 +312,11 @@ private struct SessionRow: View {
         .help(session.task)
     }
 
+    private var hasActions: Bool { session.showsResumeAction || session.isMarkedFinished || session.canMarkFinished }
+    private var branch: Worktree? { showBranches ? session.worktree : nil }
+
     private var details: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 7) {
             header
             TaskHeading(type: session.displayedTaskType, task: session.task, size: .compact)
             if !session.startupSteps.isEmpty {
@@ -324,9 +328,6 @@ private struct SessionRow: View {
                     Text("\(session.completedChunks)/\(session.chunks.count)")
                         .scaledFont(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
                 }
-            }
-            if showBranches, let worktree = session.worktree {
-                BranchLabel(worktree: worktree, isRemoved: session.worktreeRemoved)
             }
             if let attention = session.presentedStatus.attention {
                 Text(attention.reason).scaledFont(.caption).foregroundStyle(.orange).lineLimit(2)
