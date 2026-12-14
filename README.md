@@ -13,6 +13,13 @@ If macOS blocks the first launch and you trust the download, try opening it once
 **System Settings → Privacy & Security → Open Anyway** and confirm.
 See [Apple's instructions](https://support.apple.com/en-us/102445). Organization policies may prevent this override.
 
+### What's new in 1.5.1
+
+- **Agents always reach the app**: if Agenticious can't listen for its agents (for example while another copy of
+  the app is still closing), the Control Room shows a warning and the app keeps trying until it can. Before, plans
+  and finished turns were silently lost, so cards could stay on "Waiting for plan…" after the agent had replied.
+- A Codex agent that has finished its turn now shows **Your turn**, even if its finished notice never arrived.
+
 ### What's new in 1.5.0
 
 - **Ongoing sessions** let you keep working with the same agent until you end the session.
