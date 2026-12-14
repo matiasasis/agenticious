@@ -116,8 +116,9 @@ A native macOS dashboard for running many coding agents (Claude Code and Codex) 
 - **"Needs you" and "Permission required" float to the top** with the reason. You also get a dock badge, a sound and a menu-bar counter.
 - **Approve in place**: when Claude asks to run a command or change a file, the request is pinned at the top of
   Activity with **Allow** and **Deny**. Its own menu stays usable in the terminal.
-- **Follow up on a Done task** with **Continue** beside **Mark as finished**. The reply box opens in Activity.
+- **Follow up on a Done task** with **Continue**. The reply box opens in Activity.
   **Send** gives the agent your next message. **Cancel** keeps your draft and leaves the task complete.
+  To archive the task, choose **Mark as finished** on the right of its sidebar card.
 - **Images in replies**: paste a screenshot or copied image into Activity, then send it on its own or with a question.
 - **Software updates**: check Agenticious, Claude Code and Codex in Settings → Updates. The globe shows how many updates are available.
 - **The real terminal** is one click away. Each agent runs in an embedded terminal (SwiftTerm) that keeps running when you close its window.
