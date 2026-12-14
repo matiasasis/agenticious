@@ -13,31 +13,22 @@ If macOS blocks the first launch and you trust the download, try opening it once
 **System Settings → Privacy & Security → Open Anyway** and confirm.
 See [Apple's instructions](https://support.apple.com/en-us/102445). Organization policies may prevent this override.
 
-### Coming in the next release
+### What's new in 1.4.0
 
-- **Create a workspace**: the button beside **Workspaces** now asks whether to open a folder you already have or create
-  a new one for a topic. A new one gets a name, an optional line on what it's about, a place (a folder called
-  Agenticious in your home folder unless you pick another) and an icon: a symbol on a color, or your own picture. With
-  **Remember what agents learn (recommended)** on, every agent there reads the notes earlier agents kept before it
-  starts and updates them as it works, and Agenticious keeps a list of the tasks finished there, so the next
-  conversation about the topic starts with the context.
-- A simpler Summon window. It's a little bigger, and its title names the project, as in **Summon an agent for
-  my-app**. From a project's **+ Agent** that's the project; from **⌘N** or a shortcut, which start on the last project,
-  click its name to pick another. The row of project cards is gone. **Task input** grows to fill the room the window has left, and **Recent** shows four inputs of up
-  to two lines.
-- **Project icons**: a project that has its own icon (a web app's favicon or touch icon, an app icon, a logo in the
-  repository; the most recently changed one) shows it beside its name in the sidebar, the Summon window, History and
-  the agent's details. The sidebar shows project names a little larger, with the repository's owner as a small
-  label above each one, and a small **+ Agent** button to summon one there (resting the pointer on it shows a larger tooltip than macOS's own). Agent cards in the sidebar are shorter: two lines of task at most, and the branch shares a line
-  with **Resume**.
-- Agent, model and **Thinking effort** sit on one row; thinking effort is now a drop-down like the model.
-- The model list offers each model family at its newest version, with the version shown (**Opus 5.5**, **Sol 6.2**),
-  for Claude Code and Codex alike, so a new release is picked up without changing anything. **Use a different
-  version…** at the bottom lists every version, for when you need one in particular.
-- **Own worktree** and **Skills** sit side by side. Skills are marked **Optional**: without any, Claude Code and Codex
-  still use their own installed skills, and the project's, when they fit the task.
-- **New models**: when Claude Code or Codex adds a model, a pop-up in the app says so, with **Use it** to summon an
+- **Create a workspace**: the button beside **Workspaces** opens a folder you already have or creates a new one for a
+  topic, with its own name, place and icon. With **Remember what agents learn (recommended)** on, agents there read the
+  notes earlier agents kept before they start and keep them up to date, so the next conversation starts with the context.
+- **A simpler Summon window**: a little bigger, and titled with the project, as in **Summon an agent for my-app**.
+  Agent, model and **Thinking effort** share one row; **Own worktree** and **Skills**, now marked optional, sit side by
+  side; **Task input** fills the room that's left, and **Recent** shows four inputs of up to two lines.
+- **Always the newest model**: each model family is offered at its newest version, with the version shown
+  (**Opus 5.5**, **Sol 6.2**), for Claude Code and Codex alike. **Use a different version…** lists every version.
+- **New models, announced**: when Claude Code or Codex adds a model, a pop-up says so, with **Use it** to summon an
   agent on it, and the model is marked **NEW** in the model list.
+- **Project icons**: projects show their own icon (a favicon, app icon or logo, the most recently changed one) and the
+  repository's owner. Projects without one, and **No project**, show a matching tile.
+- **A tidier sidebar**: larger project names, a **+ Agent** button on each project with an easier-to-read tooltip, and
+  shorter agent cards.
 
 ### What's new in 1.3.1
 
