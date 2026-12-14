@@ -43,6 +43,8 @@ struct Composer: Identifiable {
     let id = UUID()
     let project: Project
     var template: TaskTemplate?
+    /// Opened from that project's own +, so the sheet doesn't offer other projects.
+    var isProjectFixed = false
 }
 
 @MainActor

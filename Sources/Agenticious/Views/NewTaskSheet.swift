@@ -16,6 +16,8 @@ struct NewTaskSheet: View {
     private let restoreTemplate: Bool
     /// Set in the floating Summon window, which isn't a SwiftUI presentation: `dismiss` has nothing to end there.
     private let host: SummonWindowHost?
+    /// Opened from a project's own +: that's the project, so the title names it without offering others.
+    private let projectIsFixed: Bool
 
     @AppStorage("lastAgent") private var agent: AgentKind = .claude
     @AppStorage("claudeModel") private var claudeModel = ""
@@ -43,9 +45,10 @@ struct NewTaskSheet: View {
     @State private var taskInputExtra: CGFloat = 0
     @State private var taskInputHeight: CGFloat = 0
 
-    init(project: Project, template: TaskTemplate? = nil, host: SummonWindowHost? = nil) {
+    init(project: Project, template: TaskTemplate? = nil, host: SummonWindowHost? = nil, projectIsFixed: Bool = false) {
         restoreTemplate = template == nil
         self.host = host
+        self.projectIsFixed = projectIsFixed
         _project = State(initialValue: project)
         _template = State(initialValue: template ?? .custom)
         _catalog = State(initialValue: Dictionary(uniqueKeysWithValues: AgentKind.allCases.map { ($0, ModelCatalog.menu(for: $0)) }))
@@ -120,17 +123,17 @@ struct NewTaskSheet: View {
     private var header: some View {
         HStack(spacing: 16) {
             Image(systemName: "sparkles")
-                .scaledFont(.system(size: 26))
+                .scaledFont(.system(size: 20))
                 .foregroundStyle(AgenticiousStyle.lime)
-                .scaledFrame(width: 44, height: 44)
-                .background(AgenticiousStyle.lime.opacity(0.1), in: RoundedRectangle(cornerRadius: 16))
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(alignment: .center, spacing: 8) {
+                .scaledFrame(width: 38, height: 38)
+                .background(AgenticiousStyle.lime.opacity(0.1), in: RoundedRectangle(cornerRadius: 13))
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .center, spacing: 7) {
                     Text(project.path == nil ? "Summon an agent ·" : "Summon an agent for")
                         .layoutPriority(1)
                     projectTitle
                 }
-                .scaledFont(.system(size: 26, weight: .bold, design: .rounded))
+                .scaledFont(.system(size: 20, weight: .bold, design: .rounded))
                 .lineLimit(1)
                 Text(project.path ?? "For ideas and questions that don't need a codebase.")
                     .scaledFont(.callout).foregroundStyle(.secondary)
@@ -146,14 +149,28 @@ struct NewTaskSheet: View {
         .background(AgenticiousStyle.panel)
     }
 
-    /// The project, in the title; clicking it picks another one.
+    /// The project, in the title. Opened from ⌘N or a shortcut, which start on the last project, clicking it picks another.
+    @ViewBuilder
     private var projectTitle: some View {
+        let name = HStack(alignment: .center, spacing: 7) {
+            if project.path != nil { ProjectSymbol(project: project, size: 20) }
+            Text(project.name).foregroundStyle(AgenticiousStyle.lime).truncationMode(.middle)
+        }
+        if projectIsFixed {
+            name
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Project: " + project.name)
+        } else {
+            projectPicker(name)
+        }
+    }
+
+    private func projectPicker(_ name: some View) -> some View {
         Button { showingProjects.toggle() } label: {
-            HStack(alignment: .center, spacing: 8) {
-                if project.path != nil { ProjectSymbol(project: project, size: 26) }
-                Text(project.name).foregroundStyle(AgenticiousStyle.lime).truncationMode(.middle)
+            HStack(alignment: .center, spacing: 7) {
+                name
                 Image(systemName: "chevron.down")
-                    .scaledFont(.system(size: 14, weight: .bold))
+                    .scaledFont(.system(size: 12, weight: .bold))
                     .foregroundStyle(AgenticiousStyle.lime.opacity(0.8))
             }
             .contentShape(Rectangle())

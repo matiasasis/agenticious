@@ -23,7 +23,7 @@ struct MainView: View {
         }
         .tint(AgenticiousStyle.lime)
         .preferredColorScheme(.dark)
-        .sheet(item: $store.composer) { NewTaskSheet(project: $0.project, template: $0.template) }
+        .sheet(item: $store.composer) { NewTaskSheet(project: $0.project, template: $0.template, projectIsFixed: $0.isProjectFixed) }
         // Its own view, so the two sheets don't share one presentation slot.
         .background { Color.clear.sheet(isPresented: $clients.isShowingOnboarding) { OnboardingSheet() } }
         .background { Color.clear.sheet(isPresented: showsModelNews) { ModelNewsSheet() } }
@@ -241,7 +241,7 @@ private struct ProjectHeader: View {
             Spacer()
 
             // Just the +, so long project names keep their room; the tooltip and VoiceOver say what it does.
-            Button("Summon agent", systemImage: "plus") { store.composer = Composer(project: group.project) }
+            Button("Summon agent", systemImage: "plus") { store.composer = Composer(project: group.project, isProjectFixed: true) }
                 .labelStyle(.iconOnly)
                 .buttonStyle(SummonPlusButtonStyle())
                 .help("Summon agent in \(group.project.name)")
