@@ -144,7 +144,15 @@ struct ProjectSymbol: View {
                 .clipShape(RoundedRectangle(cornerRadius: size * textScale * 0.22))
                 .accessibilityHidden(true)
         } else {
-            Image(systemName: project.symbol).accessibilityHidden(true)
+            // A tile like a real icon, so projects without one still line up with those that have one.
+            let tint = project.path == nil ? AgenticiousStyle.violet : Color.secondary
+            let side = size * textScale
+            RoundedRectangle(cornerRadius: side * 0.22, style: .continuous)
+                .fill(tint.opacity(0.16))
+                .overlay(RoundedRectangle(cornerRadius: side * 0.22, style: .continuous).strokeBorder(tint.opacity(0.35)))
+                .overlay(Image(systemName: project.symbol + ".fill").font(.system(size: side * 0.52, weight: .semibold)).foregroundStyle(tint))
+                .frame(width: side, height: side)
+                .accessibilityHidden(true)
         }
     }
 }
