@@ -153,7 +153,7 @@ struct NewTaskSheet: View {
     @ViewBuilder
     private var projectTitle: some View {
         let name = HStack(alignment: .center, spacing: 7) {
-            if project.path != nil { ProjectSymbol(project: project, size: 20) }
+            ProjectSymbol(project: project, size: 20)
             Text(project.name).foregroundStyle(AgenticiousStyle.lime).truncationMode(.middle)
         }
         if projectIsFixed {
