@@ -182,6 +182,7 @@ final class AgentSession: ObservableObject, Identifiable {
     private(set) var terminalMenus: [PermissionRequest] = []
     /// A reply typed and not sent. A permission or question card takes the reply box away, and must not take the words.
     var replyDraft = ""
+    @Published var replyImages: [PastedImage] = []
     /// A question Claude asked with AskUserQuestion, waiting for an answer in Activity.
     @Published var pendingQuestion: PendingQuestion?
     /// Permission requests held open by Claude's PermissionRequest hook, oldest first. Never saved: a held hook dies with the app.

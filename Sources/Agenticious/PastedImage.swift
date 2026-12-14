@@ -1,8 +1,7 @@
 import AppKit
 import UniformTypeIdentifiers
 
-/// An image pasted or dropped into the summon sheet. It stays in memory until the agent starts, then is written
-/// into the session's folder, which archiving removes.
+/// Attachments stay in memory until sent. Archiving removes the session’s saved images.
 struct PastedImage: Identifiable {
     let id = UUID()
     let data: Data
@@ -53,11 +52,24 @@ struct PastedImage: Identifiable {
         }
     }
 
+    static func replyMessage(_ text: String, images: [PastedImage], sessionDirectory: URL) throws -> String {
+        let folder = sessionDirectory.appendingPathComponent("images/replies").appendingPathComponent(UUID().uuidString)
+        do {
+            let files = try save(images, into: folder)
+            let paths = files.map { $0.path }.joined(separator: "\n")
+            return [text, "Please inspect the attached images for this reply:\n" + paths]
+                .filter { !$0.isEmpty }.joined(separator: "\n\n")
+        } catch {
+            try? FileManager.default.removeItem(at: folder)
+            throw error
+        }
+    }
+
     /// The images an agent was started with, for starting it again the same way.
     static func saved(for id: UUID) -> [URL] {
         guard let folder = try? AgentLauncher.sessionDirectory(for: id).appendingPathComponent("images"),
               let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return [] }
-        return files.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+        return files.filter { !$0.hasDirectoryPath }.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
     }
 
     /// Codex also gets the files attached with `--image`; Claude reads them from these paths.
