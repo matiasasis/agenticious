@@ -31,16 +31,23 @@ struct AddWorkspaceSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            Group {
-                if isCreating { createForm } else { choices }
-            }
-            .padding(24)
+            steps
             footer
         }
         .frame(width: 640)
         .background(AgenticiousStyle.ink)
         .tint(AgenticiousStyle.lime)
         .preferredColorScheme(.dark)
+    }
+
+    /// Both steps are always laid out, one of them hidden, so the sheet is the same height on either: macOS doesn't
+    /// reliably resize a sheet when its content grows, and the taller step would be squeezed.
+    private var steps: some View {
+        ZStack(alignment: .top) {
+            choices.frame(maxHeight: .infinity, alignment: .top).shown(!isCreating)
+            createForm.shown(isCreating)
+        }
+        .padding(24)
     }
 
     private var location: URL { URL(fileURLWithPath: locationPath, isDirectory: true) }
@@ -72,7 +79,7 @@ struct AddWorkspaceSheet: View {
     private var footer: some View {
         HStack(spacing: 10) {
             if isCreating {
-                Button { failure = nil; withAnimation(.easeOut(duration: 0.15)) { isCreating = false } } label: {
+                Button { failure = nil; isCreating = false } label: {
                     Label("Back", systemImage: "chevron.left")
                 }
                 .buttonStyle(AgenticiousButtonStyle(isPrimary: false))
@@ -98,14 +105,19 @@ struct AddWorkspaceSheet: View {
     private var choices: some View {
         HStack(alignment: .top, spacing: 14) {
             WorkspaceChoice(symbol: "folder", title: "Open a folder",
-                            detail: "Use a folder you already have, like a code project.", action: open)
+                            detail: "Use a folder you already have, like a code project.",
+                            points: ["Any folder on this Mac", "In a git project, each agent can work on its own copy",
+                                     "Nothing is added to the folder"],
+                            cue: "Choose a folder…", action: open)
             WorkspaceChoice(symbol: "plus.rectangle.on.folder", title: "Create a new one",
-                            detail: "Start a fresh folder for a topic. Agents keep notes in it, so the next conversation "
-                                + "picks up where the last one ended.") {
-                withAnimation(.easeOut(duration: 0.15)) { isCreating = true }
+                            detail: "Start a fresh folder for a topic, so the next conversation picks up where the last one ended.",
+                            points: ["Its own name, place and icon", "Notes that agents read first and keep up to date",
+                                     "A history of the tasks finished there"],
+                            cue: "Set it up") {
+                isCreating = true
             }
         }
-        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxHeight: .infinity)
     }
 
     private func open() {
@@ -146,7 +158,8 @@ struct AddWorkspaceSheet: View {
                     .scaledFont(.callout).foregroundStyle(AgenticiousStyle.coral)
             }
         }
-        .onAppear { focusesName = true }
+        .onChange(of: isCreating) { if isCreating { DispatchQueue.main.async { focusesName = true } } }
+        .onAppear { if isCreating { focusesName = true } }
         .onChange(of: name) { failure = nil }
         .onChange(of: locationPath) { failure = nil }
     }
@@ -295,6 +308,8 @@ private struct WorkspaceChoice: View {
     let symbol: String
     let title: String
     let detail: String
+    let points: [String]
+    let cue: String
     let action: () -> Void
     @State private var isHovered = false
 
@@ -308,7 +323,24 @@ private struct WorkspaceChoice: View {
                     .foregroundStyle(isHovered ? AgenticiousStyle.lime : .primary)
                 Text(detail).scaledFont(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(points, id: \.self) { point in
+                        Label {
+                            Text(point).fixedSize(horizontal: false, vertical: true)
+                        } icon: {
+                            Image(systemName: "checkmark").foregroundStyle(AgenticiousStyle.lime)
+                        }
+                        .scaledFont(.system(size: 12))
+                    }
+                }
+                .padding(.top, 6)
+                Spacer(minLength: 12)
+                HStack(spacing: 4) {
+                    Text(cue)
+                    Image(systemName: "chevron.right").scaledFont(.system(size: 10, weight: .bold))
+                }
+                .scaledFont(.system(size: 13, weight: .semibold))
+                .foregroundStyle(AgenticiousStyle.lime.opacity(isHovered ? 1 : 0.8))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .padding(18)
@@ -344,6 +376,11 @@ private struct LinkLikeButtonStyle: ButtonStyle {
 }
 
 private extension View {
+    /// Hidden but still taking its room, and out of reach of the pointer, the keyboard and VoiceOver.
+    func shown(_ isShown: Bool) -> some View {
+        opacity(isShown ? 1 : 0).allowsHitTesting(isShown).disabled(!isShown).accessibilityHidden(!isShown)
+    }
+
     func inputBox() -> some View {
         padding(10)
             .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 10))
