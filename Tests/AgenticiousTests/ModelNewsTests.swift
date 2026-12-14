@@ -71,6 +71,7 @@ final class ModelCatalogTests: XCTestCase {
         XCTAssertFalse(menu.mayNeedNewerCLI(than: "0.177.3"))
         XCTAssertFalse(menu.mayNeedNewerCLI(than: "0.177.4"))
         XCTAssertNil(ModelCatalog.codexMenu(cache: ["client_version": "dev", "models": models]).listedBy)
+        XCTAssertEqual(ModelCatalog.codexMenu(cache: ["client_version": "0.178.0-alpha.1", "models": models]).listedBy, "0.178.0")
         XCTAssertFalse(ModelCatalog.codexMenu(cache: ["models": models]).mayNeedNewerCLI(than: "0.1.0"))
     }
 }

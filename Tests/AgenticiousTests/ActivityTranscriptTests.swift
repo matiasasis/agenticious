@@ -146,4 +146,16 @@ final class ActivityTranscriptTests: XCTestCase {
         XCTAssertEqual(entries.map(\.modelUnavailable), [true, false])
         XCTAssertTrue(ActivityTranscript.parse(lines: [refused], agent: .claude).isEmpty, "Only Codex writes these lines")
     }
+
+    /// A refused model is the agent's only activity: it waits for you, rather than looking busy.
+    func testAnAgentThatStoppedOnAnErrorNeedsYou() {
+        let error = ActivityEntry(id: "error-t1", kind: .error, title: "Codex stopped", body: "The model is not supported.")
+        let reply = ActivityEntry(id: "m1", kind: .message, title: "Codex", body: "Looking.")
+        XCTAssertEqual(SessionStore.status(after: [error], from: .starting, agent: .codex), .needsYou("Codex stopped: The model is not supported."))
+        XCTAssertEqual(SessionStore.status(after: [reply, error], from: .working, agent: .codex), .needsYou("Codex stopped: The model is not supported."))
+        XCTAssertEqual(SessionStore.status(after: [error, reply], from: .starting, agent: .codex), .working)
+        XCTAssertNil(SessionStore.status(after: [error, reply], from: .working, agent: .codex))
+        XCTAssertNil(SessionStore.status(after: [], from: .starting, agent: .codex))
+        XCTAssertNil(SessionStore.status(after: [error], from: .yourTurn, agent: .codex), "Only a starting or working agent changes")
+    }
 }

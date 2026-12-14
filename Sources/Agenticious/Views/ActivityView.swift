@@ -437,12 +437,15 @@ private struct ModelUnavailableNote: View {
     }
 
     private func message(_ release: ProviderRelease?) -> String {
+        if let error = updates.errors[agent] {
+            return "\(agent.displayName) may need an update before it can use this model, but checking for one failed: \(error)"
+        }
         guard let release else {
             return "This usually means \(agent.displayName) needs an update before it can use this model. Update it, then resume the agent or summon a new one."
         }
         if release.available {
             return "\(agent.displayName) \(release.installation.version) can't use this model yet, and \(release.latest) is available. Update, then resume the agent or summon a new one."
         }
-        return "\(agent.displayName) is now up to date (\(release.installation.version)). If this agent started on an older version, resume it or summon a new one."
+        return "\(agent.displayName) \(release.installation.version) is the latest version. If this agent started on an older one, resume it or summon a new one; if it still can't use this model, choose another."
     }
 }

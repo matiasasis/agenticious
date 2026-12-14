@@ -187,7 +187,10 @@ enum ModelCatalog {
             return ModelFamily(newest: choice, versions: versions)
         }
         return ModelMenu(defaultChoice: defaultChoice(efforts: allEfforts), families: families,
-                         listedBy: (cache?["client_version"] as? String).flatMap { ProviderInstallation.validVersion($0) ? $0 : nil })
+                         listedBy: (cache?["client_version"] as? String).flatMap { version in
+                             // "0.178.0-alpha.1" counts as 0.178.0.
+                             version.firstMatch(of: #/^[0-9]+\.[0-9]+\.[0-9]+/#).map { String($0.output) }
+                         })
     }
 
     /// `gpt-6.2-sol` → ("sol", [6, 2]).

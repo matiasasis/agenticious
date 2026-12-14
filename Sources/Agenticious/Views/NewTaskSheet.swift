@@ -276,12 +276,15 @@ struct NewTaskSheet: View {
                 modelPicker
                 effortPicker
             }
-            if let release = updates.releases[agent], release.available,
+            if let release = updates.releases[agent],
                updates.directory == (project.path ?? FileManager.default.homeDirectoryForCurrentUser.path) {
                 // The model list came from a newer CLI than this one (another app's copy of it), so the model may be
                 // refused: say so, and don't offer to put the update off.
                 let mayBeRefused = !selectedModel.isDefault && menu.mayNeedNewerCLI(than: release.installation.version)
-                if mayBeRefused || postponed[agent] != release {
+                if mayBeRefused && !release.available {
+                    Text("\(modelValue.name) may need a newer \(agent.displayName) than \(release.installation.version), and there's no newer one for your installation yet. Default always works.")
+                        .scaledFont(.callout).fixedSize(horizontal: false, vertical: true)
+                } else if release.available, mayBeRefused || postponed[agent] != release {
                     HStack {
                         Text(updates.errors[agent] ?? (mayBeRefused
                             ? "\(modelValue.name) may need a newer \(agent.displayName) than \(release.installation.version). Update to \(release.latest) first (recommended)."
