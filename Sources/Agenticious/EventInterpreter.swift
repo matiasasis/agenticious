@@ -251,6 +251,7 @@ enum EventInterpreter {
         }
         session.recordPullRequests(in: arguments["summary"] as? String ?? "")
         session.status = .done(arguments["summary"] as? String)
+        NewWorkspace.recordFinished(session.task, by: session.agent, summary: arguments["summary"] as? String, in: session.project)
     }
 
     private static func end(_ reason: String, in session: AgentSession) {

@@ -20,6 +20,12 @@ final class ProjectDetails: ObservableObject {
     func owner(for project: Project) -> String? { lookUp(project)?.owner }
     func remote(for project: Project) -> String? { lookUp(project)?.remote }
 
+    /// Looks again next time it's shown, for a folder whose icon just changed.
+    func forget(_ path: String) {
+        looked.remove(path)
+        details[path] = nil
+    }
+
     private func lookUp(_ project: Project) -> Details? {
         guard let path = project.path else { return nil }
         if !looked.contains(path) {
@@ -62,6 +68,9 @@ final class ProjectDetails: ObservableObject {
     /// Every icon-like file in those folders, the most recently changed one first: an old icon left behind after a
     /// rebrand loses to the new one. Changes are dated by git when the project uses it, else by the file.
     nonisolated static func icon(in folder: URL) -> NSImage? {
+        // The icon picked when Agenticious created the workspace wins over any image an agent saves there later.
+        let chosen = folder.appendingPathComponent(NewWorkspace.dataFolder).appendingPathComponent(NewWorkspace.iconFile)
+        if let image = load(chosen) { return image }
         let files = FileManager.default
         var found: [(relative: String, kind: Int)] = []
         for sub in folders {

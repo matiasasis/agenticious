@@ -27,6 +27,7 @@ struct MainView: View {
         // Its own view, so the two sheets don't share one presentation slot.
         .background { Color.clear.sheet(isPresented: $clients.isShowingOnboarding) { OnboardingSheet() } }
         .background { Color.clear.sheet(isPresented: showsModelNews) { ModelNewsSheet() } }
+        .background { Color.clear.sheet(item: $store.addingWorkspace) { AddWorkspaceSheet(step: $0) } }
         .alert(store.alert ?? "", isPresented: Binding(get: { store.alert != nil }, set: { if !$0 { store.alert = nil } })) {
             Button("OK") {}
                 .tint(AgenticiousStyle.lime)
@@ -34,9 +35,9 @@ struct MainView: View {
         .onAppear(perform: launchFromCommandLine)
     }
 
-    /// New models wait while the Summon window or the welcome guide is open, then show.
+    /// New models wait while the Summon window, Add workspace or the welcome guide is open, then show.
     private var showsModelNews: Binding<Bool> {
-        Binding(get: { !modelNews.pending.isEmpty && store.composer == nil && !clients.isShowingOnboarding },
+        Binding(get: { !modelNews.pending.isEmpty && store.composer == nil && store.addingWorkspace == nil && !clients.isShowingOnboarding },
                 set: { if !$0 { modelNews.pending = [] } })
     }
 
@@ -80,6 +81,7 @@ struct MainView: View {
         if options.showSkills { store.selection = .skills }
         if options.showProviders { store.selection = .providers }
         if options.showFinished { store.show(.finished) }
+        if let step = options.addWorkspaceStep { store.addingWorkspace = step }
         if let id = options.sessionToShow, store.session(id) != nil { store.selection = .session(id) }
         guard let task = options.task else { return }
 
@@ -118,8 +120,9 @@ private struct Sidebar: View {
             HStack {
                 Text("WORKSPACES").scaledFont(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1)
                 Spacer()
-                Button("Add project folder…", systemImage: "folder.badge.plus", action: addProject)
-                    .labelStyle(.iconOnly).buttonStyle(.plain).help("Add project folder")
+                Button("Add workspace…", systemImage: "folder.badge.plus") { store.addingWorkspace = .choose }
+                    .labelStyle(.iconOnly).buttonStyle(.plain)
+                    .tooltip("Add a workspace: open a folder or create a new one")
             }.foregroundStyle(.secondary).padding(.horizontal, 4)
             ForEach(store.visibleProjectGroups) { group in
                 let isCollapsed = collapsed.contains(group.id)
@@ -197,10 +200,6 @@ private struct Sidebar: View {
             .buttonStyle(.plain)
         }
         .padding(12).background(AgenticiousStyle.ink)
-    }
-
-    private func addProject() {
-        if let url = FolderPicker.choose() { _ = store.addFavorite(url) }
     }
 }
 
