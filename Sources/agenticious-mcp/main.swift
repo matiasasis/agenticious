@@ -164,10 +164,11 @@ func post(_ body: Data) -> Int? {
     guard sent else { return nil }
     var response = [UInt8](repeating: 0, count: 64)
     let count = read(descriptor, &response, response.count)
-    guard count > 0 else { return 0 }
+    // The app took the whole call; a reply it was slow to send (or one unreadable) mustn't queue it a second time.
+    guard count > 0 else { return 200 }
     // "HTTP/1.1 204 No Content"
     let line = String(decoding: response[0..<count], as: UTF8.self).split(separator: " ")
-    return line.count > 1 ? Int(line[1]) ?? 0 : 0
+    return line.count > 1 ? Int(line[1]) ?? 200 : 200
 }
 
 /// Sends what's waiting first, so the app sees calls in the order the agent made them. False if any is still waiting.

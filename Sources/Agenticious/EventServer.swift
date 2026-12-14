@@ -107,6 +107,7 @@ final class EventServer: @unchecked Sendable {
     /// Touched on `queue` only.
     private var listener: NWListener?
     private var isListening = false
+    private var isStopped = false
     private var restartPending = false
     private var pending = 0
     private let retryDelay: TimeInterval
@@ -138,6 +139,7 @@ final class EventServer: @unchecked Sendable {
 
     func stop() {
         queue.sync {
+            isStopped = true
             listener?.stateUpdateHandler = nil
             listener?.cancel()
             listener = nil
@@ -162,6 +164,7 @@ final class EventServer: @unchecked Sendable {
     /// or a finished turn without it, so say why and keep trying.
     private func restart() {
         restartPending = false
+        guard !isStopped else { return }
         listener?.stateUpdateHandler = nil
         listener?.newConnectionHandler = nil
         listener?.cancel()

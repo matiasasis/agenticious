@@ -57,7 +57,7 @@ struct AgentLauncher {
             variables["AD_MCP_ENV"] = "mcp_servers.agenticious.env={" + mcpEnvironment(for: session)
                 .sorted { $0.key < $1.key }.map { #"\#($0.key)="\#(tomlEscaped($0.value))""# }.joined(separator: ",") + "}"
             // Codex appends the event's JSON as the last argument, right after `--data-binary`. No shell in between.
-            variables["AD_NOTIFY"] = "notify=[" + (Self.curl(socket: socket, timeout: 2) + ["-o", "/dev/null", hookURL(session, "codex-notify"), "--data-binary"])
+            variables["AD_NOTIFY"] = "notify=[" + (Self.curl(socket: socket, timeout: 5) + ["-o", "/dev/null", hookURL(session, "codex-notify"), "--data-binary"])
                 .map { #""\#(tomlEscaped($0))""# }.joined(separator: ",") + "]"
             variables["AD_PROMPT"] = "Agenticious session ID: \(session.id.uuidString)\n" + ChunkingPrompt.inlined(with: session.prompt, isOngoing: session.isOngoing)
             // Codex reports its thread id only when a turn completes. Without one, `codex resume` shows its picker for this folder.
@@ -109,7 +109,6 @@ struct AgentLauncher {
         variables["TERM"] = "xterm-256color"
         variables["COLORTERM"] = "truecolor"
         variables["AGENTICIOUS_SESSION"] = session.id.uuidString
-        variables["AGENTICIOUS_SOCKET"] = socket
         return variables
     }
 

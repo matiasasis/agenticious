@@ -111,7 +111,9 @@ final class SessionStore: ObservableObject {
         self.port = port ?? ProcessInfo.processInfo.environment["AGENTICIOUS_PORT"].flatMap(UInt16.init) ?? Self.defaultPort
         let support = databaseURL?.deletingLastPathComponent()
             ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Agenticious")
-        socketPath = ProcessInfo.processInfo.environment["AGENTICIOUS_SOCKET"] ?? EventEndpoint.socketPath(in: support)
+        // A test's own folder wins over an inherited AGENTICIOUS_SOCKET, so tests run inside an agent never touch the app's.
+        socketPath = databaseURL == nil ? ProcessInfo.processInfo.environment["AGENTICIOUS_SOCKET"] ?? EventEndpoint.socketPath(in: support)
+            : EventEndpoint.socketPath(in: support)
         favorites = (UserDefaults.standard.stringArray(forKey: Self.favoritesKey) ?? []).map(Project.init(path:))
         promptHistory = PromptHistory { [presets = self.presets] in presets.loadError == nil ? Set(presets.presets.map(\.id)) : nil }
         openDatabase(url: databaseURL)
@@ -239,6 +241,7 @@ final class SessionStore: ObservableObject {
         Task {
             let result = await Task.detached {
                 SessionCleanup.run(id: id, processID: processID, worktree: worktree, sharedWorktree: sharedWorktree,
+                                   awaitingApproval: !skipped.isEmpty,
                                    tasks: tasks, directory: directory, environment: environment) { step in
                     Task { @MainActor in
                         if let session = self.session(id), session.isArchiving { session.backgroundTask = step }
@@ -567,6 +570,7 @@ final class SessionStore: ObservableObject {
         var isBaseline = true
         let started = Date()
         let reportsBefore = session.reportCount
+        var toolsBefore: Int?
         var searchedLog = false
         session.isUnheard = false
         // Codex's log is the only other way to learn a turn ended, should its notify be lost, so a Codex agent is
@@ -628,8 +632,10 @@ final class SessionStore: ObservableObject {
             let isNewActivity = !isBaseline
             isBaseline = false
             // Claude reports every tool it runs, so tools in its log with no report at all mean the reports are lost.
+            let toolsRun = result.entries.filter { $0.kind == .tool && $0.state == .completed }.count
+            if !result.isUnchanged, toolsBefore == nil { toolsBefore = toolsRun }
             if session.agent == .claude, !session.isUnheard, session.reportCount == reportsBefore,
-               Date().timeIntervalSince(started) > 45, result.entries.contains(where: { $0.kind == .tool && $0.state == .completed }) {
+               Date().timeIntervalSince(started) > 45, let toolsBefore, toolsRun > toolsBefore {
                 session.isUnheard = true
             }
             if !result.isUnchanged {
@@ -737,13 +743,16 @@ final class SessionStore: ObservableObject {
 
     /// How agents report back. Checks the server first: a launch is when a broken one would start costing reports.
     private func launcher() -> AgentLauncher {
-        server?.verify()
+        verifyServer()
         return AgentLauncher(socket: socketPath, outbox: outboxDirectory)
     }
 
     /// Cheap, so it runs whenever the app comes forward: a socket file deleted while the app sat in the background
     /// is made again before anything else reports.
-    func verifyServer() { server?.verify() }
+    func verifyServer() {
+        server?.verify()
+        replayOutbox()
+    }
 
     private func startServer() {
         let server = EventServer(endpoint: .socket(socketPath), onProblem: { [weak self] problem in

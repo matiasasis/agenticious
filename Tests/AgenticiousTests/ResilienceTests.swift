@@ -174,4 +174,34 @@ final class ResilienceTests: XCTestCase {
         XCTAssertTrue(environment.contains(#"AGENTICIOUS_SOCKET="/tmp/it's a.sock""#), environment)
         XCTAssertFalse(spec.environment.contains { $0.hasPrefix("AGENTICIOUS_PORT=") })
     }
+
+    /// Archiving with cleanup still waiting for approval keeps the worktree, so approving and retrying runs the
+    /// command where the agent meant it to, never in some other folder.
+    func testUnapprovedCleanupKeepsTheWorktreeForItsRetry() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let tree = Worktree(repositoryRoot: folder.path, path: folder.path, branch: "agent/work")
+        let result = SessionCleanup.run(id: UUID(), processID: nil, worktree: tree, sharedWorktree: false, awaitingApproval: true,
+                                        directory: folder, supportDirectory: folder)
+        XCTAssertFalse(result.worktreeRemoved)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.path))
+        XCTAssertTrue(result.warnings.contains { $0.contains("unapproved cleanup") }, "\(result.warnings)")
+    }
+
+    /// A retry already scheduled when the server stops must not bring it back.
+    func testAStoppedServerStaysStopped() async throws {
+        let socket = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("events.sock").path
+        defer { try? FileManager.default.removeItem(atPath: (socket as NSString).deletingLastPathComponent) }
+        let holder = EventServer(endpoint: .socket(socket)) { _, hook in hook.reply(nil) }
+        holder.start()
+        try await eventually("the socket") { UnixSocket.answers(socket) }
+        let server = EventServer(endpoint: .socket(socket), retryDelay: 0.2) { _, hook in hook.reply(nil) }
+        server.start()
+        try await Task.sleep(for: .milliseconds(100))
+        server.stop()
+        holder.stop()
+        try await Task.sleep(for: .milliseconds(600))
+        XCTAssertFalse(UnixSocket.answers(socket), "nothing listens after both stopped")
+    }
 }
