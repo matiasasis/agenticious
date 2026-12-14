@@ -27,8 +27,28 @@ struct ActivityEntry: Identifiable, Equatable {
     }
 }
 
+struct ContextUsage: Equatable {
+    let percent: Double
+
+    init?(claudeStatus: [String: Any]) {
+        guard let window = claudeStatus["context_window"] as? [String: Any],
+              let used = window["used_percentage"] as? Double, used.isFinite, used >= 0 else { return nil }
+        percent = min(100, used)
+    }
+
+    init?(codexEvent: [String: Any]) {
+        guard codexEvent["type"] as? String == "token_count",
+              let info = codexEvent["info"] as? [String: Any],
+              let limit = info["model_context_window"] as? Int, limit > 0,
+              let last = info["last_token_usage"] as? [String: Any],
+              let used = last["total_tokens"] as? Int, used >= 0 else { return nil }
+        percent = min(100, Double(used) * 100 / Double(limit))
+    }
+}
+
 struct TranscriptResult {
     var entries: [ActivityEntry] = []
+    var contextUsage: ContextUsage?
     var url: URL?
     var conversationID: String?
     var notice: String?
@@ -83,12 +103,13 @@ enum ActivityTranscript {
             let data = try handle.readToEnd() ?? Data()
             var lines = String(decoding: data, as: UTF8.self).components(separatedBy: "\n")
             if start > 0 { lines.removeFirst() }
-            let entries = parse(lines: lines, agent: agent, chatPrompt: chatPrompt).map { entry in
+            var contextUsage: ContextUsage?
+            let entries = parse(lines: lines, agent: agent, chatPrompt: chatPrompt) { contextUsage = $0 }.map { entry in
                 var entry = entry
                 if entry.kind == .tool, entry.directory == nil { entry.directory = directory }
                 return entry
             }
-            return TranscriptResult(entries: Array(entries.suffix(200)), url: url,
+            return TranscriptResult(entries: Array(entries.suffix(200)), contextUsage: contextUsage, url: url,
                                     conversationID: conversationID ?? metadataID(url),
                                     notice: start > 0 || entries.count > 200 ? "Showing recent activity. Full history remains in the terminal and provider log." : nil,
                                     stamp: stamp, turnEnded: agent == .codex && codexTurnEnded(lines: lines))
@@ -158,7 +179,8 @@ enum ActivityTranscript {
     }
 
     /// Claude marks subagent lines in the agent's log as sidechain lines, which Activity skips.
-    static func parse(lines: [String], agent: AgentKind, chatPrompt: String? = nil) -> [ActivityEntry] {
+    static func parse(lines: [String], agent: AgentKind, chatPrompt: String? = nil,
+                      onContextUsage: (ContextUsage) -> Void = { _ in }) -> [ActivityEntry] {
         var entries: [ActivityEntry] = []
         var positions: [String: Int] = [:]
         func append(_ entry: ActivityEntry) {
@@ -201,9 +223,9 @@ enum ActivityTranscript {
                     }
                 }
             } else {
-                if object["type"] as? String == "event_msg", let event = object["payload"] as? [String: Any],
-                   let entry = codexError(event, index: index) {
-                    append(entry)
+                if object["type"] as? String == "event_msg", let event = object["payload"] as? [String: Any] {
+                    if let entry = codexError(event, index: index) { append(entry) }
+                    if let usage = ContextUsage(codexEvent: event) { onContextUsage(usage) }
                     continue
                 }
                 guard object["type"] as? String == "response_item", let item = object["payload"] as? [String: Any] else { continue }

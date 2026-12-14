@@ -694,7 +694,11 @@ final class SessionStore: ObservableObject {
         session.cliConfirmed = true
 
         let payload = (try? JSONSerialization.jsonObject(with: event.body)) as? [String: Any] ?? [:]
-        if event.name == "StatusLine" { return statusLine(payload) }
+        if event.name == "StatusLine" {
+            let usage = ContextUsage(claudeStatus: payload)
+            if session.contextUsage != usage { session.contextUsage = usage }
+            return statusLine(payload)
+        }
 
         session.lastActivity = Date()
         let oldStatus = session.presentedStatus
@@ -870,18 +874,21 @@ final class SessionStore: ObservableObject {
             updateStartupPrompt(of: session, terminal: terminal, shellWait: nil)
             guard session.canReplyInline else { return false }
         }
-        if images.isEmpty {
-            terminal.send(txt: text)
+        let message = images.isEmpty ? text : try PastedImage.replyMessage(
+            text, images: images, sessionDirectory: AgentLauncher.sessionDirectory(for: session.id))
+        if terminal.getTerminal().bracketedPasteMode {
+            terminal.send(EscapeSequences.bracketedPasteStart + message.utf8 + EscapeSequences.bracketedPasteEnd)
         } else {
-            let message = try PastedImage.replyMessage(text, images: images, sessionDirectory: AgentLauncher.sessionDirectory(for: session.id))
-            let bracketed = terminal.getTerminal().bracketedPasteMode
-            if bracketed { terminal.send(EscapeSequences.bracketedPasteStart) }
             terminal.send(txt: message)
-            if bracketed { terminal.send(EscapeSequences.bracketedPasteEnd) }
         }
-        if session.isOngoing || session.isComposingFollowUp { session.status = .working }
-        // Sent on its own, so the CLI reads Enter rather than a newline inside pasted text.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { terminal.send(txt: "\r") }
+        session.status = .working
+        updateBadge()
+        // Submit separately so the CLI recognizes Return after processing the paste.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            guard session.hasReplyTarget, session.terminalView === terminal,
+                  session.status == .working || session.statusOpensReplyBox else { return }
+            terminal.send(txt: "\r")
+        }
         return true
     }
 

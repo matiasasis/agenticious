@@ -148,14 +148,14 @@ final class AgentResumeTests: XCTestCase {
         XCTAssertTrue(session.canReplyInline)
         XCTAssertFalse(session.canMarkFinished)
         XCTAssertFalse(try store.reply(" ", to: session))
-        session.replyDraft = "How does it handle accents?"
+        session.replyDraft.text = "How does it handle accents?"
         session.isComposingFollowUp = false
         XCTAssertEqual(session.status, .done("Search updated"))
         XCTAssertTrue(session.canMarkFinished)
         XCTAssertFalse(session.canReplyInline)
 
         store.continueTask(session)
-        XCTAssertTrue(try store.reply(session.replyDraft, to: session))
+        XCTAssertTrue(try store.reply(session.replyDraft.text, to: session))
         XCTAssertEqual(session.status, .working)
         XCTAssertFalse(session.canReplyInline)
         for _ in 0..<100 {

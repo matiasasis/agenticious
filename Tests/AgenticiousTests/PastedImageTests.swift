@@ -104,7 +104,7 @@ final class PastedImageTests: XCTestCase {
         pasteboard.clearContents()
         pasteboard.setData(try png(), forType: .png)
         XCTAssertTrue(field.readSelection(from: pasteboard))
-        XCTAssertEqual(session.replyImages.count, 1)
+        XCTAssertEqual(session.replyDraft.images.count, 1)
         XCTAssertEqual(field.string, "How does this icon look?")
     }
 
@@ -125,8 +125,8 @@ final class PastedImageTests: XCTestCase {
         let output = directory.appendingPathComponent("received")
         terminal.startProcess(executable: "/usr/bin/tee", args: [output.path])
         defer { terminal.terminate() }
-        session.status = .yourTurn
         for text in ["", "Compare this one"] {
+            session.status = .yourTurn
             XCTAssertTrue(try store.reply(text, images: images, to: session))
             RunLoop.main.run(until: Date().addingTimeInterval(0.35))
         }

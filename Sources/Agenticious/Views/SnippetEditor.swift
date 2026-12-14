@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import Combine
+import Carbon.HIToolbox
 
 /// A text box where ``` starts a code snippet: typing it at the start of a line adds the closing fence, and fenced blocks
 /// and `inline code` show in monospace. Smart quotes and dashes are off, so code reaches the agent exactly as typed.
@@ -14,21 +15,20 @@ struct SnippetEditor: View {
     /// Text sent here replaces what's typed as one edit, so ⌘Z brings the typing back, and the box takes focus.
     var replacements: AnyPublisher<String, Never>?
     var onPasteImages: (([PastedImage]) -> Void)?
+    var onSubmit: (() -> Void)?
     @Environment(\.textScale) private var textScale
 
     var body: some View {
         let font = font.scaled(textScale)
         SnippetTextArea(text: $text, font: font, minHeight: minHeight, maxHeight: maxHeight, focusOnAppear: focusOnAppear,
-                        replacements: replacements, onPasteImages: onPasteImages)
+                        replacements: replacements, onPasteImages: onPasteImages, onSubmit: onSubmit)
             .overlay(alignment: .topLeading) {
                 if text.isEmpty {
-                    Text(placeholder).font(Font(font)).foregroundStyle(.tertiary)
+                    Text(placeholder).font(Font(font)).foregroundStyle(.secondary)
                         .padding(.leading, SnippetTextArea.inset.width + 5).padding(.top, SnippetTextArea.inset.height)
                         .allowsHitTesting(false).accessibilityHidden(true)
                 }
             }
-            .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(AgenticiousStyle.violet.opacity(0.3)))
     }
 }
 
@@ -42,11 +42,13 @@ private struct SnippetTextArea: NSViewRepresentable {
     let focusOnAppear: Bool
     let replacements: AnyPublisher<String, Never>?
     let onPasteImages: (([PastedImage]) -> Void)?
+    let onSubmit: (() -> Void)?
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeNSView(context: Context) -> NSScrollView {
         let textView = FocusingTextView(usingTextLayoutManager: false)
+        textView.onSubmit = onSubmit
         textView.onPasteImages = onPasteImages
         textView.focusOnAppear = focusOnAppear
         textView.delegate = context.coordinator
@@ -84,6 +86,7 @@ private struct SnippetTextArea: NSViewRepresentable {
         let fontChanged = context.coordinator.parent.font != font
         context.coordinator.parent = self
         guard let textView = scrollView.documentView as? FocusingTextView else { return }
+        textView.onSubmit = onSubmit
         textView.onPasteImages = onPasteImages
         guard textView.string != text || fontChanged else { return }
         if textView.string != text { textView.string = text }
@@ -95,7 +98,7 @@ private struct SnippetTextArea: NSViewRepresentable {
         guard let textView = nsView.documentView as? NSTextView,
               let layout = textView.layoutManager, let container = textView.textContainer else { return nil }
         layout.ensureLayout(for: container)
-        let height = layout.usedRect(for: container).height + Self.inset.height * 2
+        let height = max(layout.usedRect(for: container).maxY, layout.extraLineFragmentRect.maxY) + Self.inset.height * 2
         return CGSize(width: proposal.width ?? 400, height: min(max(height, minHeight), maxHeight))
     }
 
@@ -162,6 +165,19 @@ private final class FocusingTextView: NSTextView {
     var focusOnAppear = false
 
     var onPasteImages: (([PastedImage]) -> Void)?
+    var onSubmit: (() -> Void)?
+
+    override func keyDown(with event: NSEvent) {
+        guard let onSubmit, event.keyCode == kVK_Return || event.keyCode == kVK_ANSI_KeypadEnter,
+              event.modifierFlags.isDisjoint(with: [.command, .control, .option]), !hasMarkedText() else {
+            return super.keyDown(with: event)
+        }
+        if event.modifierFlags.contains(.shift) {
+            insertNewline(nil)
+        } else if !event.isARepeat {
+            onSubmit()
+        }
+    }
 
     override var readablePasteboardTypes: [NSPasteboard.PasteboardType] {
         onPasteImages != nil ? [.fileURL, .png, .tiff] + super.readablePasteboardTypes : super.readablePasteboardTypes

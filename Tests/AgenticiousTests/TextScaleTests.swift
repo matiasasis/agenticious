@@ -45,6 +45,12 @@ final class TextScaleTests: XCTestCase {
             XCTAssertEqual(view.bounds.height, 600, "Window height at text scale \(scale)")
             let field = try XCTUnwrap(editor(in: view)?.enclosingScrollView)
             let frame = view.convert(field.bounds, from: field)
+            if scale == 1.5, let directory = ProcessInfo.processInfo.environment["REPLY_SNAPSHOT_DIR"] {
+                let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+                view.cacheDisplay(in: view.bounds, to: bitmap)
+                let url = URL(fileURLWithPath: directory).appendingPathComponent("activity.png")
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: url)
+            }
             XCTAssertGreaterThanOrEqual(frame.height, 40)
             XCTAssertTrue(view.bounds.contains(frame), "Reply field \(frame) outside \(view.bounds)")
         }
