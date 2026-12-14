@@ -14,6 +14,33 @@ final class TaskConfigurationTests: XCTestCase {
     }
 
     @MainActor
+    func testLastPresetIsScopedToTheFullProjectPathIncludingNoProject() throws {
+        let domain = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let url = directory.appendingPathComponent("presets.json")
+        let app = Project(path: "/one/app")
+        let other = Project(path: "/two/app")
+        defaults.set(app.path, forKey: "lastWorkspace")
+        defaults.set("reviewPR", forKey: "lastTaskPreset")
+        let store = TaskPresetStore(url: url, defaults: defaults)
+        XCTAssertTrue(store.lastPreset(for: other).isCustom)
+        store.remember(store.preset(id: "chat"), for: other)
+        XCTAssertEqual(store.lastPreset(for: app).id, "reviewPR")
+        let preset = TaskTemplate(name: "Write docs", skillPaths: ["/skills/docs/SKILL.md"])
+        try store.save(preset)
+        store.remember(preset, for: .none)
+        XCTAssertEqual(defaults.string(forKey: "lastWorkspace"), "")
+
+        let reloaded = TaskPresetStore(url: url, defaults: defaults)
+        XCTAssertEqual(reloaded.lastPreset(for: app).id, "reviewPR")
+        XCTAssertEqual(reloaded.lastPreset(for: other).id, "chat")
+        XCTAssertEqual(reloaded.lastPreset(for: .none), preset)
+        try reloaded.remove(preset)
+        XCTAssertTrue(reloaded.lastPreset(for: .none).isCustom)
+    }
+
+    @MainActor
     func testTaskTypePersistsIndependentOfTitleAndPresetEdits() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }

@@ -1,7 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 
-/// A key and its modifiers, as recorded in a preset's editor and registered system-wide.
+/// A key and its modifiers, registered system-wide.
 struct Hotkey: Codable, Hashable {
     /// In the order macOS draws them.
     enum Modifier: String, Codable, CaseIterable {
@@ -91,46 +91,20 @@ extension Hotkey {
     }
 }
 
-/// Which preset each shortcut opens, and why the others don't work.
-struct HotkeyPlan: Equatable {
-    struct Binding: Equatable {
-        let hotkey: Hotkey
-        let presetID: String
-    }
+struct HotkeyPlan {
+    private(set) var bindings: [SummonShortcut] = []
+    private(set) var problems: [UUID: String] = [:]
 
-    private(set) var bindings: [Binding] = []
-    /// By preset id.
-    private(set) var problems: [String: String] = [:]
-
-    /// The first preset to claim a shortcut keeps it, in the saved order. A clash only costs the later preset its
-    /// shortcut: it is not a reason to refuse the whole presets file.
-    init(presets: [TaskTemplate]) {
-        var owners: [(hotkey: Hotkey, name: String)] = []
-        for preset in presets {
-            guard let hotkey = preset.hotkey else { continue }
-            if let problem = hotkey.problem {
-                problems[preset.id] = problem
-            } else if let owner = owners.first(where: { $0.hotkey.matches(hotkey) }) {
-                problems[preset.id] = "\(owner.name) already uses \(hotkey.display)."
+    init(shortcuts: [SummonShortcut], presets: [TaskTemplate], projects: [Project], agents: [AgentKind]) {
+        for shortcut in shortcuts {
+            let key = shortcut.hotkey
+            if let problem = key.problem ?? shortcut.target.problem(presets: presets, projects: projects, agents: agents) {
+                problems[shortcut.id] = problem
+            } else if bindings.contains(where: { $0.hotkey.matches(key) }) {
+                problems[shortcut.id] = shortcut.conflictMessage
             } else {
-                owners.append((hotkey, preset.name))
-                bindings.append(Binding(hotkey: hotkey, presetID: preset.id))
+                bindings.append(shortcut)
             }
         }
-    }
-
-    /// The plan as it would be with `draft` saved. A newly recorded shortcut goes last, so a preset that already has
-    /// it keeps it. An unchanged one is judged where the preset sits, so the editor agrees with the cards when a
-    /// hand-edited file holds a clash.
-    init(presets: [TaskTemplate], editing draft: TaskTemplate) {
-        var all = presets
-        if let index = all.firstIndex(where: { $0.id == draft.id }),
-           let saved = all[index].hotkey, let hotkey = draft.hotkey, saved.matches(hotkey) {
-            all[index] = draft
-        } else {
-            all.removeAll { $0.id == draft.id }
-            all.append(draft)
-        }
-        self.init(presets: all)
     }
 }

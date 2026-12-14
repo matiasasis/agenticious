@@ -7,6 +7,7 @@ final class TaskPresetStore: ObservableObject {
     @Published private(set) var loadError: String?
     let url: URL
     private let defaults: UserDefaults
+    private static let selectionsKey = "taskPresetsByProject"
     private static let usesKey = "taskPresetUses"
     private static let orderKey = "taskPresetOrder"
 
@@ -46,8 +47,30 @@ final class TaskPresetStore: ObservableObject {
         return result
     }
 
+    var shortcutFile: ShortcutFile {
+        ShortcutFile(presetsURL: url)
+    }
+
     func preset(id: String) -> TaskTemplate {
         presets.first { $0.id == id } ?? presets.first { $0.isCustom } ?? .custom
+    }
+
+    private var selections: [Project.ID: String] {
+        if let saved = defaults.dictionary(forKey: Self.selectionsKey) as? [String: String] { return saved }
+        guard let legacy = defaults.string(forKey: "lastTaskPreset"),
+              let path = defaults.string(forKey: "lastWorkspace") else { return [:] }
+        return [Project(path: path.isEmpty ? nil : path).id: legacy]
+    }
+
+    func lastPreset(for project: Project) -> TaskTemplate {
+        preset(id: selections[project.id] ?? "custom")
+    }
+
+    func remember(_ template: TaskTemplate, for project: Project) {
+        var saved = selections
+        saved[project.id] = template.id
+        defaults.set(saved, forKey: Self.selectionsKey)
+        defaults.set(project.path ?? "", forKey: "lastWorkspace")
     }
 
     var order: TaskPresetOrder {
@@ -110,6 +133,7 @@ final class TaskPresetStore: ObservableObject {
     private func persist(_ updated: [TaskTemplate]) throws {
         if let loadError { throw ConfigurationError(loadError) }
         try validate(updated)
+        try shortcutFile.importLegacyPresets()
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let data = try encoder.encode(updated)

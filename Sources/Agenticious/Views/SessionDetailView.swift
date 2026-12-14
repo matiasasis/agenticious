@@ -55,19 +55,25 @@ struct SessionDetailView: View {
                 TerminalContainer(session: session)
             }
             if session.isMarkedFinished || session.canMarkFinished {
-                HStack {
-                    Text(session.isMarkedFinished ? "History saved in Finished." : "Finishing stops the agent and cleans up its worktree.")
-                        .scaledFont(.caption).foregroundStyle(.secondary)
-                    Spacer()
-                    Button(session.archiveActionTitle, systemImage: session.archiveActionSymbol) {
-                        store.markFinished(session, finished: !session.isMarkedFinished)
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        finishHint
+                        Spacer()
+                        finishActions
                     }
-                    .buttonStyle(AgenticiousButtonStyle())
-                    .disabled(session.isArchiving)
-                    .help("Keep history and clean up resources. Worktrees with uncommitted changes are preserved.")
+                    VStack(alignment: .trailing, spacing: 8) {
+                        finishHint.frame(maxWidth: .infinity, alignment: .leading)
+                        ViewThatFits(in: .horizontal) {
+                            HStack { finishActions }
+                            VStack(alignment: .trailing) { finishActions }
+                        }
+                    }
                 }
                 .padding(14).background(AgenticiousStyle.panel)
             }
+        }
+        .onChange(of: session.isComposingFollowUp, initial: true) { _, composing in
+            if composing { showActivity = true }
         }
         .onChange(of: session.startupPrompt, initial: true) { _, prompt in
             if prompt != nil { showActivity = false }
@@ -75,6 +81,25 @@ struct SessionDetailView: View {
         .onChange(of: session.pendingQuestion?.toolUseID, initial: true) { _, id in
             if id != nil { showActivity = true }
         }
+    }
+
+    private var finishHint: some View {
+        Text(session.isMarkedFinished ? "History saved in Finished." : "Finishing stops the agent and cleans up its worktree.")
+            .scaledFont(.caption).foregroundStyle(.secondary)
+    }
+
+    @ViewBuilder
+    private var finishActions: some View {
+        if session.canContinue {
+            ContinueTaskButton(session: session)
+                .buttonStyle(AgenticiousButtonStyle(isPrimary: false))
+        }
+        Button(session.archiveActionTitle, systemImage: session.archiveActionSymbol) {
+            store.markFinished(session, finished: !session.isMarkedFinished)
+        }
+        .buttonStyle(AgenticiousButtonStyle())
+        .disabled(session.isArchiving)
+        .help("Keep history and clean up resources. Worktrees with uncommitted changes are preserved.")
     }
 
     private var header: some View {

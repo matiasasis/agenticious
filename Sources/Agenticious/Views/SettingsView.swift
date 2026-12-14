@@ -7,6 +7,7 @@ struct SettingsView: View {
         VStack(spacing: 0) {
             SettingsTabBar()
             switch store.selection {
+            case .shortcuts: ShortcutSettingsView()
             case .skills: SkillLibraryView()
             case .preferences: PreferencesView()
             case .updates: UpdatesView()
@@ -38,6 +39,7 @@ struct SettingsTabBar: View {
     private func tabs(iconOnly: Bool) -> some View {
         HStack(spacing: 8) {
             tab("Task presets", symbol: "square.stack", selection: .settings, iconOnly: iconOnly)
+            tab("Shortcuts", symbol: "keyboard", selection: .shortcuts, iconOnly: iconOnly)
             tab("Skills", symbol: "books.vertical", selection: .skills, iconOnly: iconOnly)
             tab("Preferences", symbol: "slider.horizontal.3", selection: .preferences, iconOnly: iconOnly)
             tab("Updates", symbol: "arrow.down.circle", selection: .updates, iconOnly: iconOnly)
@@ -156,7 +158,7 @@ private struct GeneralPreferencesView: View {
                     Text(position.title + (position == .mainDisplay ? " (default)" : "")).scaledFont(.body, textScale).tag(position)
                 }
             })
-            Text("Where a preset's shortcut or a Stream Deck key opens the floating Summon window. The main display is the one with the menu bar.")
+            Text("Where a shortcut or a Stream Deck key opens the floating Summon window. The main display is the one with the menu bar.")
                 .scaledFont(.caption).foregroundStyle(.secondary)
         }
     }

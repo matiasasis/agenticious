@@ -6,6 +6,7 @@ enum Selection: Hashable {
     case overview
     case history
     case settings
+    case shortcuts
     case preferences
     case skills
     case updates
@@ -69,7 +70,7 @@ final class SessionStore: ObservableObject {
     let usage = UsageMonitor()
     let modelNews = ModelNews()
     let diagnostics = ProviderDiagnostics()
-    let presets = TaskPresetStore()
+    let presets: TaskPresetStore
     let promptHistory: PromptHistory
     let skillLocations = SkillLocations()
     let summon = SummonHotkeys()
@@ -96,10 +97,11 @@ final class SessionStore: ObservableObject {
 
     /// Only the app registers shortcuts and watches keys: a store built in a test reads the same presets file.
     /// A test may also name its own port, 0 for any free one.
-    init(databaseURL: URL? = nil, registersHotkeys: Bool = false, port: UInt16? = nil) {
+    init(databaseURL: URL? = nil, registersHotkeys: Bool = false, port: UInt16? = nil, presets: TaskPresetStore? = nil) {
+        self.presets = presets ?? TaskPresetStore()
         self.port = port ?? ProcessInfo.processInfo.environment["AGENTICIOUS_PORT"].flatMap(UInt16.init) ?? Self.defaultPort
         favorites = (UserDefaults.standard.stringArray(forKey: Self.favoritesKey) ?? []).map(Project.init(path:))
-        promptHistory = PromptHistory { [presets] in presets.loadError == nil ? Set(presets.presets.map(\.id)) : nil }
+        promptHistory = PromptHistory { [presets = self.presets] in presets.loadError == nil ? Set(presets.presets.map(\.id)) : nil }
         openDatabase(url: databaseURL)
         startServer()
         snapshotter = LaunchOptions.current.snapshotDirectory.map(WindowSnapshotter.init)
@@ -366,6 +368,26 @@ final class SessionStore: ObservableObject {
         }
     }
 
+    func continueTask(_ session: AgentSession) {
+        guard session.canContinue else { return }
+        if !session.isRunning {
+            do {
+                let spec = try AgentLauncher(port: port).spec(for: session, resuming: true)
+                session.isAwaitingPermission = false
+                attachTerminal(to: session, running: spec, resuming: true)
+                guard session.isRunning else {
+                    alert = "Couldn’t open a terminal for this conversation."
+                    return
+                }
+            } catch {
+                alert = "Couldn’t reopen the conversation. \(error.localizedDescription)"
+                return
+            }
+        }
+        session.isComposingFollowUp = true
+        selection = .session(session.id)
+    }
+
     /// Starts the agent again on its earlier conversation, in the same folder, still reporting to this session.
     /// After a launch that didn't start, Try again repeats that launch: a first start has no conversation to reopen.
     func resume(_ session: AgentSession) {
@@ -468,6 +490,9 @@ final class SessionStore: ObservableObject {
             let oldStatus = session.presentedStatus
             let failure = session.launchFailure(exitCode: exitCode, output: TerminalScreen.lastLines(of: terminal.getTerminal()),
                                                 resuming: resuming)
+            if session.isComposingFollowUp {
+                alert = "The agent exited before your follow-up was sent. Check the terminal for details."
+            }
             session.recordExit(exitCode, launchFailure: failure)
             notifyTransition(from: oldStatus, for: session)
             updateBadge()
@@ -519,7 +544,7 @@ final class SessionStore: ObservableObject {
         var shell: (probe: ShellStartupProbe, watch: ShellStartupWatch)? = (ShellStartupProbe(shellPath: shellPath), ShellStartupWatch())
         // The first read of a resumed conversation is its old transcript, which says nothing about this launch.
         var isBaseline = true
-        while session.isRunning, !session.status.isFinished,
+        while session.isRunning, !session.status.isFinished || session.isComposingFollowUp,
               session.chunks.isEmpty || session.status == .starting || session.startupPrompt != nil || shell != nil,
               session.terminalView === terminal, self.session(session.id) != nil {
             var wait: ShellWait?
@@ -582,7 +607,7 @@ final class SessionStore: ObservableObject {
 
     /// The shell's wait is deterministic text, so a reason that stops matching hands attention back as usual.
     private func updateStartupPrompt(of session: AgentSession, terminal: AgentTerminalView, shellWait: ShellWait?) {
-        guard session.status == .starting || session.startupPrompt != nil || shellWait != nil else { return }
+        guard session.status == .starting || session.isComposingFollowUp || session.startupPrompt != nil || shellWait != nil else { return }
         let oldStatus = session.status
         let detected = StartupPrompt.detect(in: terminal.getTerminal(), agent: session.agent)
         if detected != nil { session.cliConfirmed = true }
@@ -835,6 +860,10 @@ final class SessionStore: ObservableObject {
             notifications.requestedSession = session.id
             return false
         }
+        if session.isComposingFollowUp {
+            updateStartupPrompt(of: session, terminal: terminal, shellWait: nil)
+            guard session.canReplyInline else { return false }
+        }
         if images.isEmpty {
             terminal.send(txt: text)
         } else {
@@ -844,7 +873,7 @@ final class SessionStore: ObservableObject {
             terminal.send(txt: message)
             if bracketed { terminal.send(EscapeSequences.bracketedPasteEnd) }
         }
-        if session.isOngoing { session.status = .working }
+        if session.isOngoing || session.isComposingFollowUp { session.status = .working }
         // Sent on its own, so the CLI reads Enter rather than a newline inside pasted text.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { terminal.send(txt: "\r") }
         return true
