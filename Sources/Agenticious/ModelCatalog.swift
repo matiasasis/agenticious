@@ -29,6 +29,14 @@ struct ModelFamily: Identifiable {
 struct ModelMenu {
     let defaultChoice: ModelChoice
     let families: [ModelFamily]
+    /// The CLI version that fetched this list. Codex's server lists models for the Codex that asks, so a list another,
+    /// newer Codex fetched (Zed's, the desktop app's) can name models an older one is refused.
+    var listedBy: String?
+
+    /// The models may need a newer CLI than `installed` to run.
+    func mayNeedNewerCLI(than installed: String) -> Bool {
+        listedBy.map { $0.compare(installed, options: .numeric) == .orderedDescending } ?? false
+    }
 
     var latest: [ModelChoice] { [defaultChoice] + families.map(\.newest) }
     var all: [ModelChoice] { latest + families.flatMap(\.versions) }
@@ -178,7 +186,8 @@ enum ModelCatalog {
                                      defaultEffort: newest.defaultEffort, version: newest.version, runs: newest.id)
             return ModelFamily(newest: choice, versions: versions)
         }
-        return ModelMenu(defaultChoice: defaultChoice(efforts: allEfforts), families: families)
+        return ModelMenu(defaultChoice: defaultChoice(efforts: allEfforts), families: families,
+                         listedBy: (cache?["client_version"] as? String).flatMap { ProviderInstallation.validVersion($0) ? $0 : nil })
     }
 
     /// `gpt-6.2-sol` → ("sol", [6, 2]).

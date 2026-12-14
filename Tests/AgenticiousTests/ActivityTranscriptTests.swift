@@ -132,4 +132,18 @@ final class ActivityTranscriptTests: XCTestCase {
                                                 cached: missing.url, stamp: missing.stamp)
         XCTAssertEqual(recovered.entries.first?.body, "First")
     }
+
+    /// The line Codex wrote when its server refused a model, as the terminal showed it; Activity showed nothing.
+    func testCodexShowsATurnThatEndedOnAnError() {
+        let refused = #"{"timestamp":"2026-12-14T14:22:38Z","type":"event_msg","payload":{"type":"task_complete","turn_id":"t1","last_agent_message":null,"error":{"message":"The 'gpt-6.3-astra' model is not supported when using Codex with a ChatGPT account.","codex_error_info":"model_not_found"}}}"#
+        let other = #"{"type":"event_msg","payload":{"type":"task_complete","turn_id":"t2","error":{"message":"Stream disconnected before completion."}}}"#
+        let fine = #"{"type":"event_msg","payload":{"type":"task_complete","turn_id":"t3","last_agent_message":"Done"}}"#
+        let entries = ActivityTranscript.parse(lines: [refused, other, fine], agent: .codex)
+        XCTAssertEqual(entries.map(\.kind), [.error, .error])
+        XCTAssertEqual(entries.map(\.id), ["error-t1", "error-t2"])
+        XCTAssertEqual(entries[0].title, "Codex stopped")
+        XCTAssertEqual(entries[0].body, "The 'gpt-6.3-astra' model is not supported when using Codex with a ChatGPT account.")
+        XCTAssertEqual(entries.map(\.modelUnavailable), [true, false])
+        XCTAssertTrue(ActivityTranscript.parse(lines: [refused], agent: .claude).isEmpty, "Only Codex writes these lines")
+    }
 }

@@ -276,14 +276,21 @@ struct NewTaskSheet: View {
                 modelPicker
                 effortPicker
             }
-            if let release = updates.releases[agent], release.available, postponed[agent] != release,
+            if let release = updates.releases[agent], release.available,
                updates.directory == (project.path ?? FileManager.default.homeDirectoryForCurrentUser.path) {
-                HStack {
-                    Text(updates.errors[agent] ?? "\(agent.displayName) \(release.latest) is available.")
-                        .scaledFont(.callout)
-                    Spacer()
-                    Button("Later") { postponed[agent] = release }.buttonStyle(.plain)
-                    ProviderUpdateButton(release: release)
+                // The model list came from a newer CLI than this one (another app's copy of it), so the model may be
+                // refused: say so, and don't offer to put the update off.
+                let mayBeRefused = !selectedModel.isDefault && menu.mayNeedNewerCLI(than: release.installation.version)
+                if mayBeRefused || postponed[agent] != release {
+                    HStack {
+                        Text(updates.errors[agent] ?? (mayBeRefused
+                            ? "\(modelValue.name) may need a newer \(agent.displayName) than \(release.installation.version). Update to \(release.latest) first (recommended)."
+                            : "\(agent.displayName) \(release.latest) is available."))
+                            .scaledFont(.callout).fixedSize(horizontal: false, vertical: true)
+                        Spacer()
+                        if !mayBeRefused { Button("Later") { postponed[agent] = release }.buttonStyle(.plain) }
+                        ProviderUpdateButton(release: release)
+                    }
                 }
             }
         }

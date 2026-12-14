@@ -71,7 +71,11 @@ struct ActivityView: View {
                                                              body: session.displayedTaskType.details(for: session.task)),
                                          agent: session.agent)
                         }
-                        ForEach(visibleEntries) { entry in ActivityCard(entry: entry, agent: session.agent, isRunning: session.isRunning) }
+                        let lastRefusal = visibleEntries.last(where: \.modelUnavailable)?.id
+                        ForEach(visibleEntries) { entry in
+                            ActivityCard(entry: entry, agent: session.agent, isRunning: session.isRunning)
+                            if entry.id == lastRefusal { ModelUnavailableNote(agent: session.agent) }
+                        }
                         if session.isWorking && loadedSession == session.id { ReplyingIndicator(agent: session.agent) }
                         Color.clear.frame(height: 1).id("latest")
                     }.padding(20)
@@ -170,10 +174,17 @@ struct ActivityCard: View {
         case .tool: Image(systemName: "terminal")
         case .userMessage: Image(systemName: "person.crop.circle.fill")
         case .message: ProviderIcon(agent: agent, size: 14)
+        case .error: Image(systemName: "exclamationmark.triangle.fill")
         }
     }
 
-    private var accent: Color { entry.kind == .message ? AgenticiousStyle.lime : AgenticiousStyle.violet }
+    private var accent: Color {
+        switch entry.kind {
+        case .message: AgenticiousStyle.lime
+        case .error: AgenticiousStyle.coral
+        case .tool, .userMessage: AgenticiousStyle.violet
+        }
+    }
 
     private var fill: Color { entry.kind == .userMessage ? AgenticiousStyle.violet.opacity(0.2) : AgenticiousStyle.panel }
 
@@ -183,6 +194,7 @@ struct ActivityCard: View {
         case .tool: return AgenticiousStyle.violet.opacity(0.2)
         case .userMessage: return AgenticiousStyle.violet.opacity(0.55)
         case .message: return AgenticiousStyle.lime.opacity(0.3)
+        case .error: return AgenticiousStyle.coral.opacity(0.5)
         }
     }
 
@@ -198,7 +210,7 @@ struct ActivityCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 icon.foregroundStyle(accent)
-                Text(entry.displayTitle).scaledFont(.callout.weight(.semibold)).foregroundStyle(entry.kind == .message ? accent : .primary)
+                Text(entry.displayTitle).scaledFont(.callout.weight(.semibold)).foregroundStyle([.message, .error].contains(entry.kind) ? accent : .primary)
                 if entry.kind == .tool {
                     Spacer()
                     Text(stateLabel).scaledFont(.caption.weight(.semibold)).foregroundStyle(color)
@@ -394,5 +406,43 @@ struct HugUpTo: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
+}
+
+/// Under a model the provider refused: the CLI on this Mac is usually too old for it, so offer its update.
+private struct ModelUnavailableNote: View {
+    @EnvironmentObject private var updates: UpdateCenter
+    let agent: AgentKind
+
+    var body: some View {
+        let release = updates.releases[agent]
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Label {
+                Text(message(release))
+            } icon: { Image(systemName: "arrow.down.circle") }
+                .scaledFont(.callout).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            if let release, release.available {
+                ProviderUpdateButton(release: release)
+            } else if release == nil {
+                Button(updates.checking ? "Checking…" : "Check for updates") { updates.checkAll() }
+                    .buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
+                    .disabled(updates.checking || updates.installing != nil)
+            }
+        }
+        .padding(14)
+        .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(AgenticiousStyle.coral.opacity(0.35)))
+        .task { if updates.releases[agent] == nil { await updates.checkProviders() } }
+    }
+
+    private func message(_ release: ProviderRelease?) -> String {
+        guard let release else {
+            return "This usually means \(agent.displayName) needs an update before it can use this model. Update it, then resume the agent or summon a new one."
+        }
+        if release.available {
+            return "\(agent.displayName) \(release.installation.version) can't use this model yet, and \(release.latest) is available. Update, then resume the agent or summon a new one."
+        }
+        return "\(agent.displayName) is now up to date (\(release.installation.version)). If this agent started on an older version, resume it or summon a new one."
     }
 }

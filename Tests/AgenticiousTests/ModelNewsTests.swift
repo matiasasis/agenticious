@@ -60,6 +60,19 @@ final class ModelCatalogTests: XCTestCase {
         XCTAssertNil(menu.all.first { $0.id == "gpt-reserve" }, "Models Codex hides aren't offered")
         XCTAssertEqual(ModelCatalog.codexMenu(cache: nil).latest.map(\.name), ["Default"])
     }
+
+    /// Another app's newer Codex (Zed's, say) refreshed the shared list: an older Codex may be refused its models.
+    func testCodexListFromANewerCodexMayNeedAnUpdate() {
+        let models = [codexModel("gpt-6.3-astra", "GPT-6.3-Astra", priority: 1)]
+        let menu = ModelCatalog.codexMenu(cache: ["client_version": "0.177.3", "models": models])
+        XCTAssertEqual(menu.listedBy, "0.177.3")
+        XCTAssertTrue(menu.mayNeedNewerCLI(than: "0.171.0"))
+        XCTAssertTrue(menu.mayNeedNewerCLI(than: "0.99.0"), "Versions compare as numbers, not text")
+        XCTAssertFalse(menu.mayNeedNewerCLI(than: "0.177.3"))
+        XCTAssertFalse(menu.mayNeedNewerCLI(than: "0.177.4"))
+        XCTAssertNil(ModelCatalog.codexMenu(cache: ["client_version": "dev", "models": models]).listedBy)
+        XCTAssertFalse(ModelCatalog.codexMenu(cache: ["models": models]).mayNeedNewerCLI(than: "0.1.0"))
+    }
 }
 
 final class ModelNewsTests: XCTestCase {
