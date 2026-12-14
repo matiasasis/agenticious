@@ -10,8 +10,14 @@ struct SessionDetailView: View {
     @State private var showActivity = true
 
     var body: some View {
+        GeometryReader { bounds in
+            detail(headerLimit: session.canReplyInline || session.isOngoing ? bounds.size.height / 2 : .infinity)
+        }
+    }
+
+    private func detail(headerLimit: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            HugUpTo(limit: .infinity) {
+            HugUpTo(limit: headerLimit) {
                 ScrollView { header }
                     .scrollBounceBehavior(.basedOnSize)
             }

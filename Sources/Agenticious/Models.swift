@@ -181,10 +181,9 @@ final class AgentSession: ObservableObject, Identifiable {
     /// Subagents' requests handed to Claude's own menu and not yet seen answered. Only that subagent's own hooks
     /// clear one: the main agent's tool events and turn ends say nothing about another agent's menu.
     private(set) var terminalMenus: [PermissionRequest] = []
-    /// A reply typed and not sent. A permission or question card takes the reply box away, and must not take the words.
-    var replyDraft = ""
+    let replyDraft = ReplyDraft()
+    @Published var contextUsage: ContextUsage?
     @Published var isComposingFollowUp = false
-    @Published var replyImages: [PastedImage] = []
     /// A question Claude asked with AskUserQuestion, waiting for an answer in Activity.
     @Published var pendingQuestion: PendingQuestion?
     /// Permission requests held open by Claude's PermissionRequest hook, oldest first. Never saved: a held hook dies with the app.
@@ -387,9 +386,9 @@ final class AgentSession: ObservableObject, Identifiable {
         hasReplyTarget && statusOpensReplyBox
     }
 
-    private var hasReplyTarget: Bool {
-        isRunning && terminalView != nil && pendingQuestion == nil && pendingPermissions.isEmpty
-            && terminalMenus.isEmpty && startupPrompt == nil
+    var hasReplyTarget: Bool {
+        isRunning && !isArchiving && !isMarkedFinished && terminalView != nil
+            && pendingQuestion == nil && pendingPermissions.isEmpty && terminalMenus.isEmpty && startupPrompt == nil
     }
 
     /// What the hooks last said would, on its own, let a reply be typed into the terminal.

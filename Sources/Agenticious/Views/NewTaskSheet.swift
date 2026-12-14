@@ -249,6 +249,8 @@ struct NewTaskSheet: View {
             Text("Task input").scaledFont(.headline)
             SnippetEditor(text: $task, minHeight: 100 + taskInputExtra, maxHeight: max(320, 100 + taskInputExtra),
                           focusOnAppear: true, replacements: taskReplacements.eraseToAnyPublisher())
+                .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(AgenticiousStyle.violet.opacity(0.3)))
                 .background { heightReader { taskInputHeight = $0 } }
                 .accessibilityLabel("Task input")
             Text("Describe the task and any context. Type ``` for a code snippet.")
