@@ -144,6 +144,21 @@ final class TextScaleTests: XCTestCase {
     }
 
     @MainActor
+    func testProjectRowsFollowTextSizeWithoutInheritingTheSummonHeading() {
+        let project = Project(path: "/Projects/Example")
+        let row = DropdownRow(title: project.name, detail: "/Projects", project: project, isSelected: true) {}
+        func height(_ font: ScaledFont, scale: CGFloat) -> CGFloat {
+            NSHostingView(rootView: row.scaledFont(font).environment(\.textScale, scale)).fittingSize.height
+        }
+
+        let heading = ScaledFont.system(size: 20, weight: .bold, design: .rounded)
+        for scale in TextScale.steps {
+            XCTAssertEqual(height(heading, scale: scale), height(.body, scale: scale))
+        }
+        XCTAssertGreaterThan(height(heading, scale: 1.5), height(heading, scale: 1))
+    }
+
+    @MainActor
     func testTextIsDrawnLargerOnlyBelowAScaledRoot() {
         func width(_ scale: CGFloat) -> CGFloat {
             NSHostingView(rootView: Text("Wiring up the agents").scaledFont(.callout).environment(\.textScale, scale)).fittingSize.width
