@@ -577,10 +577,11 @@ final class SessionStore: ObservableObject {
             cached = result.url
             stamp = result.stamp
             if !isBaseline, !result.isUnchanged { session.cliConfirmed = true }
+            let isNewActivity = !isBaseline
             isBaseline = false
             if !result.isUnchanged {
                 session.startupProgress.update(from: result)
-                if let status = Self.status(after: result.entries, from: session.status, agent: session.agent) {
+                if let status = Self.status(after: result.entries, turnEnded: isNewActivity && result.turnEnded, from: session.status, agent: session.agent) {
                     let oldStatus = session.status
                     session.status = status
                     notifyTransition(from: oldStatus, for: session)
@@ -596,12 +597,15 @@ final class SessionStore: ObservableObject {
     }
 
     /// What an agent without a plan is doing, from its activity log: working once anything shows, but waiting for you
-    /// when the CLI ended its turn on an error, such as a model its server refused. Nil leaves the status as it is.
-    nonisolated static func status(after entries: [ActivityEntry], from status: SessionStatus, agent: AgentKind) -> SessionStatus? {
+    /// when the CLI ended its turn, on an error such as a model its server refused, or with a reply whose notice
+    /// never reached Agenticious. Nil leaves the status as it is.
+    nonisolated static func status(after entries: [ActivityEntry], turnEnded: Bool = false, from status: SessionStatus,
+                                   agent: AgentKind) -> SessionStatus? {
         guard [.starting, .working].contains(status) else { return nil }
         if let last = entries.last, last.kind == .error {
             return .needsYou("\(agent.displayName) stopped: " + String(last.body.prefix(160)))
         }
+        if turnEnded { return .yourTurn }
         return status == .starting && !entries.isEmpty ? .working : nil
     }
 
@@ -661,7 +665,9 @@ final class SessionStore: ObservableObject {
 
     private func startServer() {
         do {
-            let server = try EventServer(port: port, onRequest: { [weak self] request, reply in
+            let server = try EventServer(port: port, onProblem: { [weak self] problem in
+                Task { @MainActor in self?.serverError = problem }
+            }, onRequest: { [weak self] request, reply in
                 Task { @MainActor in
                     guard let self else { return reply(nil) }
                     reply(StreamDeck.answer(request, presets: self.presets.presets) { self.summon.show(presetID: $0.id, in: self) })

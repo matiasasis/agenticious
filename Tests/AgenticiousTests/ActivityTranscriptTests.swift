@@ -158,4 +158,19 @@ final class ActivityTranscriptTests: XCTestCase {
         XCTAssertNil(SessionStore.status(after: [], from: .starting, agent: .codex))
         XCTAssertNil(SessionStore.status(after: [error], from: .yourTurn, agent: .codex), "Only a starting or working agent changes")
     }
+
+    /// Codex logs the end of every turn, so a reply whose notify never reached Agenticious still hands the turn back.
+    func testCodexLoggedTurnEndHandsTheTurnBack() {
+        func event(_ type: String) -> String { #"{"type":"event_msg","payload":{"type":"\#(type)"}}"# }
+        let reply = #"{"type":"response_item","payload":{"type":"message","role":"assistant","content":[]}}"#
+        XCTAssertTrue(ActivityTranscript.codexTurnEnded(lines: [event("task_started"), reply, event("task_complete"), ""]))
+        XCTAssertTrue(ActivityTranscript.codexTurnEnded(lines: [event("task_started"), event("turn_aborted")]))
+        XCTAssertFalse(ActivityTranscript.codexTurnEnded(lines: [event("task_complete"), event("task_started"), reply]),
+                       "a follow-up turn is still running")
+        XCTAssertFalse(ActivityTranscript.codexTurnEnded(lines: [reply]))
+
+        let message = ActivityEntry(id: "m1", kind: .message, title: "Codex", body: "Reviewed and approved 1 of 1 PRs.")
+        XCTAssertEqual(SessionStore.status(after: [message], turnEnded: true, from: .working, agent: .codex), .yourTurn)
+        XCTAssertNil(SessionStore.status(after: [message], turnEnded: true, from: .needsYou("Approve"), agent: .codex))
+    }
 }

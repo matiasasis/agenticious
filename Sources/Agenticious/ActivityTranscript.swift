@@ -35,6 +35,8 @@ struct TranscriptResult {
     /// The log's size and modification date when read; the same stamp next time means nothing new to parse.
     var stamp: TranscriptStamp?
     var isUnchanged = false
+    /// The log's last turn has ended, which Codex writes even when its notify can't reach Agenticious.
+    var turnEnded = false
 }
 
 struct TranscriptStamp: Equatable {
@@ -89,7 +91,7 @@ enum ActivityTranscript {
             return TranscriptResult(entries: Array(entries.suffix(200)), url: url,
                                     conversationID: conversationID ?? metadataID(url),
                                     notice: start > 0 || entries.count > 200 ? "Showing recent activity. Full history remains in the terminal and provider log." : nil,
-                                    stamp: stamp)
+                                    stamp: stamp, turnEnded: agent == .codex && codexTurnEnded(lines: lines))
         } catch {
             return TranscriptResult(url: url, notice: "Could not read this session’s activity log. Use the terminal or retry.")
         }
@@ -129,6 +131,20 @@ enum ActivityTranscript {
         guard let first = text.components(separatedBy: "\n").first,
               let payload = json(first)?["payload"] as? [String: Any] else { return nil }
         return payload["id"] as? String
+    }
+
+    /// Whether Codex's last turn event says the turn is over: finished, failed or interrupted, not started.
+    static func codexTurnEnded(lines: [String]) -> Bool {
+        for line in lines.reversed() where line.contains("\"event_msg\"") {
+            guard let object = json(line), object["type"] as? String == "event_msg",
+                  let type = (object["payload"] as? [String: Any])?["type"] as? String else { continue }
+            switch type {
+            case "task_complete", "turn_aborted": return true
+            case "task_started": return false
+            default: continue
+            }
+        }
+        return false
     }
 
     /// A turn Codex ended on an error, such as a model its server refuses. Otherwise it shows only in the terminal.

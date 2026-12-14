@@ -160,12 +160,15 @@ agent ──agenticious MCP───┘
 | Needs you | `Notification` hook (other prompts / idle), `need_human` tool | `need_human` tool |
 | Permission required | `PermissionRequest` hook, held open while its card shows in Activity; `Notification` hook (`permission_prompt`) when only the terminal can answer | — |
 | Tool finished | `PostToolUse` / `PostToolUseFailure` hooks, which also end a permission wait | — |
-| Turn finished | `Stop` hook; background tasks or scheduled wakeups show as Waiting | `notify` (agent-turn-complete) |
+| Turn finished | `Stop` hook; background tasks or scheduled wakeups show as Waiting | `notify` (agent-turn-complete), or the turn's end in its session log when that notice is lost |
 | Plan limits | `statusLine` command (`rate_limits`) | session logs |
 | Done (Task mode) | `finish` tool | `finish` tool |
 | Cleanup on end | `add_cleanup` tool | `add_cleanup` tool |
 | Subagents | `SubagentStart` / `SubagentStop` hooks and tool hooks carrying `agent_id` | — |
 | Start-up | Until the login shell runs the CLI: its process, terminal mode and screen (waiting for an answer, or ended before the CLI started). Then the folder-trust, sign-in and update screens | same |
+
+If Agenticious can't listen on its port (for example while another copy of the app still holds it), the
+Control Room shows a red warning and the app keeps retrying until the port is free, so agents start reporting again.
 
 The built-in "skill" is `Sources/Agenticious/ChunkingPrompt.swift`. Claude gets it through `--append-system-prompt`. Codex gets it prepended to the task.
 

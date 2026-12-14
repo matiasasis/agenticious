@@ -106,6 +106,28 @@ final class HookConnectionTests: XCTestCase {
         XCTAssertEqual(log.closeCount, 1, "heard once")
     }
 
+    /// Another copy of the app holding the port must not leave agents silently unheard once it lets go.
+    func testAListenerThatCannotBindSaysSoAndRecoversWhenThePortFrees() async throws {
+        let holder = try EventServer(port: 0) { _, hook in hook.reply(nil) }
+        holder.start()
+        try await eventually("a port") { (holder.boundPort ?? 0) != 0 }
+        let port = try XCTUnwrap(holder.boundPort)
+
+        let problems = Problems()
+        let server = try EventServer(port: port, retryDelay: 0.1, onProblem: { problems.add($0) }) { _, hook in hook.reply(nil) }
+        server.start()
+        try await eventually("the failure") { problems.last??.contains("port \(port)") == true }
+        holder.stop()
+        try await eventually("the recovery") { problems.last.map { $0 == nil } == true }
+    }
+
+    private final class Problems: @unchecked Sendable {
+        private let lock = NSLock()
+        private var all: [String?] = []
+        func add(_ problem: String?) { lock.withLock { all.append(problem) } }
+        var last: String?? { lock.withLock { all.last } }
+    }
+
     /// The path a real hook takes: the server's socket, the store's routing, the held queue, a click, the reply.
     @MainActor
     func testAPermissionRequestIsHeldOverTheSocketUntilTheHumanDecidesOrClaudeMovesOn() async throws {

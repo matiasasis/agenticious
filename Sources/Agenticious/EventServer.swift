@@ -68,27 +68,74 @@ final class HookConnection: @unchecked Sendable {
 final class EventServer: @unchecked Sendable {
     typealias Handler = @Sendable (AgentEvent, HookConnection) -> Void
     typealias RequestHandler = @Sendable (LocalRequest, @escaping @Sendable (Data?) -> Void) -> Void
+    /// Nil once the server is listening, otherwise why it isn't. Called on the server's queue.
+    typealias ProblemHandler = @Sendable (String?) -> Void
 
-    private let listener: NWListener
+    /// Touched on `queue` only, except when it is first made.
+    private var listener: NWListener
+    private let parameters: NWParameters
+    private let port: NWEndpoint.Port
+    private let retryDelay: TimeInterval
     private let queue = DispatchQueue(label: "agenticious.events")
     private let onEvent: Handler
     private let onRequest: RequestHandler
+    private let onProblem: ProblemHandler
 
-    init(port: UInt16, onRequest: @escaping RequestHandler = { _, reply in reply(nil) }, onEvent: @escaping Handler) throws {
+    init(port: UInt16, retryDelay: TimeInterval = 2, onProblem: @escaping ProblemHandler = { _ in },
+         onRequest: @escaping RequestHandler = { _, reply in reply(nil) }, onEvent: @escaping Handler) throws {
         let parameters = NWParameters.tcp
         parameters.requiredInterfaceType = .loopback
         parameters.allowLocalEndpointReuse = true
-        listener = try NWListener(using: parameters, on: NWEndpoint.Port(rawValue: port)!)
+        self.parameters = parameters
+        self.port = NWEndpoint.Port(rawValue: port)!
+        self.retryDelay = retryDelay
+        listener = try NWListener(using: parameters, on: self.port)
         self.onEvent = onEvent
         self.onRequest = onRequest
+        self.onProblem = onProblem
     }
 
     /// The port the listener got, for a test that asks for any free one.
-    var boundPort: UInt16? { listener.port?.rawValue }
+    var boundPort: UInt16? { queue.sync { listener.port?.rawValue } }
 
     func start() {
+        queue.async { self.listen(on: self.listener) }
+    }
+
+    func stop() {
+        queue.sync {
+            listener.stateUpdateHandler = nil
+            listener.cancel()
+        }
+    }
+
+    /// A listener can fail after it starts, such as when another copy of the app still holds the port. Agents can't
+    /// report a plan or a finished turn without it, so say why and keep trying until the port is free again.
+    private func listen(on listener: NWListener) {
         listener.newConnectionHandler = { [weak self] connection in self?.accept(connection) }
+        listener.stateUpdateHandler = { [weak self, unowned listener] state in
+            guard let self else { return }
+            switch state {
+            case .ready:
+                self.onProblem(nil)
+            case .failed(let error):
+                self.onProblem("Agents can't reach Agenticious: couldn't listen on port \(self.port) (\(error.localizedDescription)). Retrying…")
+                listener.cancel()
+                self.queue.asyncAfter(deadline: .now() + self.retryDelay) { [weak self] in self?.restart() }
+            default:
+                break
+            }
+        }
         listener.start(queue: queue)
+    }
+
+    private func restart() {
+        guard let replacement = try? NWListener(using: parameters, on: port) else {
+            queue.asyncAfter(deadline: .now() + retryDelay) { [weak self] in self?.restart() }
+            return
+        }
+        listener = replacement
+        listen(on: replacement)
     }
 
     private func accept(_ connection: NWConnection) {
