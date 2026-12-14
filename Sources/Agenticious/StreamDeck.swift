@@ -37,7 +37,7 @@ enum StreamDeck {
 
     static let keySize = 144
 
-    /// A deck key that looks like the preset's card in Customize: a panel with the violet edge, the name in lime
+    /// A deck key that looks like the preset's card in Settings: a panel with the violet edge, the name in lime
     /// across the top as on the deck's other keys, and the preset's symbol in its lime tile under it. Drawn here because SF Symbols only exist on this side.
     static func keyPNG(name: String, symbol: String) -> Data? {
         guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: keySize, pixelsHigh: keySize, bitsPerSample: 8,

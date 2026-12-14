@@ -1,42 +1,67 @@
 import SwiftUI
 
-struct CustomizeView: View {
+struct SettingsView: View {
     @EnvironmentObject private var store: SessionStore
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Text("CUSTOMIZE").scaledFont(.system(size: 10, weight: .bold, design: .monospaced))
-                    .tracking(1).foregroundStyle(.secondary).padding(.trailing, 12)
-                Group {
-                    tab("Task presets", symbol: "square.stack", selection: .settings)
-                    tab("Skills", symbol: "books.vertical", selection: .skills)
-                    tab("Preferences", symbol: "slider.horizontal.3", selection: .preferences)
-                }.layoutPriority(1)
-                Spacer(minLength: 0)
-                // Short of room (larger text, a narrow window), it shrinks to its arrow before a tab wraps.
-                ViewThatFits(in: .horizontal) {
-                    backToQueue
-                    backToQueue.labelStyle(.iconOnly).help("Back to queue")
-                }
-            }.padding(20).background(AgenticiousStyle.panel)
+            SettingsTabBar()
             switch store.selection {
             case .skills: SkillLibraryView()
             case .preferences: PreferencesView()
+            case .updates: UpdatesView()
             default: TaskSettingsView()
             }
         }
     }
+}
 
-    private var backToQueue: some View {
-        Button("Back to queue", systemImage: "arrow.left") { store.show(.queue) }
-            .buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
+/// Settings' tabs, with Back to queue at the end.
+struct SettingsTabBar: View {
+    @EnvironmentObject private var store: SessionStore
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("SETTINGS").scaledFont(.system(size: 10, weight: .bold, design: .monospaced))
+                .tracking(1).foregroundStyle(.secondary).fixedSize().padding(.trailing, 12)
+            // Short of room (larger text, a narrow window), Back to queue shrinks to its arrow first, then the tabs to
+            // their icons, before a tab wraps.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { tabs(iconOnly: false); Spacer(minLength: 0); backToQueue }
+                HStack(spacing: 8) { tabs(iconOnly: false); Spacer(minLength: 0); backToQueue(iconOnly: true) }
+                HStack(spacing: 8) { tabs(iconOnly: true); Spacer(minLength: 0); backToQueue(iconOnly: true) }
+            }
+        }
+        .padding(20).background(AgenticiousStyle.panel)
     }
 
-    private func tab(_ title: String, symbol: String, selection: Selection) -> some View {
-        Button { store.selection = selection } label: { Label(title, systemImage: symbol) }
+    private func tabs(iconOnly: Bool) -> some View {
+        HStack(spacing: 8) {
+            tab("Task presets", symbol: "square.stack", selection: .settings, iconOnly: iconOnly)
+            tab("Skills", symbol: "books.vertical", selection: .skills, iconOnly: iconOnly)
+            tab("Preferences", symbol: "slider.horizontal.3", selection: .preferences, iconOnly: iconOnly)
+            tab("Updates", symbol: "arrow.down.circle", selection: .updates, iconOnly: iconOnly)
+        }
+    }
+
+    private var backToQueue: some View { backToQueue(iconOnly: false) }
+
+    private func backToQueue(iconOnly: Bool) -> some View {
+        Button { store.show(.queue) } label: { label("Back to queue", symbol: "arrow.left", iconOnly: iconOnly) }
+            .buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
+            .help(iconOnly ? "Back to queue" : "")
+    }
+
+    private func tab(_ title: String, symbol: String, selection: Selection, iconOnly: Bool) -> some View {
+        Button { store.selection = selection } label: { label(title, symbol: symbol, iconOnly: iconOnly) }
             .buttonStyle(AgenticiousButtonStyle(isPrimary: store.selection == selection, isCompact: true))
             .accessibilityAddTraits(store.selection == selection ? .isSelected : [])
+            .help(iconOnly ? title : "")
+    }
+
+    @ViewBuilder
+    private func label(_ title: String, symbol: String, iconOnly: Bool) -> some View {
+        if iconOnly { Label(title, systemImage: symbol).labelStyle(.iconOnly) } else { Label(title, systemImage: symbol) }
     }
 }
 
@@ -46,7 +71,6 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
     case appearance
     case notifications
     case refresh
-    case updates
 
     var id: String { rawValue }
 
@@ -57,7 +81,6 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
         case .appearance: "Appearance"
         case .notifications: "Notifications"
         case .refresh: "Background refresh"
-        case .updates: "Updates"
         }
     }
 
@@ -68,7 +91,6 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
         case .appearance: "textformat.size"
         case .notifications: "bell.badge"
         case .refresh: "arrow.triangle.2.circlepath"
-        case .updates: "arrow.down.circle"
         }
     }
 }
@@ -107,7 +129,6 @@ private struct PreferencesView: View {
                     case .appearance: AppearancePreferencesView()
                     case .notifications: NotificationPreferencesView()
                     case .refresh: RefreshPreferencesView()
-                    case .updates: UpdatePreferencesView()
                     }
                 }
                 .padding(28).frame(maxWidth: 760, alignment: .leading)

@@ -8,6 +8,7 @@ enum Selection: Hashable {
     case settings
     case preferences
     case skills
+    case updates
     case providers
     case session(UUID)
 }

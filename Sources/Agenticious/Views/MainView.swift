@@ -47,8 +47,8 @@ struct MainView: View {
             HistoryView()
         } else if store.selection == .providers {
             ProvidersView()
-        } else if [.settings, .skills, .preferences].contains(store.selection) {
-            CustomizeView()
+        } else if [.settings, .skills, .preferences, .updates].contains(store.selection) {
+            SettingsView()
         } else if let session = store.selectedSession {
             VStack(spacing: 0) {
                 if session.isMarkedFinished {
@@ -79,6 +79,7 @@ struct MainView: View {
         if options.showSettings { store.selection = .settings }
         if options.showPreferences { store.selection = .preferences }
         if options.showSkills { store.selection = .skills }
+        if options.showUpdates { store.selection = .updates }
         if options.showProviders { store.selection = .providers }
         if options.showFinished { store.show(.finished) }
         if let step = options.addWorkspaceStep { store.addingWorkspace = step }
@@ -189,10 +190,10 @@ private struct Sidebar: View {
             .accessibilityAddTraits(store.selection == .history ? .isSelected : [])
             Button { store.selection = .settings } label: {
                 HStack(spacing: 12) {
-                    Image(systemName: "slider.horizontal.3").scaledFont(.title3).foregroundStyle(AgenticiousStyle.violet)
+                    Image(systemName: "gearshape").scaledFont(.title3).foregroundStyle(AgenticiousStyle.violet)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Customize").scaledFont(.callout.weight(.semibold))
-                        Text("Task presets, skills & preferences").scaledFont(.caption).foregroundStyle(.secondary)
+                        Text("Settings").scaledFont(.callout.weight(.semibold))
+                        Text("Presets, skills, preferences & updates").scaledFont(.caption).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right").scaledFont(.caption).foregroundStyle(.secondary)

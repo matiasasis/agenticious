@@ -20,7 +20,7 @@ enum OnboardingStep: Int, CaseIterable {
         case .welcome: "Hand tasks to AI coding agents, let several work at once, and see at a glance which one needs you."
         case .agents: "Claude Code (from Anthropic) and Codex (from OpenAI) are the assistants that do the work. Pick the ones you have an account for."
         case .workspace: "Add the folders agents should work in, such as a code project. You can add more from the sidebar later."
-        case .presets: "Presets are ready-made instructions for common jobs. Turn off the ones you won't use; you can change them any time in Customize → Task presets."
+        case .presets: "Presets are ready-made instructions for common jobs. Turn off the ones you won't use; you can change them any time in Settings → Task presets."
         }
     }
 }
@@ -77,7 +77,7 @@ struct OnboardingSheet: View {
             point("wand.and.stars", "Summon agents", "Describe a task in your own words and an agent starts on it. Several can work at the same time without getting in each other's way.")
             point("hand.raised", "See who needs you", "Each agent shows its plan and progress. When one has a question or needs your OK, it moves to the top.")
             point("square.stack", "Reuse what works", "Presets save the instructions for jobs you do often, so starting one takes a click or a keyboard shortcut.")
-            Text("Takes about a minute. You can change all of this later in Customize → Preferences.")
+            Text("Takes about a minute. You can change all of this later in Settings.")
                 .scaledFont(.caption).foregroundStyle(AgenticiousStyle.violet)
         }
     }

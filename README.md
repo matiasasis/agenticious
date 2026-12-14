@@ -13,6 +13,11 @@ If macOS blocks the first launch and you trust the download, try opening it once
 **System Settings → Privacy & Security → Open Anyway** and confirm.
 See [Apple's instructions](https://support.apple.com/en-us/102445). Organization policies may prevent this override.
 
+### Coming in the next release
+
+- **Settings**: the button at the bottom of the sidebar is now called **Settings**, and **Updates** has a tab of its
+  own beside **Task presets**, **Skills** and **Preferences**.
+
 ### What's new in 1.4.0
 
 - **Create a workspace**: the button beside **Workspaces** opens a folder you already have or creates a new one for a
@@ -87,7 +92,7 @@ A native macOS dashboard for running many coding agents (Claude Code and Codex) 
 - **The real terminal** is one click away. Each agent runs in an embedded terminal (SwiftTerm) that keeps running when you close its window.
 - **Usage**: session and weekly limits for each agent you use. Codex's come from its session logs. Claude's come from the status line
   of agents started here (until one has replied, you see an estimate of today's tokens instead). Usage and provider
-  checks only run while Agenticious is the active app, at intervals set in **Customize → Preferences → Background refresh**.
+  checks only run while Agenticious is the active app, at intervals set in **Settings → Preferences → Background refresh**.
 - **Summon from anywhere**: give a task preset a system-wide shortcut, or put every preset behind one Stream Deck key,
   and a floating Summon window opens over whatever you are working on.
 - **Project icons and owners**: projects that have an icon of their own (favicon, app icon, logo) show it beside their
@@ -110,7 +115,7 @@ script/run
 
 `script/run` builds a signed local `.build/Agenticious.app` bundle, required for macOS notifications.
 After updating, quit the previous app when its agents are no longer running, then run the script again.
-In **Customize → Preferences → Notifications**, enable macOS notifications and accept the system permission prompt.
+In **Settings → Preferences → Notifications**, enable macOS notifications and accept the system permission prompt.
 Notifications open the relevant agent; sounds and notifications can be toggled separately. Existing
 settings from the bare executable are imported on first bundled launch.
 
@@ -204,7 +209,7 @@ A task preset is a mission you run often, saved once. Pick it at the top of the 
 and the preset's skills. Skills are optional in the Summon sheet: without any, Claude Code and Codex still use their
 own installed skills, and the project's, when they fit the task. **How presets work** at the top of **Task presets** walks through the same steps.
 
-Open **Customize → Task presets** at the bottom of the sidebar (or press `⌘,`) to create, edit, or delete task presets. Each preset has a name,
+Open **Settings → Task presets** at the bottom of the sidebar (or press `⌘,`) to create, edit, or delete task presets. Each preset has a name,
 description, title, prompt, and optional skills. Use `{{input}}` in the title or prompt for the task's
 input. Every task uses one required text area for the request and context. Selected skill references are appended automatically. The Custom task is editable and always
 remains available. Changes affect new tasks; existing conversations keep their original prompts.
@@ -215,7 +220,7 @@ seeds this file; after that, the saved config supplies the presets without mergi
 labels, hints, and required flags are ignored. The included presets are generic starting points,
 so customize their prompts and skill choices for your workflow. The starter set includes Custom task,
 Implement, Resolve & merge, Review PR, Fix CI, Ask for review, and Technical discovery. **Chat** is built in, not a
-preset: it is always offered after Custom task, and Customize doesn't list it. A `chat` entry left in a saved file
+preset: it is always offered after Custom task, and Settings doesn't list it. A `chat` entry left in a saved file
 from an older version is ignored.
 They follow the selected project’s conventions without requiring specific skills, labels, Slack channels,
 or local paths. Existing user configs are not replaced or extended when the app is updated.
@@ -236,7 +241,7 @@ Older versions saved inputs without project information, so project histories st
 are working on, with that preset selected and the workspace you last summoned in. **Start agent**
 (⌘ Return), **Cancel** or Esc closes it and you carry on where you were: the agent starts in the background and
 the main window stays put, still showing what it was showing. Pressing another preset's shortcut while the window
-is open switches the preset and keeps what you typed, and leaves the window where it is. **Customize → Preferences →
+is open switches the preset and keeps what you typed, and leaves the window where it is. **Settings → Preferences →
 General → Summon window opens** decides where it appears: in the middle of the main display (the one with the menu
 bar; the default), in the middle of the display you are using, or over the window you are working in. Shortcuts need no Accessibility permission. **Browse…** makes Agenticious the active app for the
 folder picker; closing the Summon window hands you back to the app you were in. Pressed while Agenticious itself is
@@ -274,7 +279,7 @@ Quit Stream Deck, copy `dist/com.mati.agenticious.sdPlugin` into
 port (`GET /presets`, `POST /summon/<preset-id>` on 47821, or `AGENTICIOUS_PORT`); the app ignores those requests
 when a browser sends them for a web page. It needs Stream Deck 6.5 or later.
 
-**Customize → Skills** browses `SKILL.md` files from personal `.agents/skills`, `.codex/skills` (respecting `CODEX_HOME`),
+**Settings → Skills** browses `SKILL.md` files from personal `.agents/skills`, `.codex/skills` (respecting `CODEX_HOME`),
 `.claude/skills`, `/etc/codex/skills`, project skill folders up to the repository root, and Codex/Claude plugin
 caches. Add other locations with **Search folders**. Symlinked folders are followed and identical files are
 shown once. Cached plugins are labeled as such: a cached skill does not mean its plugin or tools are enabled.
@@ -287,7 +292,7 @@ Use **Choose skills** in a task or preset to attach skills. Agenticious asks the
 absolute paths and resolve supporting resources from their skill folders. Missing or unreadable selected files
 prevent launch with an error; attaching a skill does not install its tools or enable its plugin.
 
-For UI inspection, `--settings`, `--skills`, `--onboarding` (the welcome guide), `--new-agent [preset-id]`, and `--summon-panel [preset-id]` (the
+For UI inspection, `--settings`, `--skills`, `--preferences`, `--updates`, `--onboarding` (the welcome guide), `--new-agent [preset-id]`, and `--summon-panel [preset-id]` (the
 floating window, saved as `Summon agent.png`) can be combined with `--snapshot-dir /tmp/agenticious-shots`. Run configuration and skill tests with `swift test`.
 
 ## Next steps
@@ -304,13 +309,13 @@ The top bar shows Codex model-specific quota availability (such as **GPT-6 Astra
 
 Below the Agenticious name at the top of the sidebar, **Agents** counts tasks outside history, **Working** counts starting or actively working agents, and **Needs you** counts agents blocked on your input or approval, including those showing **Permission required**. Waiting and idle processes do not count as working.
 
-**Customize** keeps task presets, skills, and preferences together while the agent sidebar stays visible; **Back to queue** returns to the agent overview. Preferences are split into sections: **General** (default worktree behavior, where the Summon window opens), **Coding agents** (which agents you use), **Appearance** (text size, sidebar branch names), **Notifications**, and **Background refresh** (how often provider connections, usage limits and new models are checked). The macOS menu bar shows a monochrome “A” with a spark, with a count only when agents need your attention.
+**Settings** keeps task presets, skills, preferences and updates together while the agent sidebar stays visible; **Back to queue** returns to the agent overview. Preferences are split into sections: **General** (default worktree behavior, where the Summon window opens), **Coding agents** (which agents you use), **Appearance** (text size, sidebar branch names), **Notifications**, and **Background refresh** (how often provider connections, usage limits and new models are checked). **Updates** shows the version you have, with **Check for Updates…** and whether updates are checked for, downloaded in the background, and installed once no agent is working. The macOS menu bar shows a monochrome “A” with a spark, with a count only when agents need your attention.
 
 Every agent has an **Archive** button beside its status and step count, plus an archive action in its right-click menu. Archiving stops its process, descendants, and owned terminal process group (escalating to kill if needed), releases the terminal, removes its per-session launch configuration, and attempts to remove its worktree. Known leftover provider processes are identified by this session's exact launch markers after a restart. **Mark as finished** uses the same cleanup. History and Git branches are preserved; worktrees with uncommitted changes or another queued agent are kept, with a warning. The main checkout and shared scratch folder are never removed. Archived activity is read once without background polling. Use the Archive button or **Retry archive cleanup** to retry worktree cleanup on older finished tasks.
 
 ### Text size
 
-**Customize → Preferences → Appearance → Text size** scales the app's text from 100% to 150% in steps of 10%, and applies as you choose: the main window with its sheets and popovers, the menu bar panel, the floating Summon window, reply boxes, and the embedded terminal, which reflows to the new size. **View → Make Text Bigger** (**⌘+**, or **⌘=** without Shift), **Make Text Smaller** (**⌘−**), and **Actual Size** (**⌘0**) do the same from the keyboard while the main window is in front. Symbols set in text grow with it, and a box that holds text grows where the text would otherwise be cut off; spacing, corner radii, and decorative sizes stay as they are. Menus, alerts, tooltips, segmented controls, and the menu bar itself are drawn by macOS and keep the system's size.
+**Settings → Preferences → Appearance → Text size** scales the app's text from 100% to 150% in steps of 10%, and applies as you choose: the main window with its sheets and popovers, the menu bar panel, the floating Summon window, reply boxes, and the embedded terminal, which reflows to the new size. **View → Make Text Bigger** (**⌘+**, or **⌘=** without Shift), **Make Text Smaller** (**⌘−**), and **Actual Size** (**⌘0**) do the same from the keyboard while the main window is in front. Symbols set in text grow with it, and a box that holds text grows where the text would otherwise be cut off; spacing, corner radii, and decorative sizes stay as they are. Menus, alerts, tooltips, segmented controls, and the menu bar itself are drawn by macOS and keep the system's size.
 
 macOS apps do not follow a system-wide text size on their own, so this is the app's own setting. It is stored as `textScale`: launching with `-textScale 1.3` tries a size for one run without saving it; choosing a size in the app during that run takes over from the argument and is saved.
 
@@ -322,7 +327,7 @@ shows the `npm install -g` command, and for one it finds, the command to sign in
 folder, choose whether new agents get their own worktree, and keep or drop each starter preset. **Skip for now**
 closes it and keeps your agent and preset choices as they were.
 
-Change the choice later in **Customize → Preferences → Coding agents**, where **Show welcome guide** opens the guide
+Change the choice later in **Settings → Preferences → Coding agents**, where **Show welcome guide** opens the guide
 again. The Summon sheet, the Providers page and button, provider checks, and the usage limits in the top bar and menu bar show only
 the agents turned on there; at least one stays on. Until you choose, both are on, as before.
 

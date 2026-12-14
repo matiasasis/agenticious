@@ -49,7 +49,7 @@ struct TaskTemplate: Codable, Identifiable, Equatable {
 
     static var custom: TaskTemplate { defaults.first { $0.isCustom }! }
     /// Built in rather than a preset: a conversation that goes on until you end it, so it isn't in the presets file
-    /// and Customize can't change or delete it.
+    /// and Settings can't change or delete it.
     static let chat = TaskTemplate(
         id: "chat", name: "Chat", summary: "Talk it through until you have what you need, then end the chat.",
         symbol: "bubble.left.and.bubble.right", titlePattern: "Chat: {{input}}",
