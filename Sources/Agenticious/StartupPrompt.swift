@@ -82,7 +82,7 @@ enum StartupPromptInterpreter {
         let previous = session.startupPrompt
         let ownsAttention = previous.map { session.status == .needsYou($0.reason) } ?? false
         guard session.isRunning, !session.isArchiving, !session.isMarkedFinished,
-              ownsAttention || canInterrupt(session.status, for: prompt) else {
+              ownsAttention || session.isComposingFollowUp || canInterrupt(session.status, for: prompt) else {
             if previous != nil { session.startupPrompt = nil }
             return
         }

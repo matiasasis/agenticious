@@ -15,6 +15,7 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 
 ### Coming in the next release
 
+- **Continue a completed task** in the same conversation before marking it as finished.
 - **Claude Code and Codex updates, like the app's**: Agenticious checks them every 6 hours, also in the background. A
   new version shows a card in the sidebar with **Update** and **Later**, and a notification that opens
   **Settings → Updates**.
@@ -100,6 +101,8 @@ A native macOS dashboard for running many coding agents (Claude Code and Codex) 
 - **"Needs you" and "Permission required" float to the top** with the reason. You also get a dock badge, a sound and a menu-bar counter.
 - **Approve in place**: when Claude asks to run a command or change a file, the request is pinned at the top of
   Activity with **Allow** and **Deny**. Its own menu stays usable in the terminal.
+- **Follow up on a Done task** with **Continue** beside **Mark as finished**. The reply box opens in Activity.
+  **Send** gives the agent your next message. **Cancel** keeps your draft and leaves the task complete.
 - **Images in replies**: paste a screenshot or copied image into Activity, then send it on its own or with a question.
 - **Software updates**: check Agenticious, Claude Code and Codex in Settings → Updates. The globe shows how many updates are available.
 - **The real terminal** is one click away. Each agent runs in an embedded terminal (SwiftTerm) that keeps running when you close its window.
@@ -316,6 +319,10 @@ floating window, saved as `Summon agent.png`) can be combined with `--snapshot-d
 - Codex approval prompts don't trigger a hook yet, so they only show up if the agent calls `need_human`
 
 ### Navigation and menu bar
+
+When a task shows **Done**, choose **Continue** on its card or at the bottom of the task to ask a follow-up.
+If the agent has stopped, Agenticious reopens the saved conversation when its ID and working folder are still available.
+The original task stays complete until you send a message.
 
 The sidebar shows active agents grouped by workspace. **History** below the workspace list opens archived agents, newest first, with 20 results per page. Search by task, workspace, branch, or provider; opening an agent and returning to History preserves your search and page. Tasks stay in **Queue** regardless of their status. Use **Mark as finished** at the bottom of an agent view to stop it, clean up its resources, and move its history to **History**. **Move to Queue** restores the saved task to the list; it does not recreate a removed worktree. Resume is available only while its working directory still exists. Existing completed tasks return to Queue when upgrading to this manual behavior. Each card uses its status color for its background tint and border, with a stronger border for the selected sidebar card. Each card shows its provider, status, task, and completed steps; select a card to return to its terminal, or right-click for session actions. Use the folder button beside **Workspaces** to add a workspace: **Open a folder** adds one you already have, and **Create a new one** makes a fresh folder for a topic (see **Workspaces that remember** below).
 

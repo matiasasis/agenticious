@@ -278,6 +278,16 @@ private struct ProjectHeader: View {
     }
 }
 
+struct ContinueTaskButton: View {
+    @EnvironmentObject private var store: SessionStore
+    let session: AgentSession
+
+    var body: some View {
+        Button("Continue", systemImage: "text.bubble") { store.continueTask(session) }
+            .help("Ask a follow-up in the same conversation.")
+    }
+}
+
 private struct SessionRow: View {
     @EnvironmentObject private var store: SessionStore
     @ObservedObject var session: AgentSession
@@ -293,28 +303,15 @@ private struct SessionRow: View {
             .buttonStyle(.plain)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             if hasActions || branch != nil {
-                // The branch and the card's buttons share one line, so the card is a line shorter.
-                HStack(spacing: 8) {
-                    if let branch {
-                        Button { store.selection = .session(session.id) } label: {
-                            BranchLabel(worktree: branch, isRemoved: session.worktreeRemoved).lineLimit(1).truncationMode(.middle)
-                        }
-                        .buttonStyle(.plain)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        branchButton.frame(idealWidth: 80, maxWidth: .infinity, alignment: .leading)
+                        rowActions
                     }
-                    Spacer(minLength: 0)
-                    if session.showsResumeAction {
-                        Button("Resume", systemImage: "play.fill") { store.resume(session) }
-                            .buttonStyle(PillButtonStyle(tint: AgenticiousStyle.lime))
-                            .disabled(!session.canResume)
-                            .help("Reopen this conversation and continue unfinished work.")
-                    }
-                    if session.isMarkedFinished || session.canMarkFinished {
-                        Button(session.archiveActionTitle, systemImage: session.archiveActionSymbol) {
-                            store.markFinished(session, finished: !session.isMarkedFinished)
-                        }
-                        .buttonStyle(PillButtonStyle(tint: AgenticiousStyle.lime))
-                        .disabled(session.isArchiving)
-                        .help("Keep history and clean up resources. Worktrees with uncommitted changes are preserved.")
+                    VStack(alignment: .leading, spacing: 7) {
+                        branchButton
+                        HStack(spacing: 8) { rowActions }
+                            .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                 }
             }
@@ -328,6 +325,38 @@ private struct SessionRow: View {
         .contentShape(RoundedRectangle(cornerRadius: 12))
         .onHover { isHovered = $0 }
         .help(session.task)
+    }
+
+    @ViewBuilder
+    private var branchButton: some View {
+        if let branch {
+            Button { store.selection = .session(session.id) } label: {
+                BranchLabel(worktree: branch, isRemoved: session.worktreeRemoved).truncationMode(.middle)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    @ViewBuilder
+    private var rowActions: some View {
+        if session.showsResumeAction {
+            Button("Resume", systemImage: "play.fill") { store.resume(session) }
+                .buttonStyle(PillButtonStyle(tint: AgenticiousStyle.lime))
+                .disabled(!session.canResume)
+                .help("Reopen this conversation and continue unfinished work.")
+        }
+        if session.canContinue {
+            ContinueTaskButton(session: session)
+                .buttonStyle(PillButtonStyle(tint: AgenticiousStyle.violet))
+        }
+        if session.isMarkedFinished || session.canMarkFinished {
+            Button(session.archiveActionTitle, systemImage: session.archiveActionSymbol) {
+                store.markFinished(session, finished: !session.isMarkedFinished)
+            }
+            .buttonStyle(PillButtonStyle(tint: AgenticiousStyle.lime))
+            .disabled(session.isArchiving)
+            .help("Keep history and clean up resources. Worktrees with uncommitted changes are preserved.")
+        }
     }
 
     private var hasActions: Bool { session.showsResumeAction || session.isMarkedFinished || session.canMarkFinished }

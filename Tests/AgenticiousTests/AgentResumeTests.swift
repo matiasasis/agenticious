@@ -126,6 +126,96 @@ final class AgentResumeTests: XCTestCase {
     }
 
     @MainActor
+    func testContinueKeepsTheResultUntilTheFollowUpReachesTheSameTerminal() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = SessionStore(databaseURL: folder.appendingPathComponent("test.sqlite"), port: 0)
+        let session = AgentSession(task: "Update the search", agent: .codex, project: .none, directory: folder)
+        let terminal = AgentTerminalView(frame: .init(x: 0, y: 0, width: 600, height: 200))
+        let output = folder.appendingPathComponent("received")
+        terminal.startProcess(executable: "/usr/bin/tee", args: [output.path])
+        defer { terminal.terminate() }
+        session.terminalView = terminal
+        session.isRunning = true
+        session.chunks = [Chunk(id: 1, title: "Update search", status: .done)]
+        session.status = .done("Search updated")
+        XCTAssertFalse(session.canReplyInline)
+
+        store.continueTask(session)
+        XCTAssertEqual(store.selection, .session(session.id))
+        XCTAssertTrue(session.terminalView === terminal)
+        EventInterpreter.apply("codex-notify", ["thread-id": "search"], to: session)
+        XCTAssertTrue(session.canReplyInline)
+        XCTAssertFalse(session.canMarkFinished)
+        XCTAssertFalse(try store.reply(" ", to: session))
+        session.replyDraft = "How does it handle accents?"
+        session.isComposingFollowUp = false
+        XCTAssertEqual(session.status, .done("Search updated"))
+        XCTAssertTrue(session.canMarkFinished)
+        XCTAssertFalse(session.canReplyInline)
+
+        store.continueTask(session)
+        XCTAssertTrue(try store.reply(session.replyDraft, to: session))
+        XCTAssertEqual(session.status, .working)
+        XCTAssertFalse(session.canReplyInline)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.35))
+        XCTAssertEqual(try String(contentsOf: output, encoding: .utf8), "How does it handle accents?\n")
+        EventInterpreter.apply("mcp", ["tool": "finish", "args": ["summary": "Accents explained"]], to: session)
+        XCTAssertEqual(session.conversationID, "search")
+        XCTAssertTrue(session.allChunksDone)
+        XCTAssertTrue(session.canContinue)
+        XCTAssertTrue(session.canMarkFinished)
+    }
+
+    @MainActor
+    func testContinueRequiresAnAvailableConversationInTheQueue() {
+        let session = AgentSession(task: "Review", agent: .claude, project: .none, directory: URL(fileURLWithPath: "/tmp"))
+        session.status = .done(nil)
+        XCTAssertFalse(session.canContinue)
+        session.conversationID = UUID().uuidString
+        XCTAssertTrue(session.canContinue)
+        session.isMarkedFinished = true
+        XCTAssertFalse(session.canContinue)
+        session.isMarkedFinished = false
+        session.isArchiving = true
+        XCTAssertFalse(session.canContinue)
+        session.isArchiving = false
+        session.worktreeRemoved = true
+        XCTAssertFalse(session.canContinue)
+        session.worktreeRemoved = false
+        session.directory = session.directory.appendingPathComponent(UUID().uuidString)
+        XCTAssertFalse(session.canContinue)
+    }
+
+    @MainActor
+    func testContinueCannotSendIntoPermissionOrStartupPrompts() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = SessionStore(databaseURL: folder.appendingPathComponent("test.sqlite"), port: 0)
+        let session = AgentSession(task: "Review", agent: .codex, project: .none, directory: folder)
+        session.status = .done(nil)
+        session.isRunning = true
+        let terminal = AgentTerminalView(frame: .init(x: 0, y: 0, width: 700, height: 250))
+        session.terminalView = terminal
+        session.isAwaitingPermission = true
+        XCTAssertFalse(session.canContinue)
+        session.isAwaitingPermission = false
+        store.continueTask(session)
+        let prompt = "Folder access  Trust this folder?  1. Trust and continue  2. Quit"
+        terminal.getTerminal().feed(buffer: Array(prompt.utf8)[...])
+        XCTAssertFalse(try store.reply("Follow up", to: session))
+        XCTAssertEqual(session.startupPrompt, .folderTrust(.codex))
+        XCTAssertFalse(session.canReplyInline)
+        XCTAssertFalse(session.isComposingFollowUp)
+        StartupPromptInterpreter.apply(nil, to: session)
+        XCTAssertTrue(session.canContinue)
+        store.continueTask(session)
+        session.recordExit(1)
+        XCTAssertFalse(session.isComposingFollowUp)
+        XCTAssertTrue(session.canMarkFinished)
+    }
+
+    @MainActor
     func testCompletedTasksDoNotOfferResume() {
         let session = AgentSession(task: "Complete", agent: .claude, project: .none, directory: URL(fileURLWithPath: "/tmp"))
         session.status = .done("Task complete")
