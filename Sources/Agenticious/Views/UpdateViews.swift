@@ -49,6 +49,35 @@ struct UpdateReadyCard: View {
     }
 }
 
+/// In the sidebar, under the app's own update card: a new Claude Code or Codex, with Update and Later.
+struct ProviderUpdateCards: View {
+    @EnvironmentObject private var updates: UpdateCenter
+
+    var body: some View {
+        ForEach(updates.pending, id: \.installation.agent) { release in
+            let agent = release.installation.agent
+            VStack(alignment: .leading, spacing: 10) {
+                Label("\(agent.displayName) \(release.latest) is available", systemImage: "arrow.down.circle.fill")
+                    .scaledFont(.callout.weight(.semibold))
+                    .foregroundStyle(AgenticiousStyle.lime)
+                Text(updates.errors[agent] ?? "You have \(release.installation.version). Agents you start after updating use the new version.")
+                    .scaledFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    ProviderUpdateButton(release: release)
+                    Button("Later") { updates.postpone(release) }
+                        .buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
+                        .disabled(updates.installing == agent)
+                        .help("Hide this until a newer version comes out. Settings → Updates still lists it.")
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(AgenticiousStyle.lime.opacity(0.35)))
+        }
+    }
+}
+
 struct UpdatesView: View {
     @EnvironmentObject private var updates: UpdateCenter
     @EnvironmentObject private var updater: AppUpdater
@@ -100,7 +129,7 @@ struct UpdatesView: View {
                         updater.automaticallyChecks = $0
                         if $0 { Task { await updates.checkIfDue() } }
                     })
-                    Text("Agenticious asks before installing a provider update. New agents use the updated version.")
+                    Text("Checks Agenticious, Claude Code and Codex \(BackgroundCheck.label(for: updates.interval).lowercased()), also while Agenticious is in the background, and tells you when there's a new version. Claude Code and Codex update only when you choose Update; agents you start afterwards use the new version.")
                         .scaledFont(.caption).foregroundStyle(.secondary)
                     if updater.isAvailable {
                         Divider()

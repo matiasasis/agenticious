@@ -14,9 +14,20 @@ final class UpdateCenter: ObservableObject {
     private var agents = AgentKind.allCases
     private var checkID = UUID()
     private var observation: AnyCancellable?
+    /// Versions put off with Later, in the sidebar or Summon: "codex 0.178.0". A newer version asks again.
+    @Published private(set) var postponed: Set<String>
     private let check: (AgentKind, String) async throws -> ProviderRelease
     private let apply: (ProviderRelease, String) async throws -> ProviderInstallation
+    private let defaults: UserDefaults
+    /// Versions already announced, so each new version is announced once, across launches.
+    private var announced: Set<String>
+    private var timer: Timer?
     var onInstall: () -> Void = {}
+    /// Hears a version a scheduled check found for the first time, to tell the human.
+    var onAvailable: (ProviderRelease) -> Void = { _ in }
+
+    static let postponedKey = "postponedProviderUpdates"
+    static let announcedKey = "announcedProviderUpdates"
 
     init(app: AppUpdater? = nil,
          check: @escaping (AgentKind, String) async throws -> ProviderRelease = ProviderRelease.check,
@@ -25,11 +36,41 @@ final class UpdateCenter: ObservableObject {
                  try release.installation.install(in: directory)
                  return try ProviderInstallation.detect(release.installation.agent, in: directory)
              }.value
-         }) {
+         },
+         defaults: UserDefaults = .standard) {
         self.app = app ?? AppUpdater()
         self.check = check
         self.apply = apply
+        self.defaults = defaults
+        postponed = Set(defaults.stringArray(forKey: Self.postponedKey) ?? [])
+        announced = Set(defaults.stringArray(forKey: Self.announcedKey) ?? [])
         observation = self.app.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+    }
+
+    /// Agenticious's own schedule, so Claude Code and Codex are checked as often as the app.
+    var interval: TimeInterval { app.checkInterval }
+
+    /// Updates to offer in the sidebar: available, and not put off with Later.
+    var pending: [ProviderRelease] {
+        agents.compactMap { releases[$0] }.filter { $0.available && !isPostponed($0) }
+    }
+
+    private static func key(_ release: ProviderRelease) -> String { release.installation.agent.rawValue + " " + release.latest }
+
+    func isPostponed(_ release: ProviderRelease) -> Bool { postponed.contains(Self.key(release)) }
+
+    func postpone(_ release: ProviderRelease) {
+        postponed.insert(Self.key(release))
+        defaults.set(Array(postponed).sorted(), forKey: Self.postponedKey)
+    }
+
+    /// Checks on the app's schedule whether or not Agenticious is in front, as Sparkle does for the app itself.
+    func start() {
+        guard timer == nil else { return }
+        timer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
+            Task { @MainActor in await self?.checkIfDue() }
+        }
+        Task { await checkIfDue() }
     }
 
     var count: Int { releases.values.filter(\.available).count + (app.availableVersion == nil ? 0 : 1) }
@@ -60,12 +101,14 @@ final class UpdateCenter: ObservableObject {
         Task { await checkProviders() }
     }
 
-    func checkIfDue() async {
-        guard app.automaticallyChecks, BackgroundCheck.updates.isDue(lastChecked: lastChecked) else { return }
-        await checkProviders()
+    func checkIfDue(now: Date = Date()) async {
+        guard app.automaticallyChecks else { return }
+        if let lastChecked, now.timeIntervalSince(lastChecked) < interval { return }
+        await checkProviders(announcing: true)
     }
 
-    func checkProviders() async {
+    /// Announces new versions only when asked: a check you started shows its results in front of you.
+    func checkProviders(announcing: Bool = false) async {
         guard !checking, installing == nil else { return }
         let id = UUID()
         checkID = id
@@ -84,6 +127,12 @@ final class UpdateCenter: ObservableObject {
         }
         lastChecked = Date()
         checking = false
+        for agent in agents {
+            guard let release = releases[agent], release.available, !announced.contains(Self.key(release)) else { continue }
+            announced.insert(Self.key(release))
+            defaults.set(Array(announced).sorted(), forKey: Self.announcedKey)
+            if announcing && !isPostponed(release) { onAvailable(release) }
+        }
     }
 
     func install(_ release: ProviderRelease, in folder: String) async {

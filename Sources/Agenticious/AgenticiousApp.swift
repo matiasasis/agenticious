@@ -115,7 +115,16 @@ private struct NotificationNavigation: ViewModifier {
     @Environment(\.openWindow) private var openWindow
 
     func body(content: Content) -> some View {
-        content.onReceive(notifications.$requestedSession) { id in
+        content.onReceive(notifications.$requestedUpdates) { requested in
+            guard requested else { return }
+            Task { @MainActor in
+                store.selection = .updates
+                openWindow(id: "main")
+                NSApp.activate(ignoringOtherApps: true)
+                notifications.requestedUpdates = false
+            }
+        }
+        .onReceive(notifications.$requestedSession) { id in
             guard let id else { return }
             Task { @MainActor in
                 if store.session(id) != nil { store.selection = .session(id) }

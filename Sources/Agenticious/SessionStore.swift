@@ -122,9 +122,6 @@ final class SessionStore: ObservableObject {
         backgroundRefresh = BackgroundRefresh(jobs: [
             .init(check: .providers, lastChecked: { diagnostics.lastChecked }, run: { Task { await diagnostics.refresh() } }),
             .init(check: .usage, lastChecked: { usage.lastChecked }, run: usage.refresh),
-            .init(check: .updates, lastChecked: { [updates] in updates.lastChecked }, run: { [updates] in
-                if registersHotkeys { Task { await updates.checkIfDue() } }
-            }),
             .init(check: .models, lastChecked: { modelNews.lastChecked }, run: { modelNews.check() }),
         ])
         if registersHotkeys {
@@ -133,9 +130,14 @@ final class SessionStore: ObservableObject {
             updater.isBusy = { [weak self] in self?.blocksUpdateRestart ?? true }
             updater.onReady = { [notifications] version in
                 notifications.announce("Agenticious \(version) is ready. It installs when no agent is working, or on Restart now.",
-                                       id: "update.\(version)")
+                                       id: "update.\(version)", opensUpdates: true)
             }
             updater.start()
+            updates.onAvailable = { [notifications] release in
+                notifications.announce("\(release.installation.agent.displayName) \(release.latest) is available. Open Agenticious to update it.",
+                                       id: "update.\(release.installation.agent.rawValue).\(release.latest)", opensUpdates: true)
+            }
+            updates.start()
         }
     }
 

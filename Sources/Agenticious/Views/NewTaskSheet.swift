@@ -9,7 +9,6 @@ struct NewTaskSheet: View {
     @EnvironmentObject private var clients: AgentClients
     @EnvironmentObject private var modelNews: ModelNews
     @EnvironmentObject private var updates: UpdateCenter
-    @State private var postponed: [AgentKind: ProviderRelease] = [:]
     @Environment(\.dismiss) private var dismiss
     @Environment(\.textScale) private var textScale
 
@@ -284,14 +283,14 @@ struct NewTaskSheet: View {
                 if mayBeRefused && !release.available {
                     Text("\(modelValue.name) may need a newer \(agent.displayName) than \(release.installation.version), and there's no newer one for your installation yet. Default always works.")
                         .scaledFont(.callout).fixedSize(horizontal: false, vertical: true)
-                } else if release.available, mayBeRefused || postponed[agent] != release {
+                } else if release.available, mayBeRefused || !updates.isPostponed(release) {
                     HStack {
                         Text(updates.errors[agent] ?? (mayBeRefused
                             ? "\(modelValue.name) may need a newer \(agent.displayName) than \(release.installation.version). Update to \(release.latest) first (recommended)."
                             : "\(agent.displayName) \(release.latest) is available."))
                             .scaledFont(.callout).fixedSize(horizontal: false, vertical: true)
                         Spacer()
-                        if !mayBeRefused { Button("Later") { postponed[agent] = release }.buttonStyle(.plain) }
+                        if !mayBeRefused { Button("Later") { updates.postpone(release) }.buttonStyle(.plain) }
                         ProviderUpdateButton(release: release)
                     }
                 }
