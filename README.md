@@ -13,10 +13,12 @@ If macOS blocks the first launch and you trust the download, try opening it once
 **System Settings → Privacy & Security → Open Anyway** and confirm.
 See [Apple's instructions](https://support.apple.com/en-us/102445). Organization policies may prevent this override.
 
-### Coming in the next release
+### What's new in 1.4.1
 
 - **Settings**: the button at the bottom of the sidebar is now called **Settings**, and **Updates** has a tab of its
   own beside **Task presets**, **Skills** and **Preferences**.
+- **Icons for Swift packages**: a Swift package project shows the app icon kept with its code, such as
+  `BundleIcon.png` or `AppIcon.png`.
 
 ### What's new in 1.4.0
 
@@ -30,7 +32,7 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
   (**Opus 5.5**, **Sol 6.2**), for Claude Code and Codex alike. **Use a different version…** lists every version.
 - **New models, announced**: when Claude Code or Codex adds a model, a pop-up says so, with **Use it** to summon an
   agent on it, and the model is marked **NEW** in the model list.
-- **Project icons**: projects show their own icon (including app icons from Swift packages) and the
+- **Project icons**: projects show their own icon (a favicon, app icon or logo, the most recently changed one) and the
   repository's owner. Projects without one, and **No project**, show a matching tile.
 - **A tidier sidebar**: larger project names, a **+ Agent** button on each project with an easier-to-read tooltip, and
   shorter agent cards.
