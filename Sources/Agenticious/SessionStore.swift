@@ -6,6 +6,7 @@ enum Selection: Hashable {
     case overview
     case history
     case settings
+    case shortcuts
     case preferences
     case skills
     case updates

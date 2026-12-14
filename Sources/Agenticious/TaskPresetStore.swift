@@ -21,9 +21,11 @@ final class TaskPresetStore: ObservableObject {
         }
         do {
             // Chat was a preset until it was built in again; a copy left in a saved file is dropped.
-            let saved = try JSONDecoder().decode([TaskTemplate].self, from: Data(contentsOf: url)).filter { !$0.isChat }
+            let data = try Data(contentsOf: url)
+            let saved = try JSONDecoder().decode([TaskTemplate].self, from: data).filter { !$0.isChat }
             try validate(saved)
             presets = saved
+            try shortcutFile.importLegacyPresets(data)
         } catch {
             loadError = "Could not load presets: \(error.localizedDescription). Your saved file has been preserved."
         }
@@ -32,6 +34,10 @@ final class TaskPresetStore: ObservableObject {
     nonisolated static var defaultURL: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Agenticious/task-presets.json")
+    }
+
+    var shortcutFile: ShortcutFile {
+        ShortcutFile(url: url.deletingLastPathComponent().appendingPathComponent("shortcuts.json"))
     }
 
     func preset(id: String) -> TaskTemplate {

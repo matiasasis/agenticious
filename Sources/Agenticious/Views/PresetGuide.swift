@@ -27,7 +27,7 @@ struct PresetGuide: View {
                     }
                 }
             }
-            Text("Tip: give a preset a keyboard shortcut to start it from any app. Editing a preset only changes agents you start afterwards.")
+            Text("In Settings → Shortcuts, pair a preset with a project and an agent to open it from any app. Editing a preset only changes agents you start afterwards.")
                 .scaledFont(.caption).foregroundStyle(AgenticiousStyle.violet)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

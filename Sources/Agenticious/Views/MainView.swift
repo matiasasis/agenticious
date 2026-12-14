@@ -23,7 +23,10 @@ struct MainView: View {
         }
         .tint(AgenticiousStyle.lime)
         .preferredColorScheme(.dark)
-        .sheet(item: $store.composer) { NewTaskSheet(project: $0.project, template: $0.template, projectIsFixed: $0.isProjectFixed) }
+        .sheet(item: $store.composer) {
+            NewTaskSheet(target: SummonTarget(project: $0.project, presetID: $0.template?.id),
+                         lastProject: store.lastUsedProject, projectIsFixed: $0.isProjectFixed)
+        }
         // Its own view, so the two sheets don't share one presentation slot.
         .background { Color.clear.sheet(isPresented: $clients.isShowingOnboarding) { OnboardingSheet() } }
         .background { Color.clear.sheet(isPresented: showsModelNews) { ModelNewsSheet() } }
@@ -47,7 +50,7 @@ struct MainView: View {
             HistoryView()
         } else if store.selection == .providers {
             ProvidersView()
-        } else if [.settings, .skills, .preferences, .updates].contains(store.selection) {
+        } else if [.settings, .shortcuts, .skills, .preferences, .updates].contains(store.selection) {
             SettingsView()
         } else if let session = store.selectedSession {
             VStack(spacing: 0) {

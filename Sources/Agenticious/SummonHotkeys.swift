@@ -1,37 +1,64 @@
 import AppKit
 import Combine
 
-/// Keeps the system-wide shortcuts in step with the presets, and opens the floating Summon window when one is pressed.
 @MainActor
 final class SummonHotkeys: ObservableObject {
-    /// Why a preset's shortcut isn't working, by preset id; shown on its card in Settings → Task presets.
-    @Published private(set) var problems: [String: String] = [:]
-    /// Nothing is registered while a shortcut is being recorded, so pressing one already in use records it instead of firing it.
+    @Published private(set) var shortcuts: [SummonShortcut] = []
+    @Published private(set) var problems: [UUID: String] = [:]
+    @Published private(set) var loadError: String?
     var isRecording = false { didSet { if isRecording != oldValue { register() } } }
 
     private let center = HotkeyCenter()
     private let panel = SummonPanelController()
-    private var plan = HotkeyPlan(presets: [])
+    private var plan = HotkeyPlan(shortcuts: [], presets: [], projects: [], agents: [])
     private var subscriptions: Set<AnyCancellable> = []
     private weak var store: SessionStore?
 
-    /// Only the app's store calls this: one built in a test reads the same presets file, and must not take over the user's keys.
     func start(_ store: SessionStore) {
         guard self.store == nil else { return }
         self.store = store
+        do { shortcuts = try store.presets.shortcutFile.load() }
+        catch { loadError = "Could not load shortcuts. Your saved file has been preserved. \(error.localizedDescription)" }
         center.onPress = { [weak self] in self?.pressed($0) }
-        // Saving, deleting and reordering all republish the presets; the sink also gets the ones loaded at launch.
-        store.presets.$presets.sink { [weak self] presets in
-            self?.plan = HotkeyPlan(presets: presets)
-            self?.register()
-        }.store(in: &subscriptions)
-        // macOS drops them with the process anyway; this leaves none behind while the app shuts down.
+        Publishers.CombineLatest4($shortcuts, store.presets.$presets, store.$favorites, store.clients.$enabled)
+            .sink { [weak self] shortcuts, presets, projects, agents in
+                self?.plan = HotkeyPlan(shortcuts: shortcuts, presets: presets + [.chat], projects: projects, agents: agents)
+                self?.register()
+            }.store(in: &subscriptions)
         NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)
             .sink { [weak self] _ in self?.center.unregisterAll() }.store(in: &subscriptions)
     }
 
+    func problem(editing shortcut: SummonShortcut) -> String? {
+        guard let store else { return nil }
+        return HotkeyPlan(shortcuts: shortcuts.filter { $0.id != shortcut.id } + [shortcut],
+                          presets: store.presets.allPresets, projects: store.favorites, agents: store.clients.enabled)
+            .problems[shortcut.id]
+    }
+
+    func save(_ shortcut: SummonShortcut) throws {
+        if let problem = problem(editing: shortcut) { throw ConfigurationError(problem) }
+        var updated = shortcuts
+        if let index = updated.firstIndex(where: { $0.id == shortcut.id }) { updated[index] = shortcut }
+        else { updated.append(shortcut) }
+        try persist(updated)
+    }
+
+    func remove(_ shortcut: SummonShortcut) throws {
+        try persist(shortcuts.filter { $0.id != shortcut.id })
+    }
+
+    private func persist(_ updated: [SummonShortcut]) throws {
+        if let loadError { throw ConfigurationError(loadError) }
+        guard let store else { throw ConfigurationError("Shortcuts are unavailable.") }
+        try store.presets.shortcutFile.save(updated)
+        shortcuts = updated
+    }
+
     @discardableResult
-    func show(presetID: String, in store: SessionStore) -> Bool { panel.show(presetID: presetID, store: store) }
+    func show(presetID: String, in store: SessionStore) -> Bool {
+        panel.show(SummonTarget(presetID: presetID), store: store)
+    }
 
     var isPanelOpen: Bool { panel.isOpen }
 
@@ -39,13 +66,13 @@ final class SummonHotkeys: ObservableObject {
         var problems = plan.problems
         let refused = center.register(isRecording ? [] : plan.bindings.map(\.hotkey))
         for binding in plan.bindings where refused.contains(where: binding.hotkey.matches) {
-            problems[binding.presetID] = "macOS wouldn't register \(binding.hotkey.display). Try another shortcut."
+            problems[binding.id] = "macOS wouldn't register \(binding.hotkey.display). Try another shortcut."
         }
         if problems != self.problems { self.problems = problems }
     }
 
     private func pressed(_ hotkey: Hotkey) {
         guard let store, let binding = plan.bindings.first(where: { $0.hotkey.matches(hotkey) }) else { return }
-        show(presetID: binding.presetID, in: store)
+        panel.show(binding.target, store: store)
     }
 }
