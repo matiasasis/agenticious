@@ -221,18 +221,43 @@ private struct PresetEditorSheet: View {
 
     private var sessionMode: some View {
         card("Session mode", symbol: "clock") {
-            HStack(spacing: 16) {
-                Picker("Session mode", selection: $draft.sessionMode) {
-                    Text("Task").tag(SessionMode.task as SessionMode?)
-                    Text("Ongoing").tag(SessionMode.ongoing as SessionMode?)
-                }
-                .labelsHidden().pickerStyle(.segmented).fixedSize()
-                Text(draft.isOngoing
-                     ? "The agent waits for your next message after each reply. You decide when to end the session."
-                     : "The agent plans the steps, shows progress and marks the task done when it finishes.")
-                    .scaledFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 12) {
+                modeOption(.task, title: "Task", symbol: "checklist",
+                           detail: "Give the agent a specific goal, like fixing a bug or reviewing a pull request. It shows you its plan, tracks progress and marks the task done when it finishes.")
+                modeOption(.ongoing, title: "Ongoing", symbol: "infinity",
+                           detail: "Talk through an idea, try a prototype or refine a feature together. After each reply, the agent waits for your next message. You decide when to end the session.")
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private func modeOption(_ mode: SessionMode, title: String, symbol: String, detail: String) -> some View {
+        let selected = draft.sessionMode == mode
+        let shape = RoundedRectangle(cornerRadius: 12)
+        return Button { draft.sessionMode = mode } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Label(title, systemImage: symbol).scaledFont(.headline)
+                    Spacer()
+                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(selected ? AgenticiousStyle.lime : Color.primary)
+                Text(detail)
+                    .scaledFont(.callout).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(14)
+            .background(selected ? AgenticiousStyle.lime.opacity(0.08) : AgenticiousStyle.ink, in: shape)
+            .overlay(shape.stroke(selected ? AgenticiousStyle.lime : AgenticiousStyle.violet.opacity(0.3)))
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityHint(detail)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private var summonForm: some View {
