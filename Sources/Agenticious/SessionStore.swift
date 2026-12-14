@@ -73,7 +73,8 @@ final class SessionStore: ObservableObject {
     let promptHistory: PromptHistory
     let skillLocations = SkillLocations()
     let summon = SummonHotkeys()
-    let updater = AppUpdater()
+    let updates = UpdateCenter()
+    var updater: AppUpdater { updates.app }
     private var server: EventServer?
     /// Where the event server really listens, which differs from `port` only when a test asked for any free one.
     var listeningPort: UInt16? { server?.boundPort }
@@ -107,11 +108,23 @@ final class SessionStore: ObservableObject {
         usage.agents = { clients.enabled }
         diagnostics.agents = { clients.enabled }
         modelNews.agents = { clients.enabled }
+        updates.configure(project: lastUsedProject, agents: clients.enabled)
+        updates.onInstall = { modelNews.check() }
         // A newly enabled agent has no report yet.
-        agentChoice = clients.$enabled.dropFirst().removeDuplicates().sink { _ in Task { await diagnostics.refresh() } }
+        agentChoice = clients.$enabled.dropFirst().removeDuplicates().sink { [weak self] enabled in
+            guard let self else { return }
+            updates.configure(project: lastUsedProject, agents: enabled)
+            Task {
+                if registersHotkeys { await self.updates.checkIfDue() }
+                await diagnostics.refresh()
+            }
+        }
         backgroundRefresh = BackgroundRefresh(jobs: [
             .init(check: .providers, lastChecked: { diagnostics.lastChecked }, run: { Task { await diagnostics.refresh() } }),
             .init(check: .usage, lastChecked: { usage.lastChecked }, run: usage.refresh),
+            .init(check: .updates, lastChecked: { [updates] in updates.lastChecked }, run: { [updates] in
+                if registersHotkeys { Task { await updates.checkIfDue() } }
+            }),
             .init(check: .models, lastChecked: { modelNews.lastChecked }, run: { modelNews.check() }),
         ])
         if registersHotkeys {
@@ -129,7 +142,7 @@ final class SessionStore: ObservableObject {
     /// Restarting to update now would cut off work: an agent starting, working or running background work, the app
     /// busy with one (archiving), or a new task being written.
     var blocksUpdateRestart: Bool {
-        composer != nil || addingWorkspace != nil || summon.isPanelOpen || sessions.contains { session in
+        updates.installing != nil || composer != nil || addingWorkspace != nil || summon.isPanelOpen || sessions.contains { session in
             session.isArchiving || session.backgroundTask != nil
                 || (session.isRunning && [.starting, .working, .waiting].contains(session.presentedStatus))
         }

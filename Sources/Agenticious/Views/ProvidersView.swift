@@ -121,18 +121,41 @@ struct ProviderStatusButton: View {
     @EnvironmentObject private var store: SessionStore
     @EnvironmentObject private var clients: AgentClients
     @EnvironmentObject private var diagnostics: ProviderDiagnostics
+    @EnvironmentObject private var updates: UpdateCenter
 
     var body: some View {
         Button {
             showingStatus.toggle()
         } label: {
             Label(diagnostics.attentionCount > 0 ? "\(diagnostics.attentionCount) warnings" : "Providers",
-                  systemImage: diagnostics.attentionCount > 0 ? "exclamationmark.triangle.fill" : "network")
+                  systemImage: "network")
                 .foregroundStyle(diagnostics.attentionCount > 0 ? Color.orange : AgenticiousStyle.violet)
         }
-        .help("\(diagnostics.attentionCount) provider warnings · \(diagnostics.project.path ?? "Home folder")")
+        .overlay(alignment: .topTrailing) {
+            if updates.count > 0 {
+                Text(String(updates.count)).scaledFont(.system(size: 10, weight: .bold))
+                    .foregroundStyle(AgenticiousStyle.ink).padding(.horizontal, 4)
+                    .background(AgenticiousStyle.lime, in: Capsule())
+                    .offset(x: 5, y: -4).allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
+        .accessibilityValue("\(updates.countLabel), \(diagnostics.attentionCount) provider warnings")
+        .help("\(updates.countLabel) · \(diagnostics.attentionCount) provider warnings · \(diagnostics.project.path ?? "Home folder")")
         .popover(isPresented: $showingStatus) {
             VStack(alignment: .leading, spacing: 16) {
+                if updates.count > 0 {
+                    Button {
+                        showingStatus = false
+                        store.selection = .updates
+                    } label: {
+                        HStack {
+                            Label(updates.countLabel, systemImage: "arrow.down.circle").labelStyle(.titleAndIcon)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain).foregroundStyle(AgenticiousStyle.lime)
+                    Divider()
+                }
                 Text("Provider connections").scaledFont(.headline)
                 Text(diagnostics.project.name == "No project" ? "Home folder" : diagnostics.project.name)
                     .scaledFont(.caption).foregroundStyle(.secondary)
