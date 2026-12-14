@@ -126,6 +126,10 @@ private struct Sidebar: View {
             }.foregroundStyle(.secondary).padding(.horizontal, 4)
             ForEach(store.visibleProjectGroups) { group in
                 let isCollapsed = collapsed.contains(group.id)
+                // No project isn't a folder like the rest, so a line sets it apart.
+                if group.project == .none, store.visibleProjectGroups.count > 1 {
+                    Rectangle().fill(AgenticiousStyle.violet.opacity(0.18)).frame(height: 1).padding(.horizontal, 4)
+                }
                 VStack(spacing: 8) {
                     ProjectHeader(group: group, isCollapsed: isCollapsed) {
                         if isCollapsed { collapsed.remove(group.id) } else { collapsed.insert(group.id) }
@@ -225,6 +229,12 @@ private struct ProjectHeader: View {
                         ProjectSymbol(project: group.project, size: 20)
                             .scaledFont(.system(size: 15, weight: .semibold))
                         VStack(alignment: .leading, spacing: 1) {
+                            if group.project.path == nil {
+                                Text("IDEAS & QUESTIONS")
+                                    .scaledFont(.system(size: 9, weight: .bold, design: .monospaced))
+                                    .tracking(0.6)
+                                    .foregroundStyle(.secondary)
+                            }
                             ProjectOwner(project: group.project)
                             Text(group.project.name)
                                 .scaledFont(.system(size: 15, weight: .semibold))
