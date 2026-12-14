@@ -178,7 +178,7 @@ struct SessionDetailView: View {
     @ViewBuilder
     private var location: some View {
         if let worktree = session.worktree { BranchLabel(worktree: worktree, isRemoved: session.worktreeRemoved) }
-        Label(session.project.path ?? "No project", systemImage: session.project.symbol)
+        ProjectLabel(project: session.project, title: session.project.path ?? "No project")
             .scaledFont(.caption)
             .foregroundStyle(.secondary)
             .lineLimit(1)

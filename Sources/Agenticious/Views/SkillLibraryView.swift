@@ -262,7 +262,7 @@ struct SkillSelectionField: View {
     }
 }
 
-private struct SkillPickerSheet: View {
+struct SkillPickerSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var paths: [String]
     let project: Project

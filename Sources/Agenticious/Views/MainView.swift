@@ -5,6 +5,7 @@ import SwiftUI
 struct MainView: View {
     @EnvironmentObject private var store: SessionStore
     @EnvironmentObject private var clients: AgentClients
+    @EnvironmentObject private var modelNews: ModelNews
     @Environment(\.textScale) private var textScale
 
     var body: some View {
@@ -22,14 +23,22 @@ struct MainView: View {
         }
         .tint(AgenticiousStyle.lime)
         .preferredColorScheme(.dark)
-        .sheet(item: $store.composer) { NewTaskSheet(project: $0.project, template: $0.template) }
+        .sheet(item: $store.composer) { NewTaskSheet(project: $0.project, template: $0.template, projectIsFixed: $0.isProjectFixed) }
         // Its own view, so the two sheets don't share one presentation slot.
         .background { Color.clear.sheet(isPresented: $clients.isShowingOnboarding) { OnboardingSheet() } }
+        .background { Color.clear.sheet(isPresented: showsModelNews) { ModelNewsSheet() } }
+        .background { Color.clear.sheet(item: $store.addingWorkspace) { AddWorkspaceSheet(step: $0) } }
         .alert(store.alert ?? "", isPresented: Binding(get: { store.alert != nil }, set: { if !$0 { store.alert = nil } })) {
             Button("OK") {}
                 .tint(AgenticiousStyle.lime)
         }
         .onAppear(perform: launchFromCommandLine)
+    }
+
+    /// New models wait while the Summon window, Add workspace or the welcome guide is open, then show.
+    private var showsModelNews: Binding<Bool> {
+        Binding(get: { !modelNews.pending.isEmpty && store.composer == nil && store.addingWorkspace == nil && !clients.isShowingOnboarding },
+                set: { if !$0 { modelNews.pending = [] } })
     }
 
     @ViewBuilder
@@ -72,12 +81,14 @@ struct MainView: View {
         if options.showSkills { store.selection = .skills }
         if options.showProviders { store.selection = .providers }
         if options.showFinished { store.show(.finished) }
+        if let step = options.addWorkspaceStep { store.addingWorkspace = step }
         if let id = options.sessionToShow, store.session(id) != nil { store.selection = .session(id) }
         guard let task = options.task else { return }
 
         let project = options.directory.map { store.addFavorite($0) } ?? .none
+        let menu = ModelCatalog.menu(for: options.agent)
         let model = options.model.map { id in
-            ModelCatalog.models(for: options.agent).first { $0.id == id } ?? ModelChoice(id: id, name: id, efforts: [], defaultEffort: nil)
+            menu.launchChoice(menu.all.first { $0.id == id } ?? ModelChoice(id: id, name: id, efforts: [], defaultEffort: nil))
         }
         _ = try? store.launch(task: task, agent: options.agent, model: model, effort: options.effort, project: project)
     }
@@ -109,8 +120,9 @@ private struct Sidebar: View {
             HStack {
                 Text("WORKSPACES").scaledFont(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1)
                 Spacer()
-                Button("Add project folder…", systemImage: "folder.badge.plus", action: addProject)
-                    .labelStyle(.iconOnly).buttonStyle(.plain).help("Add project folder")
+                Button("Add workspace…", systemImage: "folder.badge.plus") { store.addingWorkspace = .choose }
+                    .labelStyle(.iconOnly).buttonStyle(.plain)
+                    .tooltip("Add a workspace: open a folder or create a new one")
             }.foregroundStyle(.secondary).padding(.horizontal, 4)
             ForEach(store.visibleProjectGroups) { group in
                 let isCollapsed = collapsed.contains(group.id)
@@ -189,10 +201,6 @@ private struct Sidebar: View {
         }
         .padding(12).background(AgenticiousStyle.ink)
     }
-
-    private func addProject() {
-        if let url = FolderPicker.choose() { _ = store.addFavorite(url) }
-    }
 }
 
 private struct ProjectHeader: View {
@@ -213,13 +221,15 @@ private struct ProjectHeader: View {
                         .rotationEffect(.degrees(isCollapsed ? 0 : 90))
                         .frame(width: 12)
                         .opacity(group.sessions.isEmpty ? 0 : 1)
-                    Label(group.project.name, systemImage: group.project.symbol)
-                        .scaledFont(.callout.weight(.semibold))
-                        .lineLimit(1)
-                    if !group.sessions.isEmpty {
-                        Text("\(group.sessions.count)")
-                            .scaledFont(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
+                    HStack(spacing: 8) {
+                        ProjectSymbol(project: group.project, size: 20)
+                            .scaledFont(.system(size: 15, weight: .semibold))
+                        VStack(alignment: .leading, spacing: 1) {
+                            ProjectOwner(project: group.project)
+                            Text(group.project.name)
+                                .scaledFont(.system(size: 15, weight: .semibold))
+                                .lineLimit(1)
+                        }
                     }
                 }
                 .contentShape(Rectangle())
@@ -229,10 +239,17 @@ private struct ProjectHeader: View {
 
             Spacer()
 
-            Button("Summon agent", systemImage: "plus") { store.composer = Composer(project: group.project) }
-                .fixedSize()
-                .buttonStyle(AgenticiousButtonStyle(isCompact: true))
-                .help("Summon an agent in \(group.project.name)")
+            // Short, so long project names keep their room; the tooltip and VoiceOver say the rest.
+            Button { store.composer = Composer(project: group.project, isProjectFixed: true) } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "plus").scaledFont(.system(size: 11, weight: .heavy))
+                    Text("Agent")
+                }
+            }
+            .buttonStyle(SummonAgentButtonStyle())
+            .fixedSize()
+            .tooltip("Summon an agent in \(group.project.name)")
+            .accessibilityLabel("Summon agent in \(group.project.name)")
         }
         .padding(.horizontal, 2)
         .contextMenu {
@@ -257,14 +274,21 @@ private struct SessionRow: View {
     @State private var isHovered = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 7) {
             Button { store.selection = .session(session.id) } label: {
                 details.contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
-            if session.showsResumeAction || session.isMarkedFinished || session.canMarkFinished {
+            if hasActions || branch != nil {
+                // The branch and the card's buttons share one line, so the card is a line shorter.
                 HStack(spacing: 8) {
+                    if let branch {
+                        Button { store.selection = .session(session.id) } label: {
+                            BranchLabel(worktree: branch, isRemoved: session.worktreeRemoved).lineLimit(1).truncationMode(.middle)
+                        }
+                        .buttonStyle(.plain)
+                    }
                     Spacer(minLength: 0)
                     if session.showsResumeAction {
                         Button("Resume", systemImage: "play.fill") { store.resume(session) }
@@ -283,7 +307,7 @@ private struct SessionRow: View {
                 }
             }
         }
-        .padding(12)
+        .padding(10)
         .background(session.presentedStatus.color.opacity(isSelected ? 0.22 : 0.1), in: RoundedRectangle(cornerRadius: 12))
         .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12)
@@ -294,8 +318,11 @@ private struct SessionRow: View {
         .help(session.task)
     }
 
+    private var hasActions: Bool { session.showsResumeAction || session.isMarkedFinished || session.canMarkFinished }
+    private var branch: Worktree? { showBranches ? session.worktree : nil }
+
     private var details: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 7) {
             header
             TaskHeading(type: session.displayedTaskType, task: session.task, size: .compact)
             if !session.startupSteps.isEmpty {
@@ -307,9 +334,6 @@ private struct SessionRow: View {
                     Text("\(session.completedChunks)/\(session.chunks.count)")
                         .scaledFont(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
                 }
-            }
-            if showBranches, let worktree = session.worktree {
-                BranchLabel(worktree: worktree, isRemoved: session.worktreeRemoved)
             }
             if let attention = session.presentedStatus.attention {
                 Text(attention.reason).scaledFont(.caption).foregroundStyle(.orange).lineLimit(2)
@@ -397,7 +421,7 @@ private struct OverviewView: View {
                 ForEach(store.visibleProjectGroups.filter { !$0.sessions.isEmpty }) { group in
                     VStack(alignment: .leading, spacing: 14) {
                         HStack {
-                            Label(group.project.name, systemImage: group.project.symbol)
+                            ProjectLabel(project: group.project, iconSize: 20)
                                 .scaledFont(.title3.bold())
                             Rectangle().fill(AgenticiousStyle.violet.opacity(0.25)).frame(height: 1)
                             Text("\(group.sessions.count) AGENTS")
@@ -531,5 +555,28 @@ enum FolderPicker {
         panel.directoryURL = path.map { URL(fileURLWithPath: $0) }
         NSApp.activateForChildWindow()
         return panel.runModal() == .OK ? panel.url : nil
+    }
+}
+
+/// A small "+ Agent" pill in the app's green, brighter under the pointer.
+private struct SummonAgentButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Hover { isHovered in
+            configuration.label
+                .scaledFont(.system(size: 12, weight: .bold))
+                .foregroundStyle(AgenticiousStyle.ink)
+                .padding(.horizontal, 10)
+                .scaledFrame(height: 26)
+                .background(AgenticiousStyle.lime.opacity(configuration.isPressed ? 0.7 : isHovered ? 1 : 0.85), in: Capsule())
+                .scaleEffect(configuration.isPressed ? 0.96 : 1)
+                .contentShape(Capsule())
+        }
+    }
+
+    private struct Hover<Content: View>: View {
+        @ViewBuilder let content: (Bool) -> Content
+        @State private var isHovered = false
+
+        var body: some View { content(isHovered).onHover { isHovered = $0 } }
     }
 }

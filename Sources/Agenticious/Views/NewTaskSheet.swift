@@ -7,6 +7,7 @@ struct NewTaskSheet: View {
     @EnvironmentObject private var presets: TaskPresetStore
     @EnvironmentObject private var history: PromptHistory
     @EnvironmentObject private var clients: AgentClients
+    @EnvironmentObject private var modelNews: ModelNews
     @Environment(\.dismiss) private var dismiss
     @Environment(\.textScale) private var textScale
 
@@ -15,6 +16,8 @@ struct NewTaskSheet: View {
     private let restoreTemplate: Bool
     /// Set in the floating Summon window, which isn't a SwiftUI presentation: `dismiss` has nothing to end there.
     private let host: SummonWindowHost?
+    /// Opened from a project's own +: that's the project, so the title names it without offering others.
+    private let projectIsFixed: Bool
 
     @AppStorage("lastAgent") private var agent: AgentKind = .claude
     @AppStorage("claudeModel") private var claudeModel = ""
@@ -27,20 +30,28 @@ struct NewTaskSheet: View {
     @StateObject private var repository = WorkspaceRepository()
     @State private var loadedPreset = false
     @State private var showingModels = false
+    @State private var showingEfforts = false
+    @State private var showingProjects = false
     @State private var skillPaths: [String] = []
     @State private var task = ""
     @State private var taskReplacements = PassthroughSubject<String, Never>()
     @State private var launchError: String?
     @State private var images: [PastedImage] = []
     @State private var pasteMonitor: Any?
-    @State private var catalog: [AgentKind: [ModelChoice]]
+    @State private var catalog: [AgentKind: ModelMenu]
+    @State private var showingAllVersions = false
+    @State private var contentHeight: CGFloat = 0
+    @State private var visibleHeight: CGFloat = 0
+    @State private var taskInputExtra: CGFloat = 0
+    @State private var taskInputHeight: CGFloat = 0
 
-    init(project: Project, template: TaskTemplate? = nil, host: SummonWindowHost? = nil) {
+    init(project: Project, template: TaskTemplate? = nil, host: SummonWindowHost? = nil, projectIsFixed: Bool = false) {
         restoreTemplate = template == nil
         self.host = host
+        self.projectIsFixed = projectIsFixed
         _project = State(initialValue: project)
         _template = State(initialValue: template ?? .custom)
-        _catalog = State(initialValue: Dictionary(uniqueKeysWithValues: AgentKind.allCases.map { ($0, ModelCatalog.models(for: $0)) }))
+        _catalog = State(initialValue: Dictionary(uniqueKeysWithValues: AgentKind.allCases.map { ($0, ModelCatalog.menu(for: $0)) }))
     }
 
     var body: some View {
@@ -53,8 +64,8 @@ struct NewTaskSheet: View {
                 VStack(alignment: .leading, spacing: 18) {
                     missionFields
                     imageAttachments
-                    configurationFields
-                    SkillSelectionField(paths: $skillPaths, project: project)
+                    agentFields
+                    optionFields
                     if let launchError {
                         Label(launchError, systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(.red).scaledFont(.callout)
@@ -62,10 +73,14 @@ struct NewTaskSheet: View {
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 24)
+                .background { heightReader { contentHeight = $0 } }
             }
+            .background { heightReader { visibleHeight = $0 } }
+            .onChange(of: contentHeight) { growTaskInput() }
+            .onChange(of: visibleHeight) { growTaskInput() }
             footer
         }
-        .frame(width: min(960, screen.width - 80), height: min(850, screen.height - 100))
+        .frame(width: min(1080, screen.width - 80), height: min(920, screen.height - 100))
         .background(AgenticiousStyle.ink)
         .tint(AgenticiousStyle.lime)
         .preferredColorScheme(.dark)
@@ -95,7 +110,7 @@ struct NewTaskSheet: View {
     }
 
     /// The floating window says which screen it opened on; `NSScreen.main` needn't be it while another app has the keyboard.
-    private var screen: CGSize { (host?.visibleFrame ?? NSScreen.main?.visibleFrame)?.size ?? CGSize(width: 1040, height: 950) }
+    private var screen: CGSize { (host?.visibleFrame ?? NSScreen.main?.visibleFrame)?.size ?? CGSize(width: 1160, height: 1020) }
 
     private var presetRequests: AnyPublisher<String, Never> {
         host?.presetRequests.eraseToAnyPublisher() ?? Empty().eraseToAnyPublisher()
@@ -108,26 +123,105 @@ struct NewTaskSheet: View {
     private var header: some View {
         HStack(spacing: 16) {
             Image(systemName: "sparkles")
-                .scaledFont(.system(size: 26))
+                .scaledFont(.system(size: 20))
                 .foregroundStyle(AgenticiousStyle.lime)
-                .scaledFrame(width: 44, height: 44)
-                .background(AgenticiousStyle.lime.opacity(0.1), in: RoundedRectangle(cornerRadius: 16))
-            VStack(alignment: .leading, spacing: 5) {
-                Text("Summon an agent")
-                    .scaledFont(.system(size: 26, weight: .bold, design: .rounded))
-                Text("Choose a task. Add your skills. Let the magic happen.")
+                .scaledFrame(width: 38, height: 38)
+                .background(AgenticiousStyle.lime.opacity(0.1), in: RoundedRectangle(cornerRadius: 13))
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .center, spacing: 7) {
+                    Text(project.path == nil ? "Summon an agent ·" : "Summon an agent for")
+                        .layoutPriority(1)
+                    projectTitle
+                }
+                .scaledFont(.system(size: 20, weight: .bold, design: .rounded))
+                .lineLimit(1)
+                Text(project.path ?? "For ideas and questions that don't need a codebase.")
                     .scaledFont(.callout).foregroundStyle(.secondary)
+                    .lineLimit(1).truncationMode(.middle)
+                    .help(project.path ?? "")
             }
-            Spacer()
+            Spacer(minLength: 0)
+            if !repository.isReady(for: project.path) {
+                ProgressView("Checking project…").controlSize(.small).scaledFont(.caption)
+            }
         }
         .padding(.horizontal, 24).padding(.vertical, 18)
         .background(AgenticiousStyle.panel)
     }
 
+    /// The project, in the title. Opened from ⌘N or a shortcut, which start on the last project, clicking it picks another.
+    @ViewBuilder
+    private var projectTitle: some View {
+        let name = HStack(alignment: .center, spacing: 7) {
+            if project.path != nil { ProjectSymbol(project: project, size: 20) }
+            Text(project.name).foregroundStyle(AgenticiousStyle.lime).truncationMode(.middle)
+        }
+        if projectIsFixed {
+            name
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Project: " + project.name)
+        } else {
+            projectPicker(name)
+        }
+    }
+
+    private func projectPicker(_ name: some View) -> some View {
+        Button { showingProjects.toggle() } label: {
+            HStack(alignment: .center, spacing: 7) {
+                name
+                Image(systemName: "chevron.down")
+                    .scaledFont(.system(size: 12, weight: .bold))
+                    .foregroundStyle(AgenticiousStyle.lime.opacity(0.8))
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Change the project this agent works in")
+        .accessibilityLabel("Project")
+        .accessibilityValue(project.name)
+        .popover(isPresented: $showingProjects, arrowEdge: .bottom) {
+            DropdownList(title: "Choose a project", width: 360) {
+                ForEach(projectChoices) { choice in
+                    DropdownRow(title: choice.name, detail: choice.path.map { URL(fileURLWithPath: $0).deletingLastPathComponent().path }
+                                    ?? "Ideas without a codebase",
+                                project: choice, isSelected: project == choice) {
+                        project = choice
+                        showingProjects = false
+                    }
+                    .help(choice.path ?? "Run from your home folder")
+                }
+                Divider().padding(.vertical, 4)
+                DropdownRow(title: "Choose a folder…", symbol: "folder.badge.plus", isSelected: false) {
+                    showingProjects = false
+                    addFolder()
+                }
+            }
+        }
+    }
+
+    /// Task input takes whatever room the sheet has left below its fields, so there's no empty band at the bottom.
+    /// It gives the room back when something else needs it (an image, a longer task, a larger text size).
+    /// Grown from the box's real height, which long text can push past its minimum.
+    private func growTaskInput() {
+        let spare = visibleHeight - contentHeight
+        guard visibleHeight > 0, taskInputHeight > 0, abs(spare) > 1 else { return }
+        taskInputExtra = max(0, taskInputHeight + spare - 100)
+    }
+
+    private func heightReader(_ update: @escaping (CGFloat) -> Void) -> some View {
+        GeometryReader { proxy in
+            Color.clear
+                .onAppear { update(proxy.size.height) }
+                .onChange(of: proxy.size.height) { _, height in update(height) }
+        }
+    }
+
     private var missionFields: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Task input").scaledFont(.headline)
-            SnippetEditor(text: $task, minHeight: 100, focusOnAppear: true, replacements: taskReplacements.eraseToAnyPublisher())
+            SnippetEditor(text: $task, minHeight: 100 + taskInputExtra, maxHeight: max(320, 100 + taskInputExtra),
+                          focusOnAppear: true, replacements: taskReplacements.eraseToAnyPublisher())
+                .background { heightReader { taskInputHeight = $0 } }
                 .accessibilityLabel("Task input")
             Text("Describe the task and any context. Type ``` for a code snippet.")
                 .scaledFont(.caption).foregroundStyle(.secondary)
@@ -167,11 +261,12 @@ struct NewTaskSheet: View {
         }
     }
 
-    private var configurationFields: some View {
+    /// Agent, model and thinking effort on one row.
+    private var agentFields: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Agent & workspace", systemImage: "slider.horizontal.3")
+            Label("Agent", systemImage: "slider.horizontal.3")
                 .scaledFont(.headline).foregroundStyle(AgenticiousStyle.violet)
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 ForEach(clients.enabled) { choice in
                     Button { agent = choice } label: {
                         HStack(spacing: 8) {
@@ -185,32 +280,11 @@ struct NewTaskSheet: View {
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(agent == choice ? AgenticiousStyle.lime : AgenticiousStyle.violet.opacity(0.25)))
                     }
                     .buttonStyle(.plain)
+                    .fixedSize()
                     .accessibilityAddTraits(agent == choice ? .isSelected : [])
                 }
                 modelPicker
-            }
-            thinkingEffort
-            workspacePicker
-            if !repository.isReady(for: project.path) {
-                ProgressView("Checking workspace…").controlSize(.small).scaledFont(.caption)
-            }
-            if isGitProject && !template.isChat {
-                Toggle(isOn: $useWorktree) {
-                    HStack(spacing: 10) {
-                        Image(systemName: "arrow.triangle.branch")
-                            .foregroundStyle(AgenticiousStyle.violet)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Give this agent its own worktree").scaledFont(.callout.weight(.semibold))
-                            Text("A separate branch and folder for this mission.")
-                                .scaledFont(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                    }
-                }
-                .toggleStyle(.switch)
-                .padding(12)
-                .background(AgenticiousStyle.ink, in: RoundedRectangle(cornerRadius: 12))
-                .help("Creates \(Worktrees.folder)/<task> on a new agenticious/<task> branch from the current HEAD, so agents in the same repo don't edit the same files.")
+                effortPicker
             }
         }
         .padding(18)
@@ -218,112 +292,131 @@ struct NewTaskSheet: View {
     }
 
     private var modelPicker: some View {
-        Button { showingModels.toggle()        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "cpu").foregroundStyle(AgenticiousStyle.violet)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("MODEL").scaledFont(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.secondary)
-                    Text(selectedModel.name).scaledFont(.callout.weight(.semibold))
-                }
-                Spacer()
-                Image(systemName: "chevron.up.chevron.down").scaledFont(.caption).foregroundStyle(AgenticiousStyle.violet)
+        // The agent whose list is open: the click that closes it may be the one switching agents.
+        let shown = agent
+        return SummonDropdown(symbol: "cpu", caption: "MODEL", value: modelValue.name, note: modelValue.note,
+                              badge: newModels.isEmpty ? nil : "NEW", isPresented: $showingModels) {
+            DropdownList(title: showingAllVersions ? "Every version" : "Choose a model", width: 360) {
+                if showingAllVersions { allVersions } else { newestModels }
             }
-            .padding(.horizontal, 12).scaledFrame(height: 48)
-            .background(AgenticiousStyle.ink, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(AgenticiousStyle.violet.opacity(0.25)))
-            .contentShape(RoundedRectangle(cornerRadius: 12))
+            .onDisappear {
+                modelNews.markSeen(shown)
+                showingAllVersions = false
+            }
         }
-        .buttonStyle(.plain)
-        .popover(isPresented: $showingModels) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Choose a model").scaledFont(.headline).padding(8)
-                    ForEach(models) { model in
-                        Button {
-                            modelSelection.wrappedValue = model.id
-                            showingModels = false
-                        } label: {
-                            HStack {
-                                Text(model.name)
-                                Spacer()
-                                if selectedModel.id == model.id { Image(systemName: "checkmark").foregroundStyle(AgenticiousStyle.lime) }
-                            }
-                            .padding(10).contentShape(Rectangle())
-                        }.buttonStyle(.plain)
-                    }
-                }.padding(8)
-            }.frame(width: 340, height: modelListHeight)
-                .background(AgenticiousStyle.panel)
-        }
-        .accessibilityLabel("Model")
-        .accessibilityValue(selectedModel.name)
+        .help(newModels.isEmpty ? "" : "New: " + newModels.values.sorted().joined(separator: ", "))
     }
 
+    /// "Opus 5.5 · newest", or a version picked on its own.
+    private var modelValue: (name: String, note: String?) {
+        let model = selectedModel
+        if model.isDefault { return (model.name, nil) }
+        guard menu.isLatest(model) else { return (model.name, "this version") }
+        return (model.version.map { "\(model.name) \($0)" } ?? model.name, "newest")
+    }
+
+    /// Default and one choice per family, each always running that family's newest version.
     @ViewBuilder
-    private var thinkingEffort: some View {
-        if !selectedModel.efforts.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("THINKING EFFORT").scaledFont(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.secondary)
-                ScrollView(.horizontal) {
-                    HStack(spacing: 6) {
-                        effortChip("", title: defaultEffortName)
-                        ForEach(selectedModel.efforts, id: \.self) { effort in
-                            effortChip(effort, title: ModelCatalog.effortName(effort))
-                        }
-                    }.padding(1)
-                }.scrollIndicators(.hidden)
+    private var newestModels: some View {
+        Text("Always the newest version").scaledFont(.caption).foregroundStyle(.secondary).padding(.horizontal, 8)
+        ForEach(menu.latest) { model in
+            DropdownRow(title: model.name, detail: newModels[model.id].flatMap { $0 == model.name ? nil : "Now runs \($0)" },
+                        trailing: model.version, badge: newModels[model.id] == nil ? nil : "NEW",
+                        isSelected: selectedModel.id == model.id) { pickModel(model) }
+                .help(model.isDefault ? "Whatever \(agent.displayName) is set to use on its own." : "")
+        }
+        if !menu.isLatest(selectedModel) {
+            DropdownRow(title: selectedModel.name, detail: "This version only", isSelected: true) { pickModel(selectedModel) }
+        }
+        if !menu.families.flatMap(\.versions).isEmpty {
+            Divider().padding(.vertical, 4)
+            DropdownRow(title: "Use a different version…", symbol: "clock.arrow.circlepath", showsChevron: true, isSelected: false) {
+                showingAllVersions = true
             }
         }
     }
 
-    private func effortChip(_ value: String, title: String) -> some View {
-        Button { effortSelection.wrappedValue = value } label: {
-            Text(title)
-                .scaledFont(.system(size: 11, weight: .semibold))
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .foregroundStyle(selectedEffort == value ? AgenticiousStyle.lime : .secondary)
-                .background(selectedEffort == value ? AgenticiousStyle.lime.opacity(0.1) : AgenticiousStyle.ink, in: Capsule())
-                .overlay(Capsule().stroke(selectedEffort == value ? AgenticiousStyle.lime : AgenticiousStyle.violet.opacity(0.25)))
+    /// Every version, grouped by family and newest first. Picking one keeps it until you choose another.
+    @ViewBuilder
+    private var allVersions: some View {
+        DropdownRow(title: "Back to newest versions", symbol: "chevron.left", isSelected: false) { showingAllVersions = false }
+        ForEach(menu.families.filter { !$0.versions.isEmpty }) { family in
+            Text(family.newest.name.uppercased())
+                .scaledFont(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.secondary)
+                .padding(.horizontal, 10).padding(.top, 8)
+            ForEach(family.versions) { model in
+                DropdownRow(title: model.name, isSelected: selectedModel.id == model.id) { pickModel(model) }
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Thinking effort: " + title)
-        .accessibilityAddTraits(selectedEffort == value ? .isSelected : [])
     }
 
-    private var workspacePicker: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("WORKSPACE").scaledFont(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.secondary)
-                Spacer()
-                Button("Browse…", systemImage: "folder.badge.plus", action: addFolder)
-                    .buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
-            }
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal) {
-                    HStack(spacing: 8) {
-                        ForEach(projectChoices) { choice in
-                            SummonChoiceCard(
-                                title: choice.name,
-                                subtitle: choice.path.map { URL(fileURLWithPath: $0).deletingLastPathComponent().path } ?? "Ideas without a codebase",
-                                symbol: choice.symbol,
-                                isSelected: project == choice
-                            ) { project = choice }
-                            .scaledFrame(width: 200)
-                            .id(choice.id)
-                            .help(choice.path ?? "Run from your home folder")
-                        }
-                    }.padding(1)
+    private func pickModel(_ model: ModelChoice) {
+        modelSelection.wrappedValue = model.id
+        showingModels = false
+    }
+
+    /// What the model news marks "New" for this agent. A Codex model's note is its own name, so the row doesn't repeat it.
+    private var newModels: [String: String] {
+        (modelNews.fresh[agent] ?? [:]).filter { id, _ in models.contains { $0.id == id } }
+    }
+
+    private var effortPicker: some View {
+        let efforts = selectedModel.efforts
+        return SummonDropdown(symbol: "brain", caption: "THINKING EFFORT",
+                              value: efforts.isEmpty ? "Not adjustable" : selectedEffort.isEmpty ? defaultEffortName : ModelCatalog.effortName(selectedEffort),
+                              isPresented: $showingEfforts) {
+            DropdownList(title: "Thinking effort", width: 260) {
+                DropdownRow(title: defaultEffortName, isSelected: selectedEffort.isEmpty) { pickEffort("") }
+                ForEach(efforts, id: \.self) { effort in
+                    DropdownRow(title: ModelCatalog.effortName(effort), isSelected: selectedEffort == effort) { pickEffort(effort) }
                 }
-                .scrollIndicators(.hidden)
-                .onAppear { proxy.scrollTo(project.id, anchor: .center) }
-                .onChange(of: project) { _, selected in proxy.scrollTo(selected.id, anchor: .center) }
-            }
-            if let path = project.path {
-                Text(path).scaledFont(.caption.monospaced()).foregroundStyle(.secondary)
-                    .lineLimit(1).truncationMode(.middle).help(path)
             }
         }
+        .disabled(efforts.isEmpty)
+        .help(efforts.isEmpty ? "This model doesn't offer a choice of thinking effort." : "How long the agent thinks before it acts. Higher is slower and uses more of your limits.")
     }
+
+    private func pickEffort(_ effort: String) {
+        effortSelection.wrappedValue = effort
+        showingEfforts = false
+    }
+
+    /// The worktree switch and the skills, side by side; skills take the row when there's no worktree to offer.
+    private var optionFields: some View {
+        HStack(alignment: .top, spacing: 12) {
+            if offersWorktree { optionCard(worktreeToggle) }
+            optionCard(SummonSkillsCard(paths: $skillPaths, project: project))
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Both cards stretch to the taller one's height.
+    private func optionCard(_ content: some View) -> some View {
+        content
+            .padding(16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var worktreeToggle: some View {
+        Toggle(isOn: $useWorktree) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "arrow.triangle.branch")
+                    .foregroundStyle(AgenticiousStyle.violet)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Own worktree (recommended)").scaledFont(.callout.weight(.semibold))
+                    Text("The agent works in a separate copy of the project, so agents running side by side don't change the same files.")
+                        .scaledFont(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .toggleStyle(.switch)
+        .help("Creates \(Worktrees.folder)/<task> on a new agenticious/<task> branch from the current HEAD, so agents in the same repo don't edit the same files.")
+    }
+
+    private var offersWorktree: Bool { isGitProject && !template.isChat }
 
     private var footer: some View {
         HStack(spacing: 12) {
@@ -356,12 +449,10 @@ struct NewTaskSheet: View {
         return choices
     }
 
-    private var models: [ModelChoice] { catalog[agent] ?? [] }
+    private var menu: ModelMenu { catalog[agent] ?? ModelCatalog.menu(for: agent) }
+    private var models: [ModelChoice] { menu.all }
 
-    /// The heading and each model are one 16 pt line inside fixed padding, so only that line grows with the text.
-    private var modelListHeight: CGFloat {
-        min(CGFloat(models.count * 40 + 60) + CGFloat(models.count + 1) * 16 * (textScale - 1), 380)
-    }
+
 
     /// Remembered per agent. A model that's no longer offered falls back to Default.
     private var selectedModel: ModelChoice {
@@ -418,10 +509,10 @@ struct NewTaskSheet: View {
                 task: prompt.title,
                 prompt: prompt.instructions,
                 agent: agent,
-                model: selectedModel.isDefault ? nil : selectedModel,
+                model: selectedModel.isDefault ? nil : menu.launchChoice(selectedModel),
                 effort: selectedEffort.isEmpty ? nil : selectedEffort,
                 project: project,
-                isolated: isGitProject && useWorktree && !template.isChat,
+                isolated: offersWorktree && useWorktree,
                 taskType: TaskType(template: template, input: task, notes: ""),
                 images: images,
                 select: host?.showsNewAgent() ?? true
@@ -520,36 +611,185 @@ private struct TaskTemplatePicker: View {
     }
 }
 
-private struct SummonChoiceCard: View {
-    let title: String
-    let subtitle: String
+/// A labeled box that opens a list, like the model and thinking-effort choices.
+private struct SummonDropdown<List: View>: View {
     let symbol: String
+    let caption: String
+    let value: String
+    var note: String?
+    var badge: String?
+    @Binding var isPresented: Bool
+    @ViewBuilder let list: () -> List
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button { isPresented.toggle() } label: {
+            HStack(spacing: 12) {
+                Image(systemName: symbol).foregroundStyle(AgenticiousStyle.violet)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Text(caption).scaledFont(.system(size: 9, weight: .bold, design: .monospaced)).foregroundStyle(.secondary)
+                        if let badge { NewBadge(text: badge) }
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(value).scaledFont(.callout.weight(.semibold)).lineLimit(1)
+                        if let note { Text(note).scaledFont(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.up.chevron.down").scaledFont(.caption).foregroundStyle(AgenticiousStyle.violet)
+            }
+            .padding(.horizontal, 12).scaledFrame(height: 48)
+            .frame(maxWidth: .infinity)
+            .background(AgenticiousStyle.ink, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(AgenticiousStyle.violet.opacity(0.25)))
+            .contentShape(RoundedRectangle(cornerRadius: 12))
+            .opacity(isEnabled ? 1 : 0.5)
+        }
+        .buttonStyle(.plain)
+        .popover(isPresented: $isPresented, arrowEdge: .bottom, content: list)
+        .accessibilityLabel(caption.capitalized)
+        .accessibilityValue(note.map { value + ", " + $0 } ?? value)
+    }
+}
+
+/// A popover list as tall as its rows, scrolling only past `maxHeight`.
+private struct DropdownList<Rows: View>: View {
+    let title: String
+    let width: CGFloat
+    var maxHeight: CGFloat = 440
+    @ViewBuilder let rows: () -> Rows
+    @State private var contentHeight: CGFloat?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).scaledFont(.headline).padding(8)
+                rows()
+            }
+            .padding(8)
+            .background {
+                GeometryReader { proxy in
+                    Color.clear
+                        .onAppear { contentHeight = proxy.size.height }
+                        .onChange(of: proxy.size.height) { _, height in contentHeight = height }
+                }
+            }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(width: width, height: min(contentHeight ?? maxHeight, maxHeight))
+        .background(AgenticiousStyle.panel)
+    }
+}
+
+private struct DropdownRow: View {
+    let title: String
+    var detail: String?
+    var symbol: String?
+    /// Shows this project's own icon, or its symbol, where `symbol` would go.
+    var project: Project?
+    var trailing: String?
+    var badge: String?
+    var showsChevron = false
     let isSelected: Bool
     let action: () -> Void
     @State private var isHovered = false
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: symbol).scaledFont(.callout)
-                Text(title).scaledFont(.callout.weight(.semibold)).lineLimit(1)
-                Spacer(minLength: 0)
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isSelected ? AgenticiousStyle.lime : AgenticiousStyle.violet.opacity(0.5))
+            HStack(spacing: 10) {
+                if let project {
+                    ProjectSymbol(project: project, size: 18).foregroundStyle(accent).scaledFrame(width: 18)
+                } else if let symbol {
+                    Image(systemName: symbol).foregroundStyle(accent).scaledFrame(width: 18)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(title).lineLimit(1)
+                        if let badge { NewBadge(text: badge) }
+                    }
+                    if let detail {
+                        Text(detail).scaledFont(.caption).foregroundStyle(secondary).lineLimit(1).truncationMode(.middle)
+                    }
+                }
+                Spacer(minLength: 8)
+                if let trailing { Text(trailing).scaledFont(.callout.monospacedDigit()).foregroundStyle(secondary) }
+                if showsChevron { Image(systemName: "chevron.right").foregroundStyle(secondary) }
+                Image(systemName: "checkmark").foregroundStyle(AgenticiousStyle.lime).opacity(isSelected ? 1 : 0)
             }
-            .padding(.horizontal, 12).scaledFrame(height: 40)
+            .foregroundStyle(isHovered ? AgenticiousStyle.lime : Color.primary)
+            .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .foregroundStyle(isSelected ? AgenticiousStyle.lime : .primary)
-            .background(isSelected ? AgenticiousStyle.lime.opacity(0.1) : AgenticiousStyle.ink, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12)
-                .stroke(isSelected ? AgenticiousStyle.lime : AgenticiousStyle.violet.opacity(isHovered ? 0.7 : 0.25)))
-            .contentShape(RoundedRectangle(cornerRadius: 12))
+            // The whole line lights up under the pointer, edge to edge.
+            .background(AgenticiousStyle.lime.opacity(isHovered ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(AgenticiousStyle.lime.opacity(isHovered ? 0.5 : 0)))
+            .contentShape(RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(title + ", " + subtitle)
-        .accessibilityValue(isSelected ? "Selected" : "Not selected")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var accent: Color { isHovered ? AgenticiousStyle.lime : AgenticiousStyle.violet }
+    private var secondary: Color { isHovered ? AgenticiousStyle.lime.opacity(0.75) : Color.secondary }
+}
+
+private struct NewBadge: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .scaledFont(.system(size: 9, weight: .heavy, design: .monospaced))
+            .padding(.horizontal, 5).padding(.vertical, 1)
+            .foregroundStyle(AgenticiousStyle.ink)
+            .background(AgenticiousStyle.lime, in: Capsule())
+    }
+}
+
+/// Skills are extra: an agent already picks up the skills installed for it. Choosing some here tells it to follow them.
+private struct SummonSkillsCard: View {
+    @Binding var paths: [String]
+    let project: Project
+    @State private var choosing = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "books.vertical").foregroundStyle(AgenticiousStyle.violet)
+                Text("Skills").scaledFont(.callout.weight(.semibold))
+                Text("OPTIONAL")
+                    .scaledFont(.system(size: 9, weight: .bold, design: .monospaced))
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .foregroundStyle(.secondary)
+                    .overlay(Capsule().stroke(AgenticiousStyle.violet.opacity(0.4)))
+                Spacer(minLength: 8)
+                Button(paths.isEmpty ? "Add skills" : "Change", systemImage: paths.isEmpty ? "plus" : "slider.horizontal.3") { choosing = true }
+                    .buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
+            }
+            Text(note)
+                .scaledFont(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(paths, id: \.self) { path in
+                HStack(spacing: 8) {
+                    Image(systemName: "book.closed").foregroundStyle(AgenticiousStyle.lime)
+                    Text(URL(fileURLWithPath: path).deletingLastPathComponent().lastPathComponent)
+                        .scaledFont(.callout.weight(.semibold)).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Button("Remove skill", systemImage: "xmark.circle") { paths.removeAll { $0 == path } }
+                        .labelStyle(.iconOnly).buttonStyle(.borderless)
+                }
+                .help(path)
+            }
+        }
+        .sheet(isPresented: $choosing) {
+            SkillPickerSheet(project: project, initialPaths: paths) { paths = $0 }
+        }
+    }
+
+    private var note: String {
+        let installed = project.path == nil ? "their own installed skills" : "their own installed skills, and this project's,"
+        return paths.isEmpty
+            ? "You can skip this. Claude Code and Codex already use \(installed) when they fit the task. Add one here to make sure the agent follows it."
+            : "The agent will be asked to follow these, on top of the skills it already uses."
     }
 }

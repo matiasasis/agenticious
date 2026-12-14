@@ -72,7 +72,7 @@ private struct HistoryRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Label(session.project.name, systemImage: session.project.symbol)
+                ProjectLabel(project: session.project)
                     .lineLimit(1)
                 Spacer()
                 Text(session.startedAt, format: .dateTime.month(.abbreviated).day().year().hour().minute())

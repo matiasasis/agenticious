@@ -229,6 +229,7 @@ private struct PreferencesMenuRow<Control: View>: View {
 private struct RefreshPreferencesView: View {
     @AppStorage(BackgroundCheck.providers.defaultsKey) private var providers = BackgroundCheck.providers.recommended
     @AppStorage(BackgroundCheck.usage.defaultsKey) private var usage = BackgroundCheck.usage.recommended
+    @AppStorage(BackgroundCheck.models.defaultsKey) private var models = BackgroundCheck.models.recommended
     @Environment(\.textScale) private var textScale
 
     var body: some View {
@@ -238,11 +239,14 @@ private struct RefreshPreferencesView: View {
             Button("Use recommended for all", systemImage: "wand.and.stars") {
                 providers = BackgroundCheck.providers.recommended
                 usage = BackgroundCheck.usage.recommended
+                models = BackgroundCheck.models.recommended
             }
             .buttonStyle(AgenticiousButtonStyle())
-            .disabled(providers == BackgroundCheck.providers.recommended && usage == BackgroundCheck.usage.recommended)
+            .disabled(providers == BackgroundCheck.providers.recommended && usage == BackgroundCheck.usage.recommended
+                      && models == BackgroundCheck.models.recommended)
             row(.providers, selection: $providers)
             row(.usage, selection: $usage)
+            row(.models, selection: $models)
         }
     }
 

@@ -8,8 +8,8 @@ struct RecentInputsRow: View {
     let remove: (String) -> Void
     @Environment(\.textScale) private var textScale
 
-    static let lineLimit = 3
-    /// The narrowest a box gets before the five wrap: five across the sheet at the normal size, and no more than two
+    static let lineLimit = 2
+    /// The narrowest a box gets before the four wrap: four across the sheet at the normal size, and no more than two
     /// rows at the largest text size in the narrowest sheet.
     static let boxWidth: CGFloat = 140
     static let spacing: CGFloat = 8
@@ -31,8 +31,8 @@ struct RecentInputsRow: View {
     }
 }
 
-/// Wraps rather than scrolls, so every box is in view. Five across when they fit; otherwise five split into even rows
-/// (3 + 2, not 4 + 1). Boxes keep that width however many there are, so a single input doesn't stretch across.
+/// Wraps rather than scrolls, so every box is in view. Four across when they fit; otherwise four split into even rows
+/// (2 + 2, not 3 + 1). Boxes keep that width however many there are, so a single input doesn't stretch across.
 struct RecentInputsLayout: Layout {
     var minimumWidth: CGFloat
     var spacing: CGFloat = 8

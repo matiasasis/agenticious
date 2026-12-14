@@ -13,6 +13,32 @@ If macOS blocks the first launch and you trust the download, try opening it once
 **System Settings → Privacy & Security → Open Anyway** and confirm.
 See [Apple's instructions](https://support.apple.com/en-us/102445). Organization policies may prevent this override.
 
+### Coming in the next release
+
+- **Create a workspace**: the button beside **Workspaces** now asks whether to open a folder you already have or create
+  a new one for a topic. A new one gets a name, an optional line on what it's about, a place (a folder called
+  Agenticious in your home folder unless you pick another) and an icon: a symbol on a color, or your own picture. With
+  **Remember what agents learn (recommended)** on, every agent there reads the notes earlier agents kept before it
+  starts and updates them as it works, and Agenticious keeps a list of the tasks finished there, so the next
+  conversation about the topic starts with the context.
+- A simpler Summon window. It's a little bigger, and its title names the project, as in **Summon an agent for
+  my-app**. From a project's **+ Agent** that's the project; from **⌘N** or a shortcut, which start on the last project,
+  click its name to pick another. The row of project cards is gone. **Task input** grows to fill the room the window has left, and **Recent** shows four inputs of up
+  to two lines.
+- **Project icons**: a project that has its own icon (a web app's favicon or touch icon, an app icon, a logo in the
+  repository; the most recently changed one) shows it beside its name in the sidebar, the Summon window, History and
+  the agent's details. The sidebar shows project names a little larger, with the repository's owner as a small
+  label above each one, and a small **+ Agent** button to summon one there (resting the pointer on it shows a larger tooltip than macOS's own). Agent cards in the sidebar are shorter: two lines of task at most, and the branch shares a line
+  with **Resume**.
+- Agent, model and **Thinking effort** sit on one row; thinking effort is now a drop-down like the model.
+- The model list offers each model family at its newest version, with the version shown (**Opus 5.5**, **Sol 6.2**),
+  for Claude Code and Codex alike, so a new release is picked up without changing anything. **Use a different
+  version…** at the bottom lists every version, for when you need one in particular.
+- **Own worktree** and **Skills** sit side by side. Skills are marked **Optional**: without any, Claude Code and Codex
+  still use their own installed skills, and the project's, when they fit the task.
+- **New models**: when Claude Code or Codex adds a model, a pop-up in the app says so, with **Use it** to summon an
+  agent on it, and the model is marked **NEW** in the model list.
+
 ### What's new in 1.3.1
 
 - On macOS 27, buttons in the sidebar work again. **Summon agent**, **History** and **Customize** used to respond
@@ -73,7 +99,13 @@ A native macOS dashboard for running many coding agents (Claude Code and Codex) 
   checks only run while Agenticious is the active app, at intervals set in **Customize → Preferences → Background refresh**.
 - **Summon from anywhere**: give a task preset a system-wide shortcut, or put every preset behind one Stream Deck key,
   and a floating Summon window opens over whatever you are working on.
-- **Recent inputs**: each task preset remembers what you started it with in each project, and the Summon sheet offers the last five
+- **Project icons and owners**: projects that have an icon of their own (favicon, app icon, logo) show it beside their
+  name, and the sidebar shows who owns each repository.
+- **Workspaces that remember**: create a workspace for a topic, with its own icon, and agents keep notes there that
+  the next agent reads first, so you don't explain the topic twice.
+- **New models, announced**: when Claude Code or Codex adds a model, a pop-up tells you, and the model is marked
+  **NEW** in the Summon window until you've looked.
+- **Recent inputs**: each task preset remembers what you started it with in each project, and the Summon sheet offers the last four
   to use again.
 - **Text size**: scale all of the app's text, the terminal included, from 100% to 150%.
 - **Start-up problems in plain sight**: if your shell's start-up stops to ask something, or the CLI can't start,
@@ -150,6 +182,11 @@ a while can show as **Needs you** until it moves on.
 | `Sources/Agenticious/ShellStartup.swift` | How far an agent's login shell got, and whether it waits for you |
 | `Sources/Agenticious/ProcessExitWatch.swift` | Notices an agent's process ending |
 | `Sources/Agenticious/UsageMonitor.swift` | Codex and Claude plan limits |
+| `Sources/Agenticious/ModelCatalog.swift` | The model families, versions and thinking efforts the Summon window offers for each agent |
+| `Sources/Agenticious/ProjectDetails.swift` | Finds a project's own icon (the most recently changed favicon, touch icon, app icon or logo) and its repository owner |
+| `Sources/Agenticious/NewWorkspace.swift` | Creates a workspace folder with its icon and the notes agents keep there; adds finished tasks to its history |
+| `Sources/Agenticious/Views/AddWorkspaceSheet.swift` | Add workspace: open a folder or create a new one |
+| `Sources/Agenticious/ModelNews.swift` | Notices models an agent has just added, announces them and marks them **New** |
 | `Sources/Agenticious/AgentClients.swift` | Which coding agents you use, and which CLIs the login shell finds |
 | `Sources/Agenticious/Views/OnboardingSheet.swift` | The first-launch welcome guide |
 | `Sources/Agenticious/HotkeyCenter.swift` | System-wide preset shortcuts (Carbon hot keys, no Accessibility permission) |
@@ -173,7 +210,8 @@ uncommitted changes, and the branch is always kept.
 
 A task preset is a mission you run often, saved once. Pick it at the top of the Summon sheet, type the task input
 (a ticket, a PR link, a few words), and the agent starts with the preset's prompt, your input in place of `{{input}}`,
-and the preset's skills. **How presets work** at the top of **Task presets** walks through the same steps.
+and the preset's skills. Skills are optional in the Summon sheet: without any, Claude Code and Codex still use their
+own installed skills, and the project's, when they fit the task. **How presets work** at the top of **Task presets** walks through the same steps.
 
 Open **Customize → Task presets** at the bottom of the sidebar (or press `⌘,`) to create, edit, or delete task presets. Each preset has a name,
 description, title, prompt, and optional skills. Use `{{input}}` in the title or prompt for the task's
@@ -192,8 +230,8 @@ They follow the selected project’s conventions without requiring specific skil
 or local paths. Existing user configs are not replaced or extended when the app is updated.
 
 **Recent inputs.** Summon remembers inputs for each project and preset. **No project** has its own history. Under **Task input**,
-the Summon sheet and floating window show the last five inputs for that selection, newest first, with up to
-three lines of each and how long ago it was used. Click one to put it in **Task input** in place of what is there;
+the Summon sheet and floating window show the last four inputs for that selection, newest first, with up to
+two lines of each and how long ago it was used. Click one to put it in **Task input** in place of what is there;
 **⌘Z** brings back what you had typed. Hover a box and click **×**, or right-click it and choose **Remove from recent**,
 to forget it. Switching projects or presets switches the row. An input is remembered when an agent or
 chat starts with it. The app trims whitespace and skips images. Reusing an input moves it to the front.
@@ -269,13 +307,13 @@ floating window, saved as `Summon agent.png`) can be combined with `--snapshot-d
 
 ### Navigation and menu bar
 
-The sidebar shows active agents grouped by workspace. **History** below the workspace list opens archived agents, newest first, with 20 results per page. Search by task, workspace, branch, or provider; opening an agent and returning to History preserves your search and page. Tasks stay in **Queue** regardless of their status. Use **Mark as finished** at the bottom of an agent view to stop it, clean up its resources, and move its history to **History**. **Move to Queue** restores the saved task to the list; it does not recreate a removed worktree. Resume is available only while its working directory still exists. Existing completed tasks return to Queue when upgrading to this manual behavior. Each card uses its status color for its background tint and border, with a stronger border for the selected sidebar card. Each card shows its provider, status, task, and completed steps; select a card to return to its terminal, or right-click for session actions. Use the folder button beside **Workspaces** to add a project.
+The sidebar shows active agents grouped by workspace. **History** below the workspace list opens archived agents, newest first, with 20 results per page. Search by task, workspace, branch, or provider; opening an agent and returning to History preserves your search and page. Tasks stay in **Queue** regardless of their status. Use **Mark as finished** at the bottom of an agent view to stop it, clean up its resources, and move its history to **History**. **Move to Queue** restores the saved task to the list; it does not recreate a removed worktree. Resume is available only while its working directory still exists. Existing completed tasks return to Queue when upgrading to this manual behavior. Each card uses its status color for its background tint and border, with a stronger border for the selected sidebar card. Each card shows its provider, status, task, and completed steps; select a card to return to its terminal, or right-click for session actions. Use the folder button beside **Workspaces** to add a workspace: **Open a folder** adds one you already have, and **Create a new one** makes a fresh folder for a topic (see **Workspaces that remember** below).
 
-The top bar shows Codex model-specific quota availability (such as **GPT-6 Astra: Available** or **Limit reached**) separately from its account percentages. Provider limits stay side by side, in badges of one height, while there is room, hiding the Control Room label before stacking in a narrow window. Summon agents from the workspace buttons, with **⌘N**, or from any app with a preset's shortcut. The live usage response reports availability and an optional reset time rather than a percentage. It refreshes at the usage-check interval in Preferences using your existing Codex sign-in. If a refresh fails, the last result is explicitly labeled as last reported; account percentages continue to come from local logs.
+The top bar shows Codex model-specific quota availability (such as **GPT-6 Astra: Available** or **Limit reached**) separately from its account percentages. Provider limits stay side by side, in badges of one height, while there is room, hiding the Control Room label before stacking in a narrow window. Summon agents with **+ Agent** beside each workspace, with **⌘N**, or from any app with a preset's shortcut. The live usage response reports availability and an optional reset time rather than a percentage. It refreshes at the usage-check interval in Preferences using your existing Codex sign-in. If a refresh fails, the last result is explicitly labeled as last reported; account percentages continue to come from local logs.
 
 Below the Agenticious name at the top of the sidebar, **Agents** counts tasks outside history, **Working** counts starting or actively working agents, and **Needs you** counts agents blocked on your input or approval, including those showing **Permission required**. Waiting and idle processes do not count as working.
 
-**Customize** keeps task presets, skills, and preferences together while the agent sidebar stays visible; **Back to queue** returns to the agent overview. Preferences are split into sections: **General** (default worktree behavior, where the Summon window opens), **Coding agents** (which agents you use), **Appearance** (text size, sidebar branch names), **Notifications**, and **Background refresh** (how often provider connections and usage limits are checked). The macOS menu bar shows a monochrome “A” with a spark, with a count only when agents need your attention.
+**Customize** keeps task presets, skills, and preferences together while the agent sidebar stays visible; **Back to queue** returns to the agent overview. Preferences are split into sections: **General** (default worktree behavior, where the Summon window opens), **Coding agents** (which agents you use), **Appearance** (text size, sidebar branch names), **Notifications**, and **Background refresh** (how often provider connections, usage limits and new models are checked). The macOS menu bar shows a monochrome “A” with a spark, with a count only when agents need your attention.
 
 Every agent has an **Archive** button beside its status and step count, plus an archive action in its right-click menu. Archiving stops its process, descendants, and owned terminal process group (escalating to kill if needed), releases the terminal, removes its per-session launch configuration, and attempts to remove its worktree. Known leftover provider processes are identified by this session's exact launch markers after a restart. **Mark as finished** uses the same cleanup. History and Git branches are preserved; worktrees with uncommitted changes or another queued agent are kept, with a warning. The main checkout and shared scratch folder are never removed. Archived activity is read once without background polling. Use the Archive button or **Retry archive cleanup** to retry worktree cleanup on older finished tasks.
 
@@ -319,7 +357,20 @@ Activity reads the session's local Claude or Codex JSONL log every two seconds w
 
 The view reads up to the latest 4 MiB, shows at most 200 entries, and labels content truncated beyond 32 KiB per field. Activity history comes from the provider's log, so disabling or deleting those logs also removes that history from this view. No additional transcript copy is saved by Agenticious.
 
-The summon sheet remembers the last task preset and workspace, plus provider, model, and effort (model and effort separately per provider). Opening a workspace's **+** button still selects that workspace explicitly. Removed favorites are not restored as the default workspace. A preset's shortcut opens on the last workspace whichever agent is selected. The larger sheet adapts to the available display size and keeps model selection beside the compact provider choices.
+The summon sheet remembers the last task preset and workspace, plus provider, model, and effort (model and effort separately per provider). Its title names the project: **Summon an agent for my-app**, with the folder underneath. **+ Agent** beside a workspace opens it on that workspace, and the title just names it. **⌘N**, `--new-agent` and a preset's shortcut open it on the last one; there, click the project name in the title for a list of your favorite projects, **No project**, and **Choose a folder…**. **Task input** grows to take whatever room is left at the bottom of the window, and gives it back when an image or a larger text size needs it. Removed favorites are not restored as the default workspace. A preset's shortcut opens on the last workspace whichever agent is selected. The sheet adapts to the available display size (up to 1080 × 920 points). Provider, **Model** and **Thinking effort** share one row, the last two as drop-downs; a model without a choice of effort shows **Not adjustable**. Below them, **Own worktree** (git projects, not Chat) and **Skills** sit side by side, and Skills takes the whole row when there's no worktree to offer.
+
+**Project icons and owners.** Agenticious looks in each project folder once per launch, in the background. It reads only the usual icon folders: the top of the repository, `public/`, `static/`, `assets/`, `app/`, `src/app/`, `app/assets/images/` (and its `logos/` and `icons/`), `build/`, `src-tauri/icons/`, `.github/` and a few more (the full list is `ProjectDetails.folders`). There it collects touch icons and app icons (`apple-touch-icon*.png`, `icon.png`), favicons (`favicon.ico`, `favicon-32x32.png`) and logos (`logo.png`). The one changed most recently wins, dated by its last git commit (or the file's date outside git), so an old icon left behind after a rebrand loses to the new one. Between equally recent files, an app icon beats a favicon, and a favicon beats a logo. A file that doesn't open as an image is skipped. A project without one keeps the folder symbol. The sidebar also shows the repository's owner as a small label above the project name: the account or organization in the `origin` remote's address (`git@github.com:acme/app.git` → acme). A project without a remote shows none.
+
+**Workspaces that remember.** **Create a new one** in Add workspace makes the folder (by default in `~/Agenticious`; **Change…** picks another place, and the choice is remembered) and saves its icon as `.agenticious/icon.png`. The sidebar shows it ahead of any other image in the folder, so a logo an agent saves there later doesn't replace it. With **Remember what agents learn (recommended)** on, it also writes:
+
+- `AGENTS.md`: the workspace's name, what it's about, and the instructions: read `NOTES.md` before starting, update it before finishing a task or after an answer worth keeping, and keep the topic's files in the folder. Codex reads `AGENTS.md` on its own.
+- `CLAUDE.md`: one line, `@AGENTS.md`, so Claude Code reads the same instructions.
+- `NOTES.md`: where agents keep what they learned. It's plain text; you can read and edit it too.
+- `.agenticious/history.md`: Agenticious adds a line for each task finished in the workspace, with the agent's summary. It only adds to this file where it is already there, so other folders are never written to.
+
+A new folder isn't a git repository, so agents there work in the folder itself (no worktree). The first agent in it asks once whether to trust the folder; open its terminal to answer.
+
+**Where the models come from.** The **Model** list starts with **Default** (whatever the agent is set to use on its own), then one choice per model family that always runs that family's newest version, with the version beside it. **Use a different version…** at the bottom opens every version, grouped by family; a version picked there stays until you choose another, and the list shows it as **this version**. For Claude Code the families are Fable, Opus, Sonnet and Haiku, started with `claude --model opus` and the like, which always runs the newest Opus; the versions are the model ids Claude Code keeps in `~/.claude.json`. For Codex the families come from the models Codex lists in `~/.codex/models_cache.json` (GPT-6.2-Sol and GPT-6-Sol are both Sol), and choosing one starts the newest listed model of that family by its id. Codex refreshes that list whenever it runs, so a new Codex model shows up once a Codex version that knows it has run. If one is missing, update Codex. **New models** in **Preferences → Background refresh** (every hour by default) compares those lists with what it saw before, for the agents you use. Anything new opens a pop-up in the main window once (it waits while the Summon window or the welcome guide is open). **Use it** chooses that model's family for its agent and opens the Summon window; **Got it** closes it. The model keeps a **NEW** tag in the model list until you open that agent's list. For Claude it reads the model ids Claude Code keeps in `~/.claude.json` and reports a family's newest version when it's one it hasn't seen, such as Opus 5.6. The first check only remembers what's there.
 
 Provider icons use monochrome template rendering. The Claude mark comes from the official Claude desktop app (`TrayIconTemplate@3x.png`); the OpenAI mark used for Codex comes from the official ChatGPT app (`webview/assets/openai-logo-regular-ceb75a1754fa.svg` in `app.asar`). Their trademarks belong to Anthropic and OpenAI.
 

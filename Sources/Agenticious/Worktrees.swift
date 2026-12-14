@@ -75,7 +75,7 @@ enum Worktrees {
     }()
 
     @discardableResult
-    private static func git(_ arguments: [String], in directory: String) throws -> String {
+    static func git(_ arguments: [String], in directory: String) throws -> String {
         let process = Process()
         let output = Pipe()
         let errors = Pipe()

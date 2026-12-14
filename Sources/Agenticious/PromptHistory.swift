@@ -57,7 +57,7 @@ struct PromptHistoryLog: Codable, Equatable {
 /// it isn't in what the Stream Deck plugin or hooks are told.
 @MainActor
 final class PromptHistory: ObservableObject {
-    nonisolated static let shown = 5
+    nonisolated static let shown = 4
 
     let url: URL
     /// The presets that exist; nil while that isn't known (the presets file didn't load), so nothing is dropped on a guess.

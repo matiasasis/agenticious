@@ -81,6 +81,7 @@ extension View {
             .environmentObject(store.clients)
             .environmentObject(store.notifications)
             .environmentObject(store.usage)
+            .environmentObject(store.modelNews)
             .environmentObject(store.diagnostics)
             .environmentObject(store.presets)
             .environmentObject(store.promptHistory)
