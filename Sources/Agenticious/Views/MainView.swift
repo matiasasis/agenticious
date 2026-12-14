@@ -240,10 +240,12 @@ private struct ProjectHeader: View {
 
             Spacer()
 
+            // Just the +, so long project names keep their room; the tooltip and VoiceOver say what it does.
             Button("Summon agent", systemImage: "plus") { store.composer = Composer(project: group.project) }
-                .fixedSize()
-                .buttonStyle(AgenticiousButtonStyle(isCompact: true))
-                .help("Summon an agent in \(group.project.name)")
+                .labelStyle(.iconOnly)
+                .buttonStyle(SummonPlusButtonStyle())
+                .help("Summon agent in \(group.project.name)")
+                .accessibilityLabel("Summon agent in \(group.project.name)")
         }
         .padding(.horizontal, 2)
         .contextMenu {
@@ -549,5 +551,27 @@ enum FolderPicker {
         panel.directoryURL = path.map { URL(fileURLWithPath: $0) }
         NSApp.activateForChildWindow()
         return panel.runModal() == .OK ? panel.url : nil
+    }
+}
+
+/// A small round + in the app's green, brighter under the pointer.
+private struct SummonPlusButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Hover { isHovered in
+            configuration.label
+                .scaledFont(.system(size: 13, weight: .bold))
+                .foregroundStyle(AgenticiousStyle.ink)
+                .scaledFrame(width: 26, height: 26)
+                .background(AgenticiousStyle.lime.opacity(configuration.isPressed ? 0.7 : isHovered ? 1 : 0.85), in: Circle())
+                .scaleEffect(configuration.isPressed ? 0.94 : 1)
+                .contentShape(Circle())
+        }
+    }
+
+    private struct Hover<Content: View>: View {
+        @ViewBuilder let content: (Bool) -> Content
+        @State private var isHovered = false
+
+        var body: some View { content(isHovered).onHover { isHovered = $0 } }
     }
 }
