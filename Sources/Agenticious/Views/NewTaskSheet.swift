@@ -234,26 +234,7 @@ struct NewTaskSheet: View {
     private var imageAttachments: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !images.isEmpty {
-                ScrollView(.horizontal) {
-                    HStack(spacing: 10) {
-                        ForEach(images) { image in
-                            Image(nsImage: image.preview)
-                                .resizable().scaledToFill()
-                                .frame(width: 88, height: 88)
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
-                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(AgenticiousStyle.violet.opacity(0.3)))
-                                .overlay(alignment: .topTrailing) {
-                                    Button("Remove image", systemImage: "xmark.circle.fill") {
-                                        images.removeAll { $0.id == image.id }
-                                    }
-                                    .labelStyle(.iconOnly).buttonStyle(.plain)
-                                    .scaledFont(.title3).foregroundStyle(.white, .black.opacity(0.7))
-                                    .padding(4)
-                                }
-                                .accessibilityLabel("Attached image")
-                        }
-                    }.padding(1)
-                }.scrollIndicators(.hidden)
+                ImageAttachmentStrip(images: $images)
             }
             Label(images.isEmpty ? "Paste (⌘V) or drop images to show the agent." : "\(images.count) image\(images.count == 1 ? "" : "s") attached.",
                   systemImage: "photo.on.rectangle.angled")

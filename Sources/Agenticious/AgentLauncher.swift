@@ -40,6 +40,7 @@ struct AgentLauncher {
         switch session.agent {
         case .claude:
             let files = try writeClaudeFiles(for: session)
+            variables["AD_IMAGES"] = files.images
             variables["AD_SETTINGS"] = files.settings
             variables["AD_MCP"] = files.mcp
             variables["AD_SYSPROMPT"] = session.isChat ? ChunkingPrompt.chatText : ChunkingPrompt.text
@@ -47,7 +48,7 @@ struct AgentLauncher {
             // A fixed session id makes the conversation resumable even if the app quits before Claude reports anything.
             let conversation = resuming ? #" --resume "$AD_CONVERSATION" --"# + resumePrompt : #" --session-id "$AD_CONVERSATION" -- "$AD_PROMPT""#
             command = #"exec claude --settings "$AD_SETTINGS" --mcp-config "$AD_MCP" --append-system-prompt "$AD_SYSPROMPT""#
-                + imageFlags(images, for: .claude, into: &variables) + modelFlags(for: session, into: &variables) + conversation
+                + #" --add-dir "$AD_IMAGES""# + modelFlags(for: session, into: &variables) + conversation
         case .codex:
             variables["AD_MCP_CMD"] = #"mcp_servers.agenticious.command="\#(tomlEscaped(mcpBinary))""#
             variables["AD_MCP_ENV"] = #"mcp_servers.agenticious.env={AGENTICIOUS_SESSION="\#(session.id.uuidString)",AGENTICIOUS_PORT="\#(port)"}"#
@@ -56,7 +57,7 @@ struct AgentLauncher {
             // Codex reports its thread id only when a turn completes. Without one, `codex resume` shows its picker for this folder.
             let conversation = !resuming ? #" -- "$AD_PROMPT""# : session.conversationID == nil ? "" : #" -- "$AD_CONVERSATION""# + resumePrompt
             command = "exec codex" + (resuming ? " resume" : "") + #" -c "$AD_MCP_CMD" -c "$AD_MCP_ENV" -c "$AD_NOTIFY""#
-                + imageFlags(images, for: .codex, into: &variables) + modelFlags(for: session, into: &variables) + conversation
+                + codexImageFlags(images, into: &variables) + modelFlags(for: session, into: &variables) + conversation
         }
 
         // A login + interactive shell picks up the user's PATH (nodenv, ~/.local/bin, …), which a GUI app doesn't inherit.
@@ -70,13 +71,7 @@ struct AgentLauncher {
         )
     }
 
-    /// Codex attaches each image to the first message; Claude reads them from their folder, allowed with `--add-dir`.
-    private func imageFlags(_ images: [URL], for agent: AgentKind, into variables: inout [String: String]) -> String {
-        guard let folder = images.first?.deletingLastPathComponent() else { return "" }
-        guard agent == .codex else {
-            variables["AD_IMAGES"] = folder.path
-            return #" --add-dir "$AD_IMAGES""#
-        }
+    private func codexImageFlags(_ images: [URL], into variables: inout [String: String]) -> String {
         return images.enumerated().map { index, image in
             variables["AD_IMAGE_\(index)"] = image.path
             return #" --image "$AD_IMAGE_\#(index)""#
@@ -114,7 +109,7 @@ struct AgentLauncher {
 
     // MARK: - Claude Code
 
-    private func writeClaudeFiles(for session: AgentSession) throws -> (settings: String, mcp: String) {
+    private func writeClaudeFiles(for session: AgentSession) throws -> (settings: String, mcp: String, images: String) {
         let directory = try Self.sessionDirectory(for: session.id, supportDirectory: supportDirectory)
         let settingsURL = directory.appendingPathComponent("settings.json")
         let mcpURL = directory.appendingPathComponent("mcp.json")
@@ -122,7 +117,9 @@ struct AgentLauncher {
         try json(claudeSettings(for: session)).write(to: settingsURL)
         try json(mcpConfig(for: session)).write(to: mcpURL)
 
-        return (settingsURL.path, mcpURL.path)
+        let images = directory.appendingPathComponent("images")
+        try FileManager.default.createDirectory(at: images, withIntermediateDirectories: true)
+        return (settingsURL.path, mcpURL.path, images.path)
     }
 
     private func claudeSettings(for session: AgentSession) -> [String: Any] {

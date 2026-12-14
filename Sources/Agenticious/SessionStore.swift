@@ -667,7 +667,7 @@ final class SessionStore: ObservableObject {
         guard let session = session(id), !session.isMarkedFinished else { return }
         switch action {
         case .open: notifications.requestedSession = id
-        case .reply: reply(text ?? "", to: session)
+        case .reply: _ = try? reply(text ?? "", to: session)
         case .resume: resume(session)
         case .archive: archive(session)
         }
@@ -799,16 +799,25 @@ final class SessionStore: ObservableObject {
 
     /// Types the message into the agent's terminal and submits it. Only while the agent sits idle at its prompt:
     /// a permission menu or a running turn could take the keystrokes as something else, so then it opens instead.
-    func reply(_ text: String, to session: AgentSession) {
+    func reply(_ text: String, images: [PastedImage] = [], to session: AgentSession) throws -> Bool {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, session.canReplyInline, let terminal = session.terminalView else {
+        guard !text.isEmpty || !images.isEmpty, session.canReplyInline, let terminal = session.terminalView else {
             notifications.requestedSession = session.id
-            return
+            return false
         }
-        terminal.send(txt: text)
+        if images.isEmpty {
+            terminal.send(txt: text)
+        } else {
+            let message = try PastedImage.replyMessage(text, images: images, sessionDirectory: AgentLauncher.sessionDirectory(for: session.id))
+            let bracketed = terminal.getTerminal().bracketedPasteMode
+            if bracketed { terminal.send(EscapeSequences.bracketedPasteStart) }
+            terminal.send(txt: message)
+            if bracketed { terminal.send(EscapeSequences.bracketedPasteEnd) }
+        }
         if session.isChat { session.status = .working }
         // Sent on its own, so the CLI reads Enter rather than a newline inside pasted text.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { terminal.send(txt: "\r") }
+        return true
     }
 
     /// Claude redraws its status line after every message, so this doubles as the feed for the toolbar's Claude limits.

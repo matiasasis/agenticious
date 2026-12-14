@@ -122,6 +122,7 @@ struct ReplyComposer: View {
     @EnvironmentObject private var store: SessionStore
     @ObservedObject var session: AgentSession
     @State private var text: String
+    @State private var attachmentError: String?
 
     /// The box goes away while a card is up, and comes back with what was being typed.
     init(session: AgentSession) {
@@ -135,14 +136,22 @@ struct ReplyComposer: View {
                 if let attention = session.presentedStatus.attention {
                     Label(attention.reason, systemImage: attention.symbol).scaledFont(.caption.weight(.semibold)).foregroundStyle(.orange).lineLimit(3)
                 }
-                SnippetEditor(text: $text, placeholder: session.isChat ? "Ask a follow-up or share your thoughts…" : "Reply to \(session.agent.displayName)…", minHeight: 40, maxHeight: 160)
+                SnippetEditor(text: $text, placeholder: session.isChat ? "Ask a follow-up or share your thoughts…" : "Reply to \(session.agent.displayName)…", minHeight: 40, maxHeight: 160,
+                              onPasteImages: { session.replyImages += $0 })
+                    .help("Type a reply or paste an image with ⌘V.")
+                if !session.replyImages.isEmpty {
+                    ImageAttachmentStrip(images: $session.replyImages, thumbnailSize: 56)
+                }
+                if let attachmentError {
+                    Label(attachmentError, systemImage: "exclamationmark.triangle").scaledFont(.caption).foregroundStyle(.orange)
+                }
                 if session.isChat && !session.canReplyInline {
                     Text("You can send once the agent is ready for your reply.").scaledFont(.caption).foregroundStyle(.secondary)
                 }
             }
             Button("Send", systemImage: "paperplane.fill", action: send)
                 .buttonStyle(AgenticiousButtonStyle())
-                .disabled(!session.canReplyInline || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(!session.canReplyInline || (session.replyImages.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
                 .keyboardShortcut(.return, modifiers: .command)
         }
         .padding(14)
@@ -152,7 +161,15 @@ struct ReplyComposer: View {
     }
 
     private func send() {
-        store.reply(text, to: session)
-        text = ""
+        do {
+            if try store.reply(text, images: session.replyImages, to: session) {
+                text = ""
+                session.replyDraft = ""
+                session.replyImages = []
+                attachmentError = nil
+            }
+        } catch {
+            attachmentError = "Couldn’t save the attached images. " + error.localizedDescription
+        }
     }
 }

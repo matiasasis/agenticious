@@ -13,12 +13,13 @@ struct SnippetEditor: View {
     var focusOnAppear = false
     /// Text sent here replaces what's typed as one edit, so ⌘Z brings the typing back, and the box takes focus.
     var replacements: AnyPublisher<String, Never>?
+    var onPasteImages: (([PastedImage]) -> Void)?
     @Environment(\.textScale) private var textScale
 
     var body: some View {
         let font = font.scaled(textScale)
         SnippetTextArea(text: $text, font: font, minHeight: minHeight, maxHeight: maxHeight, focusOnAppear: focusOnAppear,
-                        replacements: replacements)
+                        replacements: replacements, onPasteImages: onPasteImages)
             .overlay(alignment: .topLeading) {
                 if text.isEmpty {
                     Text(placeholder).font(Font(font)).foregroundStyle(.tertiary)
@@ -40,11 +41,13 @@ private struct SnippetTextArea: NSViewRepresentable {
     let maxHeight: CGFloat
     let focusOnAppear: Bool
     let replacements: AnyPublisher<String, Never>?
+    let onPasteImages: (([PastedImage]) -> Void)?
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeNSView(context: Context) -> NSScrollView {
         let textView = FocusingTextView(usingTextLayoutManager: false)
+        textView.onPasteImages = onPasteImages
         textView.focusOnAppear = focusOnAppear
         textView.delegate = context.coordinator
         textView.isRichText = false
@@ -80,7 +83,9 @@ private struct SnippetTextArea: NSViewRepresentable {
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         let fontChanged = context.coordinator.parent.font != font
         context.coordinator.parent = self
-        guard let textView = scrollView.documentView as? NSTextView, textView.string != text || fontChanged else { return }
+        guard let textView = scrollView.documentView as? FocusingTextView else { return }
+        textView.onPasteImages = onPasteImages
+        guard textView.string != text || fontChanged else { return }
         if textView.string != text { textView.string = text }
         context.coordinator.highlight(textView)
     }
@@ -155,6 +160,26 @@ extension NSTextView {
 /// SwiftUI's focus state doesn't reach an AppKit text view, so the first field takes focus itself once it's in a window.
 private final class FocusingTextView: NSTextView {
     var focusOnAppear = false
+
+    var onPasteImages: (([PastedImage]) -> Void)?
+
+    override var readablePasteboardTypes: [NSPasteboard.PasteboardType] {
+        onPasteImages != nil ? [.fileURL, .png, .tiff] + super.readablePasteboardTypes : super.readablePasteboardTypes
+    }
+
+    override func readSelection(from pasteboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
+        if let onPasteImages {
+            let images = PastedImage.read(from: pasteboard)
+            if !images.isEmpty {
+                onPasteImages(images)
+                return true
+            }
+            if pasteboard.string(forType: .string) != nil {
+                return super.readSelection(from: pasteboard, type: .string)
+            }
+        }
+        return super.readSelection(from: pasteboard, type: type)
+    }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()

@@ -1,4 +1,4 @@
-import AppKit
+import SwiftUI
 import XCTest
 @testable import Agenticious
 
@@ -74,6 +74,81 @@ final class PastedImageTests: XCTestCase {
 
         XCTAssertTrue(spec.arguments[1].contains(#"--image "$AD_IMAGE_0" --image "$AD_IMAGE_1""#))
         XCTAssertTrue(spec.environment.contains("AD_IMAGE_1=" + files[1].path))
+    }
+
+    @MainActor
+    func testReplyEditorAcceptsAnImageAndKeepsTextPasteWorking() throws {
+        _ = NSApplication.shared
+        let session = AgentSession(task: "Review the icon", agent: .codex, project: .none, directory: directory)
+        session.status = .yourTurn
+        session.isRunning = true
+        session.terminalView = AgentTerminalView(frame: .zero)
+        let store = SessionStore(databaseURL: directory.appendingPathComponent("test.sqlite"), port: 0)
+        let host = NSHostingView(rootView: ReplyComposer(session: session).environmentObject(store).frame(width: 620))
+        let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 620, height: 180),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.contentView = host
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        host.layoutSubtreeIfNeeded()
+        func editor(in view: NSView) -> NSTextView? {
+            if let editor = view as? NSTextView { return editor }
+            return view.subviews.lazy.compactMap { editor(in: $0) }.first
+        }
+        let field = try XCTUnwrap(editor(in: host))
+        window.makeFirstResponder(field)
+        pasteboard.setString("How does this icon look?", forType: .string)
+        XCTAssertTrue(field.readSelection(from: pasteboard))
+        XCTAssertEqual(field.string, "How does this icon look?")
+        pasteboard.clearContents()
+        pasteboard.setData(try png(), forType: .png)
+        XCTAssertTrue(field.readSelection(from: pasteboard))
+        XCTAssertEqual(session.replyImages.count, 1)
+        XCTAssertEqual(field.string, "How does this icon look?")
+    }
+
+    @MainActor
+    func testImageOnlyAndLaterRepliesReachTheTerminalWithoutOverwritingEarlierImages() throws {
+        _ = NSApplication.shared
+        let session = AgentSession(task: "Read the screenshots", agent: .codex, project: .none, directory: directory)
+        let sessionFolder = try AgentLauncher.sessionDirectory(for: session.id)
+        defer { try? FileManager.default.removeItem(at: sessionFolder) }
+        let store = SessionStore(databaseURL: directory.appendingPathComponent("test.sqlite"), port: 0)
+        let terminal = AgentTerminalView(frame: .init(x: 0, y: 0, width: 600, height: 200))
+        session.terminalView = terminal
+        session.isRunning = true
+        session.status = .working
+        pasteboard.setData(try png(), forType: .png)
+        let images = PastedImage.read(from: pasteboard)
+        XCTAssertFalse(try store.reply("", images: images, to: session))
+        let output = directory.appendingPathComponent("received")
+        terminal.startProcess(executable: "/usr/bin/tee", args: [output.path])
+        defer { terminal.terminate() }
+        session.status = .yourTurn
+        for text in ["", "Compare this one"] {
+            XCTAssertTrue(try store.reply(text, images: images, to: session))
+            RunLoop.main.run(until: Date().addingTimeInterval(0.35))
+        }
+        let received = try String(contentsOf: output, encoding: .utf8)
+        let paths = received.components(separatedBy: .newlines).filter { $0.hasSuffix(".png") }
+        XCTAssertEqual(Set(paths).count, 2)
+        for path in paths { XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: path)), images[0].data) }
+        XCTAssertTrue(received.contains("Compare this one"))
+        XCTAssertTrue(PastedImage.saved(for: session.id).isEmpty)
+    }
+
+    @MainActor
+    func testClaudeCanReadReplyImagesAfterAStartOrResumeWithoutLaunchImages() throws {
+        let session = AgentSession(task: "Review screenshots", agent: .claude, project: .none, directory: directory)
+        let launcher = AgentLauncher(port: 1, supportDirectory: directory)
+        let images = try AgentLauncher.sessionDirectory(for: session.id, supportDirectory: directory).appendingPathComponent("images")
+        for resuming in [false, true] {
+            let spec = try launcher.spec(for: session, resuming: resuming)
+            XCTAssertTrue(spec.arguments[1].contains(#"--add-dir "$AD_IMAGES""#))
+            XCTAssertTrue(spec.environment.contains("AD_IMAGES=" + images.path))
+            XCTAssertTrue(FileManager.default.fileExists(atPath: images.path))
+        }
     }
 
     private func png() throws -> Data {
