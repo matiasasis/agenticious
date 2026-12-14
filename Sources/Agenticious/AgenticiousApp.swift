@@ -8,6 +8,7 @@ struct AgenticiousApp: App {
     @StateObject private var store = SessionStore(registersHotkeys: true)
 
     init() {
+        SingleInstance.handOverIfAlreadyRunning()
         Self.importUnbundledSettings()
         Self.importSettingsFromAgentDeck()
     }
@@ -133,5 +134,18 @@ private struct NotificationNavigation: ViewModifier {
                 notifications.requestedSession = nil
             }
         }
+    }
+}
+
+/// Two copies would share one database and one socket: the second couldn't hear its agents and would overwrite the
+/// first's saves. Opening the app again brings the running copy forward instead.
+enum SingleInstance {
+    static func handOverIfAlreadyRunning() {
+        guard let identifier = Bundle.main.bundleIdentifier,
+              ProcessInfo.processInfo.environment["AGENTICIOUS_ALLOW_SECOND_COPY"] == nil,
+              let running = NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
+                .first(where: { $0.processIdentifier != getpid() && !$0.isTerminated }) else { return }
+        running.activate()
+        exit(0)
     }
 }

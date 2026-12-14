@@ -97,6 +97,13 @@ enum ActivityTranscript {
         }
     }
 
+    /// A Codex conversation's log, found by its id. Walks Codex's sessions folder, so callers look once and keep it.
+    static func codexLog(conversationID: String) -> URL? {
+        let codexHome = ProcessInfo.processInfo.environment["CODEX_HOME"] ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex").path
+        return locate(root: URL(fileURLWithPath: codexHome).appendingPathComponent("sessions"), agent: .codex,
+                      sessionID: UUID(), conversationID: conversationID, directory: "")
+    }
+
     static func locate(root: URL, agent: AgentKind, sessionID: UUID, conversationID: String?, directory: String) -> URL? {
         guard let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.contentModificationDateKey], options: [.skipsHiddenFiles]) else { return nil }
         let marker = "Agenticious session ID: \(sessionID.uuidString)"
@@ -131,6 +138,17 @@ enum ActivityTranscript {
         guard let first = text.components(separatedBy: "\n").first,
               let payload = json(first)?["payload"] as? [String: Any] else { return nil }
         return payload["id"] as? String
+    }
+
+    /// The same, from the end of the log only: cheap enough to check while a planned agent works.
+    static func codexTurnEnded(at url: URL, tail: UInt64 = 65_536) -> Bool {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? handle.close() }
+        guard let length = try? handle.seekToEnd() else { return false }
+        try? handle.seek(toOffset: length > tail ? length - tail : 0)
+        var lines = String(decoding: (try? handle.readToEnd()) ?? Data(), as: UTF8.self).components(separatedBy: "\n")
+        if length > tail { lines.removeFirst() }
+        return codexTurnEnded(lines: lines)
     }
 
     /// Whether Codex's last turn event says the turn is over: finished, failed or interrupted, not started.

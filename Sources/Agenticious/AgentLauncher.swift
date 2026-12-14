@@ -10,7 +10,10 @@ struct LaunchSpec {
 /// Builds the command line for an agent, wired so that it reports back to the EventServer:
 /// hooks/notify for "turn finished" and "needs permission", and the agenticious MCP server for the chunk plan.
 struct AgentLauncher {
-    let port: UInt16
+    /// The app's private socket (see `EventEndpoint.socket`).
+    let socket: String
+    /// Where the MCP bridge keeps calls it couldn't deliver yet.
+    var outbox: URL? = nil
     var supportDirectory: URL?
     /// The environment agents start from. Tests pass their own.
     var inherited = ProcessInfo.processInfo.environment
@@ -51,8 +54,11 @@ struct AgentLauncher {
                 + #" --add-dir "$AD_IMAGES""# + modelFlags(for: session, into: &variables) + conversation
         case .codex:
             variables["AD_MCP_CMD"] = #"mcp_servers.agenticious.command="\#(tomlEscaped(mcpBinary))""#
-            variables["AD_MCP_ENV"] = #"mcp_servers.agenticious.env={AGENTICIOUS_SESSION="\#(session.id.uuidString)",AGENTICIOUS_PORT="\#(port)"}"#
-            variables["AD_NOTIFY"] = #"notify=['/bin/sh','-c','curl -s -m 2 -X POST --data-binary "$1" \#(hookURL(session, "codex-notify")) >/dev/null 2>&1','sh']"#
+            variables["AD_MCP_ENV"] = "mcp_servers.agenticious.env={" + mcpEnvironment(for: session)
+                .sorted { $0.key < $1.key }.map { #"\#($0.key)="\#(tomlEscaped($0.value))""# }.joined(separator: ",") + "}"
+            // Codex appends the event's JSON as the last argument, right after `--data-binary`. No shell in between.
+            variables["AD_NOTIFY"] = "notify=[" + (Self.curl(socket: socket, timeout: 2) + ["-o", "/dev/null", hookURL(session, "codex-notify"), "--data-binary"])
+                .map { #""\#(tomlEscaped($0))""# }.joined(separator: ",") + "]"
             variables["AD_PROMPT"] = "Agenticious session ID: \(session.id.uuidString)\n" + ChunkingPrompt.inlined(with: session.prompt, isOngoing: session.isOngoing)
             // Codex reports its thread id only when a turn completes. Without one, `codex resume` shows its picker for this folder.
             let conversation = !resuming ? #" -- "$AD_PROMPT""# : session.conversationID == nil ? "" : #" -- "$AD_CONVERSATION""# + resumePrompt
@@ -103,7 +109,7 @@ struct AgentLauncher {
         variables["TERM"] = "xterm-256color"
         variables["COLORTERM"] = "truecolor"
         variables["AGENTICIOUS_SESSION"] = session.id.uuidString
-        variables["AGENTICIOUS_PORT"] = String(port)
+        variables["AGENTICIOUS_SOCKET"] = socket
         return variables
     }
 
@@ -145,7 +151,7 @@ struct AgentLauncher {
             // Reporting progress must never cost the human a permission prompt.
             "permissions": ["allow": ["mcp__agenticious"]],
             // Claude Code hands the status line its plan limits; the app records them and answers with the line to show.
-            "statusLine": ["type": "command", "command": "curl -s -m 2 -X POST --data-binary @- '\(hookURL(session, "StatusLine"))' 2>/dev/null || true"],
+            "statusLine": ["type": "command", "command": Self.shellCommand(Self.curl(socket: socket, timeout: 2) + ["--data-binary", "@-", hookURL(session, "StatusLine")]) + " 2>/dev/null || true"],
         ]
     }
 
@@ -153,7 +159,8 @@ struct AgentLauncher {
     private func hookEntry(_ session: AgentSession, _ event: String, matcher: String? = nil, passReplyToClaude: Bool = false,
                            timeout: Int? = nil) -> [String: Any] {
         let output = passReplyToClaude ? "2>/dev/null" : ">/dev/null 2>&1"
-        let command = "curl -s -m \(timeout ?? 5) -X POST --data-binary @- '\(hookURL(session, event))' \(output) || true"
+        let command = Self.shellCommand(Self.curl(socket: socket, timeout: timeout ?? 5) + ["--data-binary", "@-", hookURL(session, event)])
+            + " \(output) || true"
         var hook: [String: Any] = ["type": "command", "command": command]
         if let timeout { hook["timeout"] = timeout }
         var entry: [String: Any] = ["hooks": [hook]]
@@ -166,7 +173,7 @@ struct AgentLauncher {
             "mcpServers": [
                 "agenticious": [
                     "command": mcpBinary,
-                    "env": ["AGENTICIOUS_SESSION": session.id.uuidString, "AGENTICIOUS_PORT": String(port)],
+                    "env": mcpEnvironment(for: session),
                 ],
             ],
         ]
@@ -180,7 +187,25 @@ struct AgentLauncher {
     }
 
     private func hookURL(_ session: AgentSession, _ event: String) -> String {
-        "http://127.0.0.1:\(port)/hook/\(session.id.uuidString)/\(event)"
+        "http://localhost/hook/\(session.id.uuidString)/\(event)"
+    }
+
+    private func mcpEnvironment(for session: AgentSession) -> [String: String] {
+        var environment = ["AGENTICIOUS_SESSION": session.id.uuidString, "AGENTICIOUS_SOCKET": socket]
+        environment["AGENTICIOUS_OUTBOX"] = outbox?.path
+        return environment
+    }
+
+    /// The system's curl, whatever the user's PATH says, on the private socket. A proxy set in the user's shell
+    /// (`http_proxy`, `ALL_PROXY`) must not swallow reports, and a socket being re-made gets a few quick retries.
+    /// Retries stop after 5 seconds, so a hook held for the human is never sent twice.
+    static func curl(socket: String, timeout: Int) -> [String] {
+        ["/usr/bin/curl", "-s", "--noproxy", "*", "--unix-socket", socket, "-m", String(timeout),
+         "--retry", "2", "--retry-connrefused", "--retry-delay", "1", "--retry-max-time", "5", "-X", "POST"]
+    }
+
+    static func shellCommand(_ arguments: [String]) -> String {
+        arguments.map { "'" + $0.replacingOccurrences(of: "'", with: #"'\''"#) + "'" }.joined(separator: " ")
     }
 
     /// Per-session files (config, pasted images). Archiving the agent removes the folder.

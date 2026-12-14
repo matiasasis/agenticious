@@ -65,6 +65,10 @@ final class SessionStore: ObservableObject {
     @Published var alert: String?
 
     let port: UInt16
+    /// The private socket agents report to. Only this user can connect to it.
+    let socketPath: String
+    /// Where the MCP bridge leaves calls it couldn't deliver, to be replayed once the server is back.
+    var outboxDirectory: URL { URL(fileURLWithPath: socketPath).deletingLastPathComponent().appendingPathComponent("outbox") }
     let notifications = AgentNotifications()
     let clients = AgentClients()
     let usage = UsageMonitor()
@@ -76,9 +80,13 @@ final class SessionStore: ObservableObject {
     let summon = SummonHotkeys()
     let updates = UpdateCenter()
     var updater: AppUpdater { updates.app }
+    /// Agents' hooks and tool calls, on `socketPath`.
     private var server: EventServer?
-    /// Where the event server really listens, which differs from `port` only when a test asked for any free one.
-    var listeningPort: UInt16? { server?.boundPort }
+    /// Other local tools (the Stream Deck plugin), on `port`.
+    private var localServer: EventServer?
+    private var serverProblems: [EventEndpoint: String] = [:]
+    /// Where the local server really listens, which differs from `port` only when a test asked for any free one.
+    var listeningPort: UInt16? { localServer?.boundPort }
     private var backgroundRefresh: BackgroundRefresh?
     private var agentChoice: AnyCancellable?
     private var database: SessionDatabase?
@@ -87,6 +95,7 @@ final class SessionStore: ObservableObject {
     private var snapshotter: WindowSnapshotter?
     private var commandLineOptionsPending = true
     private var keyMonitor: Any?
+    private var activation: NSObjectProtocol?
     /// Agents whose permission wait began under the human's hands, so it has not alerted yet.
     private var quietWaits: Set<UUID> = []
     /// Whether the human is at this agent's terminal, where Claude's menu for the main agent's request already shows.
@@ -96,10 +105,13 @@ final class SessionStore: ObservableObject {
     }
 
     /// Only the app registers shortcuts and watches keys: a store built in a test reads the same presets file.
-    /// A test may also name its own port, 0 for any free one.
+    /// A test may also name its own port, 0 for any free one. A test's database folder also holds its socket.
     init(databaseURL: URL? = nil, registersHotkeys: Bool = false, port: UInt16? = nil, presets: TaskPresetStore? = nil) {
         self.presets = presets ?? TaskPresetStore()
         self.port = port ?? ProcessInfo.processInfo.environment["AGENTICIOUS_PORT"].flatMap(UInt16.init) ?? Self.defaultPort
+        let support = databaseURL?.deletingLastPathComponent()
+            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Agenticious")
+        socketPath = ProcessInfo.processInfo.environment["AGENTICIOUS_SOCKET"] ?? EventEndpoint.socketPath(in: support)
         favorites = (UserDefaults.standard.stringArray(forKey: Self.favoritesKey) ?? []).map(Project.init(path:))
         promptHistory = PromptHistory { [presets = self.presets] in presets.loadError == nil ? Set(presets.presets.map(\.id)) : nil }
         openDatabase(url: databaseURL)
@@ -127,6 +139,10 @@ final class SessionStore: ObservableObject {
             .init(check: .models, lastChecked: { modelNews.lastChecked }, run: { modelNews.check() }),
         ])
         if registersHotkeys {
+            activation = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil,
+                                                                queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.verifyServer() }
+            }
             summon.start(self)
             watchTerminalKeys()
             updater.isBusy = { [weak self] in self?.blocksUpdateRestart ?? true }
@@ -204,7 +220,8 @@ final class SessionStore: ObservableObject {
         // Once the exit watch has reaped the shell, its pid may belong to another process.
         let processID = session.isRunning && session.terminalView?.process.running == true ? session.terminalView?.process.shellPid : nil
         let worktree = session.worktreeRemoved ? nil : session.worktree
-        let tasks = session.cleanupTasks + WorkspaceCleanup.tasks(for: session.project)
+        let tasks = session.cleanupTasks.filter(\.isApproved) + WorkspaceCleanup.tasks(for: session.project)
+        let skipped = session.unapprovedCleanup
         let directory = session.directory
         let environment = [
             "AGENTICIOUS_SESSION": id.uuidString,
@@ -244,7 +261,11 @@ final class SessionStore: ObservableObject {
             session.backgroundTask = nil
             save(session)
             updateBadge()
-            if !result.warnings.isEmpty { alert = result.warnings.joined(separator: "\n\n") }
+            var warnings = result.warnings
+            if !skipped.isEmpty {
+                warnings.append("Skipped \(skipped.count) cleanup \(skipped.count == 1 ? "command" : "commands") from the agent that you haven't approved: \(skipped.map { "“\($0.title)”" }.joined(separator: ", ")). Approve \(skipped.count == 1 ? "it" : "them") in the agent’s cleanup list, then use Retry archive cleanup.")
+            }
+            if !warnings.isEmpty { alert = warnings.joined(separator: "\n\n") }
         }
     }
 
@@ -354,7 +375,7 @@ final class SessionStore: ObservableObject {
             } else {
                 session.directory = try directory(for: session.project)
             }
-            attachTerminal(to: session, running: try AgentLauncher(port: port).spec(for: session, images: images), resuming: false)
+            attachTerminal(to: session, running: try launcher().spec(for: session, images: images), resuming: false)
             session.backgroundTask = nil
             track(session)
             save(session)
@@ -372,7 +393,7 @@ final class SessionStore: ObservableObject {
         guard session.canContinue else { return }
         if !session.isRunning {
             do {
-                let spec = try AgentLauncher(port: port).spec(for: session, resuming: true)
+                let spec = try launcher().spec(for: session, resuming: true)
                 session.isAwaitingPermission = false
                 attachTerminal(to: session, running: spec, resuming: true)
                 guard session.isRunning else {
@@ -402,7 +423,7 @@ final class SessionStore: ObservableObject {
             ?? (session.agent != .claude || session.transcriptURL != nil
                 || ActivityTranscript.claudeConversationExists(session.conversationID))
         do {
-            let launcher = AgentLauncher(port: port)
+            let launcher = launcher()
             let spec = resuming
                 ? try launcher.spec(for: session, resuming: true)
                 : try launcher.spec(for: session, images: PastedImage.saved(for: session.id))
@@ -544,8 +565,15 @@ final class SessionStore: ObservableObject {
         var shell: (probe: ShellStartupProbe, watch: ShellStartupWatch)? = (ShellStartupProbe(shellPath: shellPath), ShellStartupWatch())
         // The first read of a resumed conversation is its old transcript, which says nothing about this launch.
         var isBaseline = true
+        let started = Date()
+        let reportsBefore = session.reportCount
+        var searchedLog = false
+        session.isUnheard = false
+        // Codex's log is the only other way to learn a turn ended, should its notify be lost, so a Codex agent is
+        // watched while it runs: a `stat` every 2 seconds, and the log's last 64 KB when it changed.
         while session.isRunning, !session.status.isFinished || session.isComposingFollowUp,
-              session.chunks.isEmpty || session.status == .starting || session.startupPrompt != nil || shell != nil,
+              session.chunks.isEmpty || session.status == .starting || session.startupPrompt != nil || shell != nil
+                || session.agent == .codex,
               session.terminalView === terminal, self.session(session.id) != nil {
             var wait: ShellWait?
             // A CLI that answered (a hook, its transcript, its own screen) ended start-up, even when a zsh wrapper
@@ -557,6 +585,26 @@ final class SessionStore: ObservableObject {
             }
             updateStartupPrompt(of: session, terminal: terminal, shellWait: wait)
             if !session.chunks.isEmpty {
+                if session.agent == .codex {
+                    if cached == nil, !searchedLog, let conversation = session.conversationID {
+                        searchedLog = true
+                        cached = await Task.detached(priority: .utility) { ActivityTranscript.codexLog(conversationID: conversation) }.value
+                    }
+                    let url = cached
+                    if let url, let current = TranscriptStamp(url), current != stamp {
+                        let ended = await Task.detached(priority: .utility) { ActivityTranscript.codexTurnEnded(at: url) }.value
+                        let isNew = !isBaseline && stamp != nil
+                        cached = url
+                        stamp = current
+                        isBaseline = false
+                        if isNew, ended, [.starting, .working].contains(session.status), session.terminalView === terminal {
+                            let oldStatus = session.status
+                            EventInterpreter.apply("codex-notify", [:], to: session)
+                            notifyTransition(from: oldStatus, for: session)
+                            updateBadge()
+                        }
+                    }
+                }
                 do { try await Task.sleep(for: .seconds(2)) } catch { return }
                 continue
             }
@@ -579,6 +627,11 @@ final class SessionStore: ObservableObject {
             if !isBaseline, !result.isUnchanged { session.cliConfirmed = true }
             let isNewActivity = !isBaseline
             isBaseline = false
+            // Claude reports every tool it runs, so tools in its log with no report at all mean the reports are lost.
+            if session.agent == .claude, !session.isUnheard, session.reportCount == reportsBefore,
+               Date().timeIntervalSince(started) > 45, result.entries.contains(where: { $0.kind == .tool && $0.state == .completed }) {
+                session.isUnheard = true
+            }
             if !result.isUnchanged {
                 session.startupProgress.update(from: result)
                 if let status = Self.status(after: result.entries, turnEnded: isNewActivity && result.turnEnded, from: session.status, agent: session.agent) {
@@ -633,13 +686,32 @@ final class SessionStore: ObservableObject {
 
     private func openDatabase(url: URL?) {
         do {
-            let database = try SessionDatabase(url: url)
-            sessions = try database.load()
-            sessions.forEach(track)
-            self.database = database
+            try loadDatabase(url: url)
+        } catch let failure as Database.Failure where failure.isUnreadable {
+            // A damaged file would fail every launch: keep it aside for recovery and start a fresh one.
+            let file = url ?? SessionDatabase.defaultURL
+            let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
+            for suffix in ["", "-wal", "-shm"] {
+                let source = URL(fileURLWithPath: file.path + suffix)
+                guard FileManager.default.fileExists(atPath: source.path) else { continue }
+                try? FileManager.default.moveItem(at: source, to: URL(fileURLWithPath: file.path + ".damaged-\(stamp)" + suffix))
+            }
+            do {
+                try loadDatabase(url: url)
+                alert = "The list of agents was damaged and couldn't be read, so Agenticious started a new one. The old file is kept next to it as \(file.lastPathComponent).damaged-\(stamp)."
+            } catch {
+                alert = "Agents won't be saved: couldn't open the database (\(error.localizedDescription))."
+            }
         } catch {
             alert = "Agents won't be saved: couldn't open the database (\(error.localizedDescription))."
         }
+    }
+
+    private func loadDatabase(url: URL?) throws {
+        let database = try SessionDatabase(url: url)
+        sessions = try database.load()
+        sessions.forEach(track)
+        self.database = database
     }
 
     /// `objectWillChange` fires before the new value is stored, so save on the next turn of the run loop,
@@ -663,35 +735,82 @@ final class SessionStore: ObservableObject {
 
     // MARK: - Events
 
+    /// How agents report back. Checks the server first: a launch is when a broken one would start costing reports.
+    private func launcher() -> AgentLauncher {
+        server?.verify()
+        return AgentLauncher(socket: socketPath, outbox: outboxDirectory)
+    }
+
+    /// Cheap, so it runs whenever the app comes forward: a socket file deleted while the app sat in the background
+    /// is made again before anything else reports.
+    func verifyServer() { server?.verify() }
+
     private func startServer() {
-        do {
-            let server = try EventServer(port: port, onProblem: { [weak self] problem in
-                Task { @MainActor in self?.serverError = problem }
-            }, onRequest: { [weak self] request, reply in
-                Task { @MainActor in
-                    guard let self else { return reply(nil) }
-                    reply(StreamDeck.answer(request, presets: self.presets.presets) { self.summon.show(presetID: $0.id, in: self) })
-                }
-            }) { [weak self] event, hook in
-                Task { @MainActor in
-                    guard let self else { return hook.reply(nil) }
-                    switch event.name {
-                    case "AskUserQuestion": self.hold(event) { hook.reply($0) }
-                    case "PermissionRequest": self.holdPermission(event, hook: hook)
-                    default: hook.reply(self.handle(event))
-                    }
+        let server = EventServer(endpoint: .socket(socketPath), onProblem: { [weak self] problem in
+            Task { @MainActor in self.map { $0.serverProblem(problem, at: .socket($0.socketPath)) } }
+        }, onReady: { [weak self] in
+            Task { @MainActor in self?.replayOutbox() }
+        }) { [weak self] event, hook in
+            Task { @MainActor in
+                guard let self else { return hook.reply(nil) }
+                // An agent this app doesn't run (another copy's, or one already removed) mustn't look delivered.
+                guard self.session(event.sessionID) != nil else { return hook.reply(status: "404 Not Found") }
+                switch event.name {
+                case "AskUserQuestion": self.hold(event) { hook.reply($0) }
+                case "PermissionRequest": self.holdPermission(event, hook: hook)
+                default: hook.reply(self.handle(event))
                 }
             }
-            server.start()
-            self.server = server
-        } catch {
-            serverError = "Couldn't listen on port \(port): \(error.localizedDescription)"
+        }
+        server.start()
+        self.server = server
+
+        let local = EventServer(endpoint: .loopback(port), onProblem: { [weak self, port] problem in
+            Task { @MainActor in self?.serverProblem(problem, at: .loopback(port)) }
+        }, onRequest: { [weak self] request, reply in
+            Task { @MainActor in
+                guard let self else { return reply(nil) }
+                reply(StreamDeck.answer(request, presets: self.presets.presets) { self.summon.show(presetID: $0.id, in: self) })
+            }
+        }) { _, hook in hook.reply(status: "404 Not Found") }
+        local.start()
+        localServer = local
+    }
+
+    /// Agents' socket matters most; the Stream Deck's port only for the Stream Deck.
+    private func serverProblem(_ problem: String?, at endpoint: EventEndpoint) {
+        serverProblems[endpoint] = problem.map { endpoint == .loopback(port) ? "Stream Deck: " + $0 : $0 }
+        let next = serverProblems[.socket(socketPath)] ?? serverProblems[.loopback(port)]
+        guard next != serverError else { return }
+        let wasFine = serverError == nil
+        serverError = next
+        if wasFine, let next, endpoint != .loopback(port) {
+            notifications.announce(next, id: "server-problem", opensUpdates: false)
+        }
+    }
+
+    /// Calls the MCP bridge couldn't deliver while the server was down, in the order the agent made them.
+    private func replayOutbox() {
+        let folder = outboxDirectory
+        guard let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return }
+        for file in files where file.pathExtension == "jsonl" {
+            guard let id = UUID(uuidString: file.deletingPathExtension().lastPathComponent) else { continue }
+            // Taken atomically, so the bridge (which flushes it too) and the app never both replay a call.
+            let taken = folder.appendingPathComponent("\(id.uuidString).replaying-\(UUID().uuidString)")
+            guard (try? FileManager.default.moveItem(at: file, to: taken)) != nil else { continue }
+            defer { try? FileManager.default.removeItem(at: taken) }
+            guard session(id) != nil, let text = try? String(contentsOf: taken, encoding: .utf8) else { continue }
+            for line in text.split(whereSeparator: \.isNewline) {
+                _ = handle(AgentEvent(sessionID: id, name: "mcp", body: Data(line.utf8)))
+            }
         }
     }
 
     private func handle(_ event: AgentEvent) -> Data? {
         guard let session = session(event.sessionID), !session.isArchiving, !session.isMarkedFinished else { return nil }
         session.cliConfirmed = true
+        session.reportCount += 1
+        if session.isUnheard { session.isUnheard = false }
 
         let payload = (try? JSONSerialization.jsonObject(with: event.body)) as? [String: Any] ?? [:]
         if event.name == "StatusLine" { return statusLine(payload) }

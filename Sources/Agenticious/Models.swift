@@ -199,6 +199,10 @@ final class AgentSession: ObservableObject, Identifiable {
     var terminalBridge: TerminalBridge?
     /// Something showed the CLI running since this launch: a hook, a CLI screen, or its transcript moving.
     var cliConfirmed = false
+    /// Hooks and tool calls received, so a CLI that works but never reaches the app can be told apart.
+    var reportCount = 0
+    /// The agent is working, by its log, but none of its reports have arrived.
+    @Published var isUnheard = false
     /// What a start-up prompt took attention from, given back when it clears.
     var statusBeforeStartupPrompt: SessionStatus?
 
@@ -407,9 +411,10 @@ final class AgentSession: ObservableObject, Identifiable {
     }
 
     var startupSteps: [Chunk] {
-        guard !isOngoing, chunks.isEmpty, backgroundTask == nil, !isArchiving, !isMarkedFinished,
+        guard chunks.isEmpty, backgroundTask == nil, !isArchiving, !isMarkedFinished,
               status == .starting || (status == .working && isRunning) else { return [] }
-        return startupProgress.steps(for: agent, submitted: status == .working)
+        let unheard = isUnheard ? [Chunk(id: 9, title: "Agenticious can't hear from this agent. Its terminal still works.", status: .blocked)] : []
+        return isOngoing ? unheard : startupProgress.steps(for: agent, submitted: status == .working) + unheard
     }
 
     var allChunksDone: Bool { !chunks.isEmpty && completedChunks == chunks.count }

@@ -1,11 +1,15 @@
 import Foundation
 
 // Minimal MCP server (JSON-RPC over stdio) that the agent uses to report its plan and ask for the human.
-// Every tool call is forwarded to the Agenticious app at POST /hook/<session>/mcp.
+// Every tool call is forwarded to the Agenticious app at POST /hook/<session>/mcp, on the app's private socket.
 
 let environment = ProcessInfo.processInfo.environment
 let sessionID = environment["AGENTICIOUS_SESSION"] ?? ""
-let port = environment["AGENTICIOUS_PORT"] ?? "47821"
+let socketPath = environment["AGENTICIOUS_SOCKET"] ?? ""
+/// Calls the app didn't take yet, one JSON line each, replayed in order by whichever side gets to them first.
+let outbox = environment["AGENTICIOUS_OUTBOX"].flatMap { folder in
+    UUID(uuidString: sessionID).map { URL(fileURLWithPath: folder).appendingPathComponent("\($0.uuidString).jsonl") }
+}
 
 let statusValues = ["pending", "in_progress", "done", "blocked"]
 
@@ -52,7 +56,7 @@ let tools: [[String: Any]] = [
     ],
     [
         "name": "add_cleanup",
-        "description": "Register a shell command that removes something you made outside your worktree's files that must not outlive this task: a test database, another git worktree, a background server, a Docker container. Agenticious runs it when the task is ended or archived, in your working directory, before deleting your worktree. Make it safe to run twice. Registering the same command again replaces it.",
+        "description": "Register a shell command that removes something you made outside your worktree's files that must not outlive this task: a test database, another git worktree, a background server, a Docker container. Once the human approves it, Agenticious runs it when the task is ended or archived, in your working directory, before deleting your worktree. Make it safe to run twice. Registering the same command again replaces it.",
         "inputSchema": [
             "type": "object",
             "properties": [
@@ -105,23 +109,110 @@ func fail(_ id: Any, code: Int, message: String) {
     send(["jsonrpc": "2.0", "id": id, "error": ["code": code, "message": message]])
 }
 
-/// Blocks until Agenticious acknowledges, so the dashboard is updated before the agent moves on.
-func forward(tool: String, arguments: [String: Any]) -> Bool {
-    guard let url = URL(string: "http://127.0.0.1:\(port)/hook/\(sessionID)/mcp"),
-          let body = try? JSONSerialization.data(withJSONObject: ["tool": tool, "args": arguments]) else { return false }
+enum Delivery {
+    case delivered
+    /// The app answered but doesn't run this session (another copy, or the agent was removed): don't keep it.
+    case refused
+    case unreachable
+}
 
-    var request = URLRequest(url: url, timeoutInterval: 2)
-    request.httpMethod = "POST"
-    request.httpBody = body
+/// Blocks until Agenticious acknowledges, so the dashboard is updated before the agent moves on. A few quick retries
+/// ride out the server re-making its socket (about 2 seconds).
+func forward(_ body: Data) -> Delivery {
+    for delay in [0.0, 0.5, 1.5, 3.0] {
+        if delay > 0 { Thread.sleep(forTimeInterval: delay) }
+        switch post(body) {
+        case let status? where (200..<300).contains(status): return .delivered
+        case let status? where status == 404: return .refused
+        case _?: return .unreachable
+        case nil: continue
+        }
+    }
+    return .unreachable
+}
 
-    let done = DispatchSemaphore(value: 0)
-    var delivered = false
-    URLSession.shared.dataTask(with: request) { _, response, _ in
-        delivered = (200..<300).contains((response as? HTTPURLResponse)?.statusCode ?? 0)
-        done.signal()
-    }.resume()
-    done.wait()
-    return delivered
+/// One HTTP request over the Unix socket. Nil when nothing answered.
+func post(_ body: Data) -> Int? {
+    let descriptor = socket(AF_UNIX, SOCK_STREAM, 0)
+    guard descriptor >= 0 else { return nil }
+    defer { close(descriptor) }
+    var timeout = timeval(tv_sec: 5, tv_usec: 0)
+    setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+    setsockopt(descriptor, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+    var noSignal: Int32 = 1
+    setsockopt(descriptor, SOL_SOCKET, SO_NOSIGPIPE, &noSignal, socklen_t(MemoryLayout<Int32>.size))
+    var address = sockaddr_un()
+    address.sun_family = sa_family_t(AF_UNIX)
+    let path = Array(socketPath.utf8)
+    guard !path.isEmpty, path.count < MemoryLayout.size(ofValue: address.sun_path) else { return nil }
+    withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: path); $0[path.count] = 0 }
+    let connected = withUnsafePointer(to: &address) {
+        $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+    }
+    guard connected == 0 else { return nil }
+
+    let request = Data("POST /hook/\(sessionID)/mcp HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n".utf8) + body
+    let sent = request.withUnsafeBytes { buffer -> Bool in
+        var offset = 0
+        while offset < buffer.count {
+            let count = write(descriptor, buffer.baseAddress! + offset, buffer.count - offset)
+            guard count > 0 else { return false }
+            offset += count
+        }
+        return true
+    }
+    guard sent else { return nil }
+    var response = [UInt8](repeating: 0, count: 64)
+    let count = read(descriptor, &response, response.count)
+    guard count > 0 else { return 0 }
+    // "HTTP/1.1 204 No Content"
+    let line = String(decoding: response[0..<count], as: UTF8.self).split(separator: " ")
+    return line.count > 1 ? Int(line[1]) ?? 0 : 0
+}
+
+/// Sends what's waiting first, so the app sees calls in the order the agent made them. False if any is still waiting.
+func flushOutbox() -> Bool {
+    guard let outbox, FileManager.default.fileExists(atPath: outbox.path) else { return true }
+    let taken = outbox.deletingPathExtension().appendingPathExtension("sending-\(getpid())")
+    guard (try? FileManager.default.moveItem(at: outbox, to: taken)) != nil else { return true } // The app took it.
+    defer { try? FileManager.default.removeItem(at: taken) }
+    let lines = (try? String(contentsOf: taken, encoding: .utf8))?.split(whereSeparator: \.isNewline) ?? []
+    for (index, line) in lines.enumerated() where forward(Data(line.utf8)) == .unreachable {
+        lines[index...].forEach { keep(Data($0.utf8)) }
+        return false
+    }
+    return true
+}
+
+func keep(_ body: Data) {
+    guard let outbox else { return }
+    try? FileManager.default.createDirectory(at: outbox.deletingLastPathComponent(), withIntermediateDirectories: true)
+    if !FileManager.default.fileExists(atPath: outbox.path) {
+        FileManager.default.createFile(atPath: outbox.path, contents: nil, attributes: [.posixPermissions: 0o600])
+    }
+    guard let handle = try? FileHandle(forWritingTo: outbox) else { return }
+    defer { try? handle.close() }
+    _ = try? handle.seekToEnd()
+    try? handle.write(contentsOf: body + Data("\n".utf8))
+}
+
+/// Delivered now, or kept for the app to pick up once it's reachable again.
+func report(tool: String, arguments: [String: Any]) -> String {
+    guard let body = try? JSONSerialization.data(withJSONObject: ["tool": tool, "args": arguments]) else {
+        return "Agenticious couldn't read this call. Carry on normally."
+    }
+    guard flushOutbox() else {
+        keep(body)
+        return "Agenticious isn't reachable right now; it will show this once it is. Carry on normally."
+    }
+    switch forward(body) {
+    case .delivered: return "Shown on the Agenticious dashboard."
+    case .refused: return "Agenticious isn't tracking this session. Carry on normally."
+    case .unreachable:
+        keep(body)
+        return outbox == nil ? "Agenticious isn't reachable. Carry on normally."
+            : "Agenticious isn't reachable right now; it will show this once it is. Carry on normally."
+    }
 }
 
 func callTool(_ id: Any, _ params: [String: Any]) {
@@ -129,8 +220,7 @@ func callTool(_ id: Any, _ params: [String: Any]) {
         return fail(id, code: -32602, message: "Unknown tool")
     }
 
-    let delivered = forward(tool: name, arguments: params["arguments"] as? [String: Any] ?? [:])
-    let text = delivered ? "Shown on the Agenticious dashboard." : "Agenticious isn't reachable. Carry on normally."
+    let text = report(tool: name, arguments: params["arguments"] as? [String: Any] ?? [:])
     reply(id, result: ["content": [["type": "text", "text": text]]])
 }
 

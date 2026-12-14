@@ -5,7 +5,10 @@ import SQLite3
 final class Database {
     struct Failure: LocalizedError {
         let message: String
+        var code: Int32 = SQLITE_ERROR
         var errorDescription: String? { message }
+        /// The file isn't a database SQLite can read any more; nothing in it can be saved by retrying.
+        var isUnreadable: Bool { code == SQLITE_CORRUPT || code == SQLITE_NOTADB }
     }
 
     struct Row {
@@ -21,10 +24,13 @@ final class Database {
 
     init(url: URL) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        guard sqlite3_open(url.path, &handle) == SQLITE_OK else {
+        let opened = sqlite3_open(url.path, &handle)
+        guard opened == SQLITE_OK else {
             defer { sqlite3_close(handle) }
-            throw Failure(message: String(cString: sqlite3_errmsg(handle)))
+            throw Failure(message: String(cString: sqlite3_errmsg(handle)), code: opened)
         }
+        // Waits briefly for a lock instead of failing a save outright.
+        sqlite3_busy_timeout(handle, 2000)
         try execute("PRAGMA journal_mode = WAL")
         try execute("PRAGMA foreign_keys = ON")
     }
@@ -34,9 +40,18 @@ final class Database {
     }
 
     /// Bumped by each migration, so every one runs exactly once.
-    var schemaVersion: Int {
-        get { (try? query("PRAGMA user_version").first?.int("user_version")) ?? 0 }
-        set { try? execute("PRAGMA user_version = \(newValue)") }
+    func schemaVersion() throws -> Int {
+        try query("PRAGMA user_version").first?.int("user_version") ?? 0
+    }
+
+    /// Runs `body` and records `version` in one transaction: a migration interrupted halfway leaves no column added
+    /// without its version, which would fail every launch after with "duplicate column".
+    func migrate(to version: Int, _ body: () throws -> Void) throws {
+        guard try schemaVersion() < version else { return }
+        try transaction {
+            try body()
+            try execute("PRAGMA user_version = \(version)")
+        }
     }
 
     func execute(_ sql: String, _ values: Any?...) throws {
@@ -113,6 +128,6 @@ final class Database {
     }
 
     private func failure() -> Failure {
-        Failure(message: String(cString: sqlite3_errmsg(handle)))
+        Failure(message: String(cString: sqlite3_errmsg(handle)), code: sqlite3_errcode(handle) & 0xff)
     }
 }

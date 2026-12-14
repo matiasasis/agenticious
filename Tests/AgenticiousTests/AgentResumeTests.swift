@@ -11,7 +11,7 @@ final class AgentResumeTests: XCTestCase {
             session.status = .interrupted
             session.conversationID = UUID().uuidString
             session.chunks = [Chunk(id: 1, title: "Finish the fix", status: .inProgress)]
-            let spec = try AgentLauncher(port: 47821, supportDirectory: folder).spec(for: session, resuming: true)
+            let spec = try AgentLauncher(socket: "/tmp/agenticious-test.sock", supportDirectory: folder).spec(for: session, resuming: true)
             XCTAssertEqual(spec.directory, folder.path)
             XCTAssertTrue(spec.environment.contains("AD_CONVERSATION=\(session.conversationID!)"))
             XCTAssertTrue(spec.environment.contains("AD_RESUME_PROMPT=\(session.resumePrompt!)"))
@@ -28,7 +28,7 @@ final class AgentResumeTests: XCTestCase {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let session = AgentSession(task: "Tidy the build", agent: .claude, project: .none, directory: folder)
-        _ = try AgentLauncher(port: 47990, supportDirectory: folder).spec(for: session)
+        _ = try AgentLauncher(socket: "/tmp/agenticious-test.sock", supportDirectory: folder).spec(for: session)
         let file = folder.appendingPathComponent("Agenticious/sessions/\(session.id.uuidString)/settings.json")
         let settings = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
         let hooks = try XCTUnwrap(settings["hooks"] as? [String: [[String: Any]]])
@@ -43,7 +43,9 @@ final class AgentResumeTests: XCTestCase {
         XCTAssertEqual(commands[0]["type"] as? String, "command")
         XCTAssertEqual(commands[0]["timeout"] as? Int, 86_400)
         XCTAssertEqual(commands[0]["command"] as? String,
-                       "curl -s -m 86400 -X POST --data-binary @- 'http://127.0.0.1:47990/hook/\(session.id.uuidString)/PermissionRequest' 2>/dev/null || true",
+                       "'/usr/bin/curl' '-s' '--noproxy' '*' '--unix-socket' '/tmp/agenticious-test.sock' '-m' '86400' '--retry' '2' "
+                       + "'--retry-connrefused' '--retry-delay' '1' '--retry-max-time' '5' '-X' 'POST' '--data-binary' '@-' "
+                       + "'http://localhost/hook/\(session.id.uuidString)/PermissionRequest' 2>/dev/null || true",
                        "the reply reaches Claude as the hook's output; an unreachable app is an empty one")
 
         let failure = try XCTUnwrap(hooks["PostToolUseFailure"]?.first)
@@ -55,12 +57,12 @@ final class AgentResumeTests: XCTestCase {
         // Resuming writes the file again, which is how an agent from an earlier version gets the hook.
         try FileManager.default.removeItem(at: file)
         session.conversationID = UUID().uuidString
-        _ = try AgentLauncher(port: 47990, supportDirectory: folder).spec(for: session, resuming: true)
+        _ = try AgentLauncher(socket: "/tmp/agenticious-test.sock", supportDirectory: folder).spec(for: session, resuming: true)
         let resumed = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
         XCTAssertNotNil((resumed["hooks"] as? [String: Any])?["PermissionRequest"])
 
         let codex = AgentSession(task: "Tidy the build", agent: .codex, project: .none, directory: folder)
-        let spec = try AgentLauncher(port: 47990, supportDirectory: folder).spec(for: codex)
+        let spec = try AgentLauncher(socket: "/tmp/agenticious-test.sock", supportDirectory: folder).spec(for: codex)
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("Agenticious/sessions/\(codex.id.uuidString)/settings.json").path))
         XCTAssertFalse((spec.arguments + spec.environment).contains { $0.contains("PermissionRequest") || $0.contains("PostToolUseFailure") })
     }
@@ -77,7 +79,7 @@ final class AgentResumeTests: XCTestCase {
             for session in [chat, completed] {
                 session.conversationID = UUID().uuidString
                 XCTAssertNil(session.resumePrompt)
-                let spec = try AgentLauncher(port: 47821, supportDirectory: folder).spec(for: session, resuming: true)
+                let spec = try AgentLauncher(socket: "/tmp/agenticious-test.sock", supportDirectory: folder).spec(for: session, resuming: true)
                 XCTAssertFalse(spec.environment.contains { $0.hasPrefix("AD_RESUME_PROMPT=") })
                 XCTAssertFalse(spec.arguments.last!.contains(#""$AD_RESUME_PROMPT""#))
                 session.prepareToResume()
@@ -85,7 +87,7 @@ final class AgentResumeTests: XCTestCase {
             }
         }
         let unknown = AgentSession(task: "Interrupted", agent: .codex, project: .none, directory: folder)
-        let spec = try AgentLauncher(port: 47821).spec(for: unknown, resuming: true)
+        let spec = try AgentLauncher(socket: "/tmp/agenticious-test.sock").spec(for: unknown, resuming: true)
         XCTAssertNil(unknown.resumePrompt)
         XCTAssertFalse(spec.arguments.last!.contains(#""$AD_CONVERSATION""#))
         XCTAssertFalse(spec.arguments.last!.contains(#""$AD_RESUME_PROMPT""#))

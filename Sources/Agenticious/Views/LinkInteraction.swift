@@ -59,7 +59,7 @@ struct LinkedMarkdownText: NSViewRepresentable {
             if intent.contains(.stronglyEmphasized) { font = NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask) }
             if intent.contains(.emphasized) { font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask) }
             var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.labelColor]
-            if let url = run.link {
+            if let url = run.link, SafeLink.opens(url) {
                 attributes[.link] = url
                 attributes[.foregroundColor] = NSColor(AgenticiousStyle.violet)
                 attributes[.cursor] = NSCursor.pointingHand
@@ -118,5 +118,18 @@ extension NSView {
         guard !clipped.isEmpty, clipped.origin.x.isFinite, clipped.origin.y.isFinite,
               clipped.width.isFinite, clipped.height.isFinite else { return }
         addCursorRect(clipped, cursor: .pointingHand)
+    }
+}
+
+/// Links in an agent's words are clickable only to web pages and mail: text the agent read can steer it into linking
+/// `file:///…/x.command` or a custom scheme, which would run or open something with one click.
+enum SafeLink {
+    static func opens(_ url: URL) -> Bool {
+        ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "")
+    }
+
+    /// A file the agent named is shown in Finder, never opened: opening a script or an app runs it.
+    static func reveal(_ path: String) {
+        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
     }
 }

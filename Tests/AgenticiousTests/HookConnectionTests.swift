@@ -3,7 +3,7 @@ import SwiftUI
 import XCTest
 @testable import Agenticious
 
-/// A hook's `curl`, as far as the server can tell: one POST on a loopback socket, then whatever comes back.
+/// A hook's `curl`, as far as the server can tell: one POST on the app's socket, then whatever comes back.
 private final class HookClient: @unchecked Sendable {
     private let connection: NWConnection
     private let queue = DispatchQueue(label: "agenticious.tests.hook-client")
@@ -11,11 +11,11 @@ private final class HookClient: @unchecked Sendable {
     private var received = Data()
     private var isClosed = false
 
-    init(port: UInt16, path: String, payload: [String: Any] = [:]) throws {
+    init(socket: String, path: String, payload: [String: Any] = [:]) throws {
         let body = try JSONSerialization.data(withJSONObject: payload)
-        connection = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!, using: .tcp)
+        connection = NWConnection(to: .unix(path: socket), using: .tcp)
         connection.start(queue: queue)
-        let head = "POST \(path) HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\n\r\n"
+        let head = "POST \(path) HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\n\r\n"
         connection.send(content: Data(head.utf8) + body, completion: .contentProcessed { _ in })
         read()
     }
@@ -75,16 +75,18 @@ final class HookConnectionTests: XCTestCase {
     @MainActor
     func testAHookIsAnsweredOnceAndAHangUpIsHeardOnlyBeforeAReply() async throws {
         let log = Log()
-        let server = try EventServer(port: 0) { _, hook in
+        let socket = Self.socketPath()
+        defer { try? FileManager.default.removeItem(atPath: (socket as NSString).deletingLastPathComponent) }
+        let server = EventServer(endpoint: .socket(socket)) { _, hook in
             log.add(hook)
             hook.onClose { log.closed() }
         }
         server.start()
-        try await eventually("a port") { (server.boundPort ?? 0) != 0 }
-        let port = try XCTUnwrap(server.boundPort)
+        defer { server.stop() }
+        try await eventually("the socket") { UnixSocket.answers(socket) }
         let path = "/hook/\(UUID().uuidString)/PermissionRequest"
 
-        let answered = try HookClient(port: port, path: path)
+        let answered = try HookClient(socket: socket, path: path)
         try await eventually("the request") { log.first != nil }
         try await settle()
         XCTAssertNil(answered.response, "held until someone replies")
@@ -98,7 +100,7 @@ final class HookConnectionTests: XCTestCase {
         try await settle()
         XCTAssertEqual(log.closeCount, 0, "closing after a reply is not a hang-up")
 
-        let killed = try HookClient(port: port, path: path)
+        let killed = try HookClient(socket: socket, path: path)
         try await eventually("the second request") { log.count == 2 }
         killed.hangUp()
         try await eventually("the hang-up") { log.closeCount == 1 }
@@ -106,19 +108,84 @@ final class HookConnectionTests: XCTestCase {
         XCTAssertEqual(log.closeCount, 1, "heard once")
     }
 
-    /// Another copy of the app holding the port must not leave agents silently unheard once it lets go.
-    func testAListenerThatCannotBindSaysSoAndRecoversWhenThePortFrees() async throws {
-        let holder = try EventServer(port: 0) { _, hook in hook.reply(nil) }
+    static func socketPath() -> String {
+        FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("events.sock").path
+    }
+
+    /// Another copy of the app on the socket must not leave agents silently unheard once it lets go.
+    func testAListenerThatCannotBindSaysSoAndRecoversWhenTheSocketFrees() async throws {
+        let socket = Self.socketPath()
+        defer { try? FileManager.default.removeItem(atPath: (socket as NSString).deletingLastPathComponent) }
+        let holder = EventServer(endpoint: .socket(socket)) { _, hook in hook.reply(nil) }
         holder.start()
-        try await eventually("a port") { (holder.boundPort ?? 0) != 0 }
-        let port = try XCTUnwrap(holder.boundPort)
+        try await eventually("the socket") { UnixSocket.answers(socket) }
 
         let problems = Problems()
-        let server = try EventServer(port: port, retryDelay: 0.1, onProblem: { problems.add($0) }) { _, hook in hook.reply(nil) }
+        let server = EventServer(endpoint: .socket(socket), retryDelay: 0.1, onProblem: { problems.add($0) }) { _, hook in hook.reply(nil) }
         server.start()
-        try await eventually("the failure") { problems.last??.contains("port \(port)") == true }
+        defer { server.stop() }
+        try await eventually("the failure") { problems.last??.contains("another copy") == true }
         holder.stop()
         try await eventually("the recovery") { problems.last.map { $0 == nil } == true }
+        XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: socket)[.posixPermissions] as? Int, 0o600)
+
+        // Deleted from under the running server, the socket is made again on the next check.
+        try FileManager.default.removeItem(atPath: socket)
+        XCTAssertFalse(UnixSocket.answers(socket))
+        server.verify()
+        try await eventually("the socket again") { UnixSocket.answers(socket) }
+    }
+
+    /// The shared port answers local tools, never agents: anyone could reach it with a session id from `ps`.
+    func testTheLoopbackPortTurnsAwayHooksAndBadRequestsWithoutCrashing() async throws {
+        let events = Log()
+        let local = EventServer(endpoint: .loopback(0)) { _, hook in events.add(hook) }
+        local.start()
+        defer { local.stop() }
+        try await eventually("a port") { (local.boundPort ?? 0) != 0 }
+        let port = try XCTUnwrap(local.boundPort)
+        func send(_ raw: String) async throws -> String {
+            let reply = RawClient(port: port, request: Data(raw.utf8))
+            try await eventually("a reply") { reply.response != nil }
+            return reply.response ?? ""
+        }
+        let hook = try await send("POST /hook/\(UUID().uuidString)/mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 2\r\n\r\n{}")
+        XCTAssertTrue(hook.hasPrefix("HTTP/1.1 404"), hook)
+        XCTAssertEqual(events.count, 0)
+        for malformed in ["", "-1", "x"] {
+            let reply = try await send("POST /presets HTTP/1.1\r\nContent-Length:\(malformed)\r\n\r\n")
+            XCTAssertTrue(reply.hasPrefix("HTTP/1.1 400"), "Content-Length '\(malformed)': \(reply)")
+        }
+        let huge = try await send("POST /presets HTTP/1.1\r\nContent-Length: \(EventServer.maxBodyBytes + 1)\r\n\r\n")
+        XCTAssertTrue(huge.hasPrefix("HTTP/1.1 413"), huge)
+        let endless = try await send("GET /" + String(repeating: "a", count: EventServer.maxHeaderBytes + 10))
+        XCTAssertTrue(endless.hasPrefix("HTTP/1.1 431"), endless)
+    }
+
+    private final class RawClient: @unchecked Sendable {
+        private let connection: NWConnection
+        private let lock = NSLock()
+        private var received = Data()
+        private var closed = false
+
+        init(port: UInt16, request: Data) {
+            connection = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!, using: .tcp)
+            connection.start(queue: .global())
+            connection.send(content: request, completion: .contentProcessed { _ in })
+            read()
+        }
+
+        private func read() {
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 16) { [self] data, _, isComplete, error in
+                lock.withLock {
+                    if let data { received.append(data) }
+                    if isComplete || error != nil { closed = true }
+                }
+                if !isComplete, error == nil { read() }
+            }
+        }
+
+        var response: String? { lock.withLock { closed ? String(decoding: received, as: UTF8.self) : nil } }
     }
 
     private final class Problems: @unchecked Sendable {
@@ -144,10 +211,9 @@ final class HookConnectionTests: XCTestCase {
         let session = try XCTUnwrap(store.session(saved.id))
         session.isRunning = true
         session.status = .working
-        try await eventually("a port") { (store.listeningPort ?? 0) != 0 }
-        let port = try XCTUnwrap(store.listeningPort)
+        try await eventually("the socket") { UnixSocket.answers(store.socketPath) }
         func post(_ event: String, _ payload: [String: Any], to other: UUID? = nil) throws -> HookClient {
-            try HookClient(port: port, path: "/hook/\((other ?? session.id).uuidString)/\(event)", payload: payload)
+            try HookClient(socket: store.socketPath, path: "/hook/\((other ?? session.id).uuidString)/\(event)", payload: payload)
         }
 
         // Request in, held, shown; a click on Allow sends exactly the allow.
@@ -217,7 +283,8 @@ final class HookConnectionTests: XCTestCase {
         XCTAssertEqual(plan.status, "HTTP/1.1 204 No Content")
         let unknown = try post("PermissionRequest", PermissionFixture.touch, to: UUID())
         try await eventually("the unknown agent's reply") { unknown.response != nil }
-        XCTAssertEqual(unknown.status, "HTTP/1.1 204 No Content")
+        XCTAssertEqual(unknown.status, "HTTP/1.1 404 Not Found", "not counted as delivered; still no decision for Claude")
+        XCTAssertEqual(unknown.body, "")
         session.isRunning = false
         let idle = try post("PermissionRequest", PermissionFixture.touch)
         try await eventually("the stopped agent's reply") { idle.response != nil }
@@ -287,8 +354,8 @@ final class HookConnectionTests: XCTestCase {
         }
 
         func post(_ event: String, _ payload: [String: Any]) async throws -> HookClient {
-            try await eventually("a port") { (store.listeningPort ?? 0) != 0 }
-            return try HookClient(port: try XCTUnwrap(store.listeningPort), path: "/hook/\(session.id.uuidString)/\(event)", payload: payload)
+            try await eventually("the socket") { UnixSocket.answers(store.socketPath) }
+            return try HookClient(socket: store.socketPath, path: "/hook/\(session.id.uuidString)/\(event)", payload: payload)
         }
     }
 
@@ -489,9 +556,9 @@ final class HookConnectionTests: XCTestCase {
         let session = try XCTUnwrap(store.session(saved.id))
         session.isRunning = true
         session.status = .working
-        try await eventually("a port") { (store.listeningPort ?? 0) != 0 }
+        try await eventually("the socket") { UnixSocket.answers(store.socketPath) }
 
-        _ = try AgentLauncher(port: try XCTUnwrap(store.listeningPort), supportDirectory: folder).spec(for: session)
+        _ = try AgentLauncher(socket: store.socketPath, supportDirectory: folder).spec(for: session)
         let file = folder.appendingPathComponent("Agenticious/sessions/\(session.id.uuidString)/settings.json")
         let settings = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
         let entry = try XCTUnwrap(((settings["hooks"] as? [String: Any])?["PermissionRequest"] as? [[String: Any]])?.first)
@@ -534,7 +601,7 @@ final class HookConnectionTests: XCTestCase {
         // An app that isn't there is the same empty answer, at once.
         let nobody = Process(), silence = Pipe()
         nobody.executableURL = URL(fileURLWithPath: "/bin/sh")
-        nobody.arguments = ["-c", command.replacingOccurrences(of: ":\(store.listeningPort ?? 0)/", with: ":1/")]
+        nobody.arguments = ["-c", command.replacingOccurrences(of: store.socketPath, with: store.socketPath + ".gone")]
         nobody.standardInput = FileHandle.nullDevice
         nobody.standardOutput = silence
         try nobody.run()

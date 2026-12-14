@@ -88,7 +88,7 @@ final class ChatTaskTests: XCTestCase {
         for agent in AgentKind.allCases {
             let session = AgentSession(task: "Pair", prompt: "Build it", agent: agent, project: .none,
                                        directory: folder, taskType: TaskType(template: preset))
-            let spec = try AgentLauncher(port: 47821, supportDirectory: folder).spec(for: session)
+            let spec = try AgentLauncher(socket: "/tmp/agenticious-test.sock", supportDirectory: folder).spec(for: session)
             let key = agent == .claude ? "AD_SYSPROMPT=" : "AD_PROMPT="
             let instructions = try XCTUnwrap(spec.environment.first { $0.hasPrefix(key) })
             XCTAssertTrue(instructions.contains(ChunkingPrompt.ongoingText))

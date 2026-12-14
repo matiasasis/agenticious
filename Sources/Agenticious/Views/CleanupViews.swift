@@ -10,33 +10,49 @@ struct CleanupTaskList: View {
     var body: some View {
         let workspace = workspaceTasks
         let count = session.cleanupTasks.count + workspace.count
-        if count > 0, !session.isMarkedFinished {
+        if count > 0, !session.isMarkedFinished || !session.unapprovedCleanup.isEmpty {
             DisclosureGroup(isExpanded: $isExpanded) {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(session.cleanupTasks) { task in
-                        row(task, source: "From the agent") { session.cleanupTasks.removeAll { $0 == task } }
+                        row(task, source: "From the agent", approve: task.isApproved ? nil : { session.approveCleanup(task) }) {
+                            session.cleanupTasks.removeAll { $0 == task }
+                        }
                     }
                     ForEach(workspace) { row($0, source: "Workspace", remove: nil) }
                 }
                 .padding(.top, 6)
             } label: {
-                Label("\(count) cleanup \(count == 1 ? "task runs" : "tasks run") when this agent ends", systemImage: "sparkles")
+                let waiting = session.unapprovedCleanup.count
+                Label(waiting > 0
+                      ? "\(count) cleanup \(count == 1 ? "task" : "tasks") · \(waiting) \(waiting == 1 ? "needs" : "need") your approval"
+                      : "\(count) cleanup \(count == 1 ? "task runs" : "tasks run") when this agent ends",
+                      systemImage: waiting > 0 ? "exclamationmark.shield" : "sparkles")
                     .scaledFont(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(waiting > 0 ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
             }
             .tint(AgenticiousStyle.violet)
         }
     }
 
-    private func row(_ task: CleanupTask, source: String, remove: (() -> Void)?) -> some View {
+    private func row(_ task: CleanupTask, source: String, approve: (() -> Void)? = nil, remove: (() -> Void)?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(task.title).scaledFont(.caption.weight(.semibold))
+                // The whole command, so what you approve is what runs.
                 Text(task.command).scaledFont(.system(size: 11, design: .monospaced)).foregroundStyle(AgenticiousStyle.lime)
-                    .textSelection(.enabled).lineLimit(3)
+                    .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                if approve != nil {
+                    Text("Runs on your Mac, outside the agent's sandbox, only if you approve it.")
+                        .scaledFont(.caption2).foregroundStyle(.secondary)
+                }
             }
             Spacer()
             Text(source).scaledFont(.caption2).foregroundStyle(.secondary)
+            if let approve {
+                Button("Approve", action: approve)
+                    .buttonStyle(AgenticiousButtonStyle(isPrimary: false))
+                    .help("Run this command when the agent ends")
+            }
             if let remove {
                 Button("Don't run this", systemImage: "xmark.circle", action: remove)
                     .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
