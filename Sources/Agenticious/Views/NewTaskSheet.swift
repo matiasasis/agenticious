@@ -12,8 +12,6 @@ struct NewTaskSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.textScale) private var textScale
 
-    @AppStorage("lastTaskPreset") private var lastTaskPreset = "custom"
-    @AppStorage("lastWorkspace") private var lastWorkspace = ""
     private let restoreTemplate: Bool
     /// Set in the floating Summon window, which isn't a SwiftUI presentation: `dismiss` has nothing to end there.
     private let host: SummonWindowHost?
@@ -58,7 +56,7 @@ struct NewTaskSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            TaskTemplatePicker(selection: $template, templates: presets.offeredPresets)
+            TaskTemplatePicker(selection: Binding(get: { template }, set: selectPreset), templates: presets.offeredPresets)
                 .padding(.horizontal, 24)
                 .padding(.vertical, 12)
             ScrollView {
@@ -94,19 +92,11 @@ struct NewTaskSheet: View {
         .onDisappear { pasteMonitor.map(NSEvent.removeMonitor) }
         .onAppear {
             guard !loadedPreset else { return }
-            loadedPreset = true
             agent = clients.preferred(agent)
-            template = presets.preset(id: restoreTemplate ? lastTaskPreset : template.id)
-            lastTaskPreset = template.id
-            lastWorkspace = project.path ?? ""
-            skillPaths = template.skillPaths
+            selectPreset(restoreTemplate ? presets.lastPreset(for: project) : presets.preset(id: template.id))
+            loadedPreset = true
         }
-        .onChange(of: template.id) { _, id in
-            skillPaths = template.skillPaths
-            lastTaskPreset = id
-        }
-        .onChange(of: project) { _, project in lastWorkspace = project.path ?? "" }
-        .onReceive(presetRequests) { template = presets.preset(id: $0) }
+        .onReceive(presetRequests) { selectPreset(presets.preset(id: $0)) }
         .task(id: project.path) { await repository.check(project.path) }
         .onChange(of: project, initial: true) { _, project in
             updates.configure(project: project, agents: clients.enabled)
@@ -122,6 +112,18 @@ struct NewTaskSheet: View {
 
     private var presetRequests: AnyPublisher<String, Never> {
         host?.presetRequests.eraseToAnyPublisher() ?? Empty().eraseToAnyPublisher()
+    }
+
+    private func selectPreset(_ preset: TaskTemplate) {
+        if template.id != preset.id || !loadedPreset { skillPaths = preset.skillPaths }
+        template = preset
+        presets.remember(preset, for: project)
+    }
+
+    private func selectProject(_ choice: Project) {
+        guard choice != project else { return }
+        project = choice
+        selectPreset(presets.lastPreset(for: choice))
     }
 
     private func close() {
@@ -193,7 +195,7 @@ struct NewTaskSheet: View {
                     DropdownRow(title: choice.name, detail: choice.path.map { URL(fileURLWithPath: $0).deletingLastPathComponent().path }
                                     ?? "Ideas without a codebase",
                                 project: choice, isSelected: project == choice) {
-                        project = choice
+                        selectProject(choice)
                         showingProjects = false
                     }
                     .help(choice.path ?? "Run from your home folder")
@@ -491,7 +493,7 @@ struct NewTaskSheet: View {
     }
 
     private func addFolder() {
-        if let url = FolderPicker.choose(startingAt: project.path) { project = store.addFavorite(url) }
+        if let url = FolderPicker.choose(startingAt: project.path) { selectProject(store.addFavorite(url)) }
     }
 
     /// Text fields don't take images, so ⌘V with an image on the clipboard attaches it instead; text pastes as usual.
