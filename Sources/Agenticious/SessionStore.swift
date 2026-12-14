@@ -58,6 +58,8 @@ final class SessionStore: ObservableObject {
     @Published var selection: Selection? = .overview
     @Published var history = SessionHistory()
     @Published var composer: Composer?
+    /// The Add workspace window, where a folder is opened or a new one is created, and the step it opens on.
+    @Published var addingWorkspace: AddWorkspaceStep?
     @Published var alert: String?
 
     let port: UInt16
@@ -126,7 +128,7 @@ final class SessionStore: ObservableObject {
     /// Restarting to update now would cut off work: an agent starting, working or running background work, the app
     /// busy with one (archiving), or a new task being written.
     var blocksUpdateRestart: Bool {
-        composer != nil || summon.isPanelOpen || sessions.contains { session in
+        composer != nil || addingWorkspace != nil || summon.isPanelOpen || sessions.contains { session in
             session.isArchiving || session.backgroundTask != nil
                 || (session.isRunning && [.starting, .working, .waiting].contains(session.presentedStatus))
         }
