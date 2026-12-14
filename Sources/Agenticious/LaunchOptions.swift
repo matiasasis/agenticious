@@ -21,6 +21,7 @@ struct LaunchOptions {
     let showPreferences: Bool
     let showSettings: Bool
     let showSkills: Bool
+    let showUpdates: Bool
     let showProviders: Bool
     let sessionToShow: UUID?
     let showFinished: Bool
@@ -43,6 +44,7 @@ struct LaunchOptions {
         showPreferences = arguments.contains("--preferences")
         showSettings = arguments.contains("--settings")
         showSkills = arguments.contains("--skills")
+        showUpdates = arguments.contains("--updates")
         showProviders = arguments.contains("--providers")
         sessionToShow = value("--session").flatMap(UUID.init(uuidString:))
         showFinished = arguments.contains("--finished")

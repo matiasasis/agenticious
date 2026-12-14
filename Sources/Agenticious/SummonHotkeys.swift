@@ -4,7 +4,7 @@ import Combine
 /// Keeps the system-wide shortcuts in step with the presets, and opens the floating Summon window when one is pressed.
 @MainActor
 final class SummonHotkeys: ObservableObject {
-    /// Why a preset's shortcut isn't working, by preset id; shown on its card in Customize.
+    /// Why a preset's shortcut isn't working, by preset id; shown on its card in Settings → Task presets.
     @Published private(set) var problems: [String: String] = [:]
     /// Nothing is registered while a shortcut is being recorded, so pressing one already in use records it instead of firing it.
     var isRecording = false { didSet { if isRecording != oldValue { register() } } }

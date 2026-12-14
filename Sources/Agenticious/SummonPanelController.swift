@@ -117,7 +117,7 @@ extension NSApplication {
     }
 }
 
-/// Where a preset's shortcut opens the floating Summon window. Chosen in Customize → Preferences → General.
+/// Where a preset's shortcut opens the floating Summon window. Chosen in Settings → Preferences → General.
 enum SummonPosition: String, CaseIterable, Identifiable {
     case mainDisplay, currentDisplay, currentWindow
 

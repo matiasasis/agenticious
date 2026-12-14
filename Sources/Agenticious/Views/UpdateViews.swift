@@ -47,7 +47,22 @@ struct UpdateReadyCard: View {
     }
 }
 
-struct UpdatePreferencesView: View {
+/// Settings → Updates: the version you have, checking for a newer one, and when updates download and install.
+struct UpdatesView: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                Text("Updates").scaledFont(.system(size: 30, weight: .bold, design: .rounded))
+                UpdateOptions()
+            }
+            .padding(28).frame(maxWidth: 760, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+private struct UpdateOptions: View {
     @EnvironmentObject private var updater: AppUpdater
 
     var body: some View {

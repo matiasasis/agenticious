@@ -94,7 +94,7 @@ struct MenuBarContent: View {
                 }
             }
             if usage.isRefreshing {
-                Text("Checking for updates…").scaledFont(.caption).foregroundStyle(.secondary)
+                Text("Checking usage…").scaledFont(.caption).foregroundStyle(.secondary)
             } else if let checked = usage.lastChecked {
                 Text("Checked \(checked.formatted(date: .omitted, time: .shortened))")
                     .scaledFont(.caption).foregroundStyle(.secondary)
