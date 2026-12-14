@@ -154,7 +154,47 @@ enum ModelCatalog {
     /// runs. Offer the ones its own picker lists.
     private static func codexMenu() -> ModelMenu {
         let cache = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/models_cache.json")
-        return codexCache.menu(cache, fallback: codexMenu(cache: nil), parse: codexMenu(cache:))
+        let shared = codexCache.menu(cache, fallback: codexMenu(cache: nil), parse: codexMenu(cache:))
+        let own = ownCodexCache.menu(ownCodexList, fallback: codexMenu(cache: nil), parse: codexMenu(cache:))
+        return newerList(shared, own)
+    }
+
+    private static let ownCodexCache = FileCache()
+
+    // Older sessions in other apps can overwrite Codex's shared list.
+    private static var ownCodexList: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Agenticious/codex-models.json")
+    }
+
+    static func newerList(_ shared: ModelMenu, _ own: ModelMenu) -> ModelMenu {
+        guard let ownVersion = own.listedBy, !own.families.isEmpty else { return shared }
+        guard let sharedVersion = shared.listedBy, !shared.families.isEmpty else { return own }
+        // Codex refreshes the shared list more often, so it wins ties.
+        return ownVersion.compare(sharedVersion, options: .numeric) == .orderedDescending ? own : shared
+    }
+
+    static func fetchCodexModels(with installation: ProviderInstallation, in directory: String,
+                                 current: ModelMenu = menu(for: .codex),
+                                 run: ProviderInstallation.Run = DiagnosticCommand.runScript) -> Data? {
+        guard installation.agent == .codex else { return nil }
+        if !current.families.isEmpty, let version = current.listedBy,
+           version.compare(installation.version, options: .numeric) != .orderedAscending { return nil }
+
+        // The catalog can exceed the diagnostic command's stdout limit.
+        let partial = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: partial) }
+        let command = AgentLauncher.shellCommand([installation.executable, "debug", "models"])
+        let result = run("exec \(command) > \(AgentLauncher.shellCommand([partial.path]))", directory, 35)
+        guard result.failure == nil, result.exitCode == 0, var list = jsonObject(partial),
+              !codexMenu(cache: list).families.isEmpty else { return nil }
+        list["client_version"] = installation.version
+        return try? JSONSerialization.data(withJSONObject: list)
+    }
+
+    static func saveCodexModels(_ data: Data, to url: URL = ownCodexList) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: url, options: .atomic)
     }
 
     static func codexMenu(cache: [String: Any]?) -> ModelMenu {
