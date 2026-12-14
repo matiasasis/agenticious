@@ -690,7 +690,7 @@ private struct DropdownList<Rows: View>: View {
     }
 }
 
-private struct DropdownRow: View {
+struct DropdownRow: View {
     let title: String
     var detail: String?
     var symbol: String?
@@ -725,8 +725,10 @@ private struct DropdownRow: View {
                 if showsChevron { Image(systemName: "chevron.right").foregroundStyle(secondary) }
                 Image(systemName: "checkmark").foregroundStyle(AgenticiousStyle.lime).opacity(isSelected ? 1 : 0)
             }
+            .scaledFont(.body)
             .foregroundStyle(isHovered ? AgenticiousStyle.lime : Color.primary)
-            .padding(10)
+            .padding(.horizontal, 10)
+            .padding(.vertical, project == nil ? 10 : 5)
             .frame(maxWidth: .infinity, alignment: .leading)
             // The whole line lights up under the pointer, edge to edge.
             .background(AgenticiousStyle.lime.opacity(isHovered ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 8))

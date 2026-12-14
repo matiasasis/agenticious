@@ -107,7 +107,8 @@ A native macOS dashboard for running many coding agents (Claude Code and Codex) 
   of agents started here (until one has replied, you see an estimate of today's tokens instead). Usage and provider
   checks only run while Agenticious is the active app, at intervals set in **Settings → Preferences → Background refresh**.
 - **Summon from anywhere**: give a task preset a system-wide shortcut, or put every preset behind one Stream Deck key,
-  and a floating Summon window opens over whatever you are working on.
+  and a floating Summon window opens over whatever you are working on. Click the project name in the title to see
+  a compact list of favorites with the parent folder under each name.
 - **Project icons and owners**: projects that have an icon of their own (favicon, app icon, logo) show it beside their
   name, and the sidebar shows who owns each repository.
 - **Workspaces that remember**: create a workspace for a topic, with its own icon, and agents keep notes there that
