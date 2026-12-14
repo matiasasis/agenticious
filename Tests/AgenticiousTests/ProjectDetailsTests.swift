@@ -25,6 +25,27 @@ final class ProjectDetailsTests: XCTestCase {
         XCTAssertNil(ProjectDetails.kind(of: "favicon.txt"))
     }
 
+    func testSwiftPackageFindsItsBundledProjectIcon() throws {
+        let project = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: project) }
+        let resources = project.appendingPathComponent("Sources/Example/Resources")
+        try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+        let bundleIcon = resources.appendingPathComponent("BundleIcon.png")
+        let appIcon = resources.appendingPathComponent("AppIcon.png")
+        try png(.blue, size: 64).write(to: bundleIcon)
+        try png(.green, size: 32).write(to: appIcon)
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        for icon in [bundleIcon, appIcon] {
+            try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: icon.path)
+        }
+
+        XCTAssertNil(ProjectDetails.icon(in: project))
+        try Data().write(to: project.appendingPathComponent("Package.swift"))
+        XCTAssertEqual(ProjectDetails.icon(in: project)?.size.width, 64)
+        try FileManager.default.removeItem(at: bundleIcon)
+        XCTAssertEqual(ProjectDetails.icon(in: project)?.size.width, 32)
+    }
+
     /// An old icon left in place after a rebrand loses to the one changed since, whatever folder each is in.
     func testTheMostRecentlyCommittedIconWins() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -32,12 +53,6 @@ final class ProjectDetailsTests: XCTestCase {
         try FileManager.default.createDirectory(at: folder.appendingPathComponent("public"), withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: folder.appendingPathComponent("app/assets/images/logos"), withIntermediateDirectories: true)
 
-        func png(_ color: NSColor, size: Int) throws -> Data {
-            let image = NSImage(size: NSSize(width: size, height: size))
-            image.lockFocus(); color.setFill(); NSRect(x: 0, y: 0, width: size, height: size).fill(); image.unlockFocus()
-            let bitmap = try XCTUnwrap(image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
-            return try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
-        }
         func git(_ arguments: String..., date: String? = nil) throws {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
@@ -65,5 +80,15 @@ final class ProjectDetailsTests: XCTestCase {
         XCTAssertEqual(details.icon?.size.width, 32, "the newer favicon, not the older touch icon")
         XCTAssertEqual(details.owner, "acme")
         XCTAssertNil(ProjectDetails.icon(in: folder.appendingPathComponent("public/missing")))
+    }
+
+    private func png(_ color: NSColor, size: Int) throws -> Data {
+        let image = NSImage(size: NSSize(width: size, height: size))
+        image.lockFocus()
+        color.setFill()
+        NSRect(x: 0, y: 0, width: size, height: size).fill()
+        image.unlockFocus()
+        let bitmap = try XCTUnwrap(image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
+        return try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
     }
 }

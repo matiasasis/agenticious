@@ -45,19 +45,26 @@ final class ProjectDetails: ObservableObject {
 
     // MARK: - Icon
 
-    /// Where projects keep an icon: the top of the repository and the folders web, desktop and Rails apps serve
-    /// their images from. Only these folders are read, never the whole tree.
+    /// Common icon directories relative to the project root.
     nonisolated static let folders = [
         "", "public", "public/images", "public/icons", "static", "static/images", "assets", "assets/images", "assets/icons",
         "app", "src", "src/app", "src/assets", "app/assets/images", "app/assets/images/logos", "app/assets/images/icons",
         "app/frontend/images", "resources", "build", "src-tauri/icons", ".github", "docs", "web",
     ]
 
+    private nonisolated static func swiftResourceFolders(in folder: URL) -> [String] {
+        guard FileManager.default.fileExists(atPath: folder.appendingPathComponent("Package.swift").path) else { return [] }
+        let sources = folder.appendingPathComponent("Sources")
+        let targets = (try? FileManager.default.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
+        return targets.map { "Sources/" + $0.lastPathComponent + "/Resources" }
+    }
+
     /// Square app icons first, then favicons, then logos (which are often wide), when two are equally recent.
     nonisolated static func kind(of name: String) -> Int? {
         let name = name.lowercased()
         let ext = (name as NSString).pathExtension
         let base = (name as NSString).deletingPathExtension
+        if name == "bundleicon.png" { return -1 }
         if base.hasPrefix("apple-touch-icon") || base.hasPrefix("android-chrome-"), ext == "png" { return 0 }
         if ["icon", "app-icon", "appicon", "icon-512", "icon-192", "logo192", "logo512"].contains(base), ["png", "svg"].contains(ext) { return 0 }
         if base == "favicon" || base.hasPrefix("favicon-"), ["ico", "png", "svg"].contains(ext) { return 1 }
@@ -73,7 +80,7 @@ final class ProjectDetails: ObservableObject {
         if let image = load(chosen) { return image }
         let files = FileManager.default
         var found: [(relative: String, kind: Int)] = []
-        for sub in folders {
+        for sub in folders + swiftResourceFolders(in: folder) {
             let directory = sub.isEmpty ? folder : folder.appendingPathComponent(sub)
             for name in (try? files.contentsOfDirectory(atPath: directory.path)) ?? [] {
                 guard let kind = kind(of: name) else { continue }
