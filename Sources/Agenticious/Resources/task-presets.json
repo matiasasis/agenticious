@@ -6,7 +6,38 @@
     "symbol": "sparkles",
     "titlePattern": "{{input}}",
     "prompt": "{{input}}",
-    "skillPaths": []
+    "skillPaths": [],
+    "sessionMode": "task"
+  },
+  {
+    "id": "chat",
+    "name": "Chat",
+    "summary": "Research a question or talk through an idea.",
+    "symbol": "bubble.left.and.bubble.right",
+    "titlePattern": "Chat: {{input}}",
+    "prompt": "Research or discuss this question with the human:\n{{input}}\n\nLead with a direct answer, then explain the evidence, open questions, and useful next steps.\nRead referenced sources and link to evidence. Distinguish verified facts from assumptions.\nAsk a focused clarification when needed and make space for follow-up questions.\nThis is a conversation: do not implement changes, post reviews, or merge PRs unless explicitly asked.",
+    "skillPaths": [],
+    "sessionMode": "ongoing"
+  },
+  {
+    "id": "iterate",
+    "name": "Iterate",
+    "summary": "Build and refine a change together, with tests along the way.",
+    "symbol": "arrow.triangle.2.circlepath",
+    "titlePattern": "Iterate: {{input}}",
+    "prompt": "Implement and refine this request with me. No ticket is needed.\n{{input}}\n\nMake a focused change, follow the project's conventions, and add or update tests where appropriate. Run relevant checks for each iteration.\nKeep changes local until I ask you to publish. If we are working on my existing open pull request, commit and push each completed iteration to its branch unless I ask to keep it local.\nBriefly describe what changed and what you verified, then wait for my feedback.",
+    "skillPaths": [],
+    "sessionMode": "ongoing"
+  },
+  {
+    "id": "prototype",
+    "name": "Prototype",
+    "summary": "Try an idea locally. Skip tests, checks and pull requests by default.",
+    "symbol": "bolt.fill",
+    "titlePattern": "Prototype: {{input}}",
+    "prompt": "Build a quick local prototype with me. No ticket is needed.\n{{input}}\n\nMake the smallest change that lets me try the idea. Temporary code, mock data and placeholders are fine. Keep them local.\nUnless I explicitly ask, do not write or run tests, run lint or other checks, request reviews, commit, push, or create pull requests. Only build or launch what is needed to try the prototype.\nTell me how to try it and flag any placeholders or unverified behavior. Wait for my next change.",
+    "skillPaths": [],
+    "sessionMode": "ongoing"
   },
   {
     "id": "implementTicket",
@@ -15,7 +46,8 @@
     "name": "Implement",
     "summary": "Turn a ticket or a mission into tested code and a draft pull request.",
     "symbol": "hammer",
-    "titlePattern": "Implement {{input}}"
+    "titlePattern": "Implement {{input}}",
+    "sessionMode": "task"
   },
   {
     "id": "reviewComments",
@@ -24,7 +56,8 @@
     "name": "Resolve & merge",
     "summary": "Address feedback, resolve conflicts, and get one or multiple PRs green and merged.",
     "symbol": "arrow.triangle.merge",
-    "titlePattern": "Resolve & merge: {{input}}"
+    "titlePattern": "Resolve & merge: {{input}}",
+    "sessionMode": "task"
   },
   {
     "id": "reviewPR",
@@ -33,7 +66,8 @@
     "name": "Review PR",
     "summary": "Review one or multiple PRs and post actionable feedback on each.",
     "symbol": "text.magnifyingglass",
-    "titlePattern": "Review PRs: {{input}}"
+    "titlePattern": "Review PRs: {{input}}",
+    "sessionMode": "task"
   },
   {
     "id": "fixCI",
@@ -42,7 +76,8 @@
     "name": "Fix CI",
     "summary": "Investigate failing checks, fix the cause, and get CI green.",
     "symbol": "wrench.and.screwdriver",
-    "titlePattern": "Fix CI {{input}}"
+    "titlePattern": "Fix CI {{input}}",
+    "sessionMode": "task"
   },
   {
     "id": "askReview",
@@ -51,7 +86,8 @@
     "symbol": "hand.thumbsup",
     "titlePattern": "Request review: {{input}}",
     "prompt": "Prepare these pull requests and request review:\n{{input}}\n\nIdentify the PRs, their current state, and the project's contribution and review conventions.\nCheck for unresolved conflicts, failing required checks, and outstanding feedback. Report blockers before requesting review.\nMark draft PRs ready only when they meet the project's readiness requirements.\nUse the reviewers and communication destination specified by the user or the project's instructions.\nIf the destination or reviewers are unclear, ask the user. Do not guess channels, teams, or recipients.\nSend a concise request with a brief description and a link to each PR. Follow the destination's formatting conventions.\nVerify the request and links, then report where review was requested.",
-    "skillPaths": []
+    "skillPaths": [],
+    "sessionMode": "task"
   },
   {
     "id": "technicalDiscovery",
@@ -60,6 +96,7 @@
     "symbol": "binoculars",
     "titlePattern": "Discovery: {{input}}",
     "prompt": "Research and plan this initiative:\n{{input}}\n\nThis is discovery, not implementation. Do not change code, create branches, or open pull requests.\nClarify the goal, scope, assumptions, and success criteria. Read relevant project documentation and existing work.\nMap the current implementation with evidence, including affected components, dependencies, and constraints.\nCompare practical approaches and recommend one, explaining trade-offs, risks, compatibility, testing, and rollout.\nBreak the work into cohesive, independently reviewable steps with acceptance criteria and dependencies.\nIdentify unknowns and propose focused investigations where needed.\nPresent the plan and open questions for review. Create or update tracker items only after the user approves\nthe plan and destination. Follow that project's conventions and verify any saved items.",
-    "skillPaths": []
+    "skillPaths": [],
+    "sessionMode": "task"
   }
 ]

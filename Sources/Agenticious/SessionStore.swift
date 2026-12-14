@@ -99,7 +99,7 @@ final class SessionStore: ObservableObject {
     init(databaseURL: URL? = nil, registersHotkeys: Bool = false, port: UInt16? = nil) {
         self.port = port ?? ProcessInfo.processInfo.environment["AGENTICIOUS_PORT"].flatMap(UInt16.init) ?? Self.defaultPort
         favorites = (UserDefaults.standard.stringArray(forKey: Self.favoritesKey) ?? []).map(Project.init(path:))
-        promptHistory = PromptHistory { [presets] in presets.loadError == nil ? Set(presets.allPresets.map(\.id)) : nil }
+        promptHistory = PromptHistory { [presets] in presets.loadError == nil ? Set(presets.presets.map(\.id)) : nil }
         openDatabase(url: databaseURL)
         startServer()
         snapshotter = LaunchOptions.current.snapshotDirectory.map(WindowSnapshotter.init)
@@ -246,9 +246,9 @@ final class SessionStore: ObservableObject {
         }
     }
 
-    func endChat(_ session: AgentSession) {
-        guard session.canEndChat else { return }
-        session.status = .ended("Chat ended by you.")
+    func endSession(_ session: AgentSession) {
+        guard session.canEndSession else { return }
+        session.status = .ended("Session ended by you.")
         save(session)
         archive(session)
     }
@@ -330,7 +330,7 @@ final class SessionStore: ObservableObject {
             model: model, effort: effort, taskType: taskType
         )
         if agent == .claude { session.conversationID = session.id.uuidString.lowercased() }
-        let worktreeIn = isolated && !session.isChat ? project.path : nil
+        let worktreeIn = isolated ? project.path : nil
         session.backgroundTask = worktreeIn == nil ? "Starting \(agent.displayName)…" : "Creating its worktree…"
         sessions.insert(session, at: 0)
         // Summoned from the floating window over another app, the main window keeps showing what it was showing.
@@ -639,7 +639,7 @@ final class SessionStore: ObservableObject {
             let server = try EventServer(port: port, onRequest: { [weak self] request, reply in
                 Task { @MainActor in
                     guard let self else { return reply(nil) }
-                    reply(StreamDeck.answer(request, presets: self.presets.allPresets) { self.summon.show(presetID: $0.id, in: self) })
+                    reply(StreamDeck.answer(request, presets: self.presets.presets) { self.summon.show(presetID: $0.id, in: self) })
                 }
             }) { [weak self] event, hook in
                 Task { @MainActor in
@@ -844,7 +844,7 @@ final class SessionStore: ObservableObject {
             terminal.send(txt: message)
             if bracketed { terminal.send(EscapeSequences.bracketedPasteEnd) }
         }
-        if session.isChat { session.status = .working }
+        if session.isOngoing { session.status = .working }
         // Sent on its own, so the CLI reads Enter rather than a newline inside pasted text.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { terminal.send(txt: "\r") }
         return true

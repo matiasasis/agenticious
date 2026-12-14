@@ -15,6 +15,8 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 
 ### Coming in the next release
 
+- **Ongoing sessions** let you keep working with the same agent until you end the session.
+  Edit Chat, Iterate or Prototype in **Settings → Task presets**, or choose **Ongoing** for any preset.
 - **Claude Code and Codex updates, like the app's**: Agenticious checks them every 6 hours, also in the background. A
   new version shows a card in the sidebar with **Update** and **Later**, and a notification that opens
   **Settings → Updates**.
@@ -96,7 +98,8 @@ A native macOS dashboard for running many coding agents (Claude Code and Codex) 
 - **Your agents, your pick**: a welcome guide on first launch finds which of `claude` and `codex` your login shell can
   run. Agenticious then offers, checks and tracks usage only for the agents you use.
 - **One card per agent**, with the original task as the big title.
-- **Chunk boxes**: every agent is told to split its task into 3–8 chunks and to report progress on each.
+- **Session mode** lets you choose between a task the agent finishes and an ongoing conversation you end yourself.
+- **Chunk boxes** show the steps and progress of agents in Task mode.
 - **"Needs you" and "Permission required" float to the top** with the reason. You also get a dock badge, a sound and a menu-bar counter.
 - **Approve in place**: when Claude asks to run a command or change a file, the request is pinned at the top of
   Activity with **Allow** and **Deny**. Its own menu stays usable in the terminal.
@@ -150,7 +153,7 @@ agent ──agenticious MCP───┘
 | Tool finished | `PostToolUse` / `PostToolUseFailure` hooks, which also end a permission wait | — |
 | Turn finished | `Stop` hook; background tasks or scheduled wakeups show as Waiting | `notify` (agent-turn-complete) |
 | Plan limits | `statusLine` command (`rate_limits`) | session logs |
-| Done | `finish` tool | `finish` tool |
+| Done (Task mode) | `finish` tool | `finish` tool |
 | Cleanup on end | `add_cleanup` tool | `add_cleanup` tool |
 | Subagents | `SubagentStart` / `SubagentStop` hooks and tool hooks carrying `agent_id` | — |
 | Start-up | Until the login shell runs the CLI: its process, terminal mode and screen (waiting for an answer, or ended before the CLI started). Then the folder-trust, sign-in and update screens | same |
@@ -223,20 +226,16 @@ and the preset's skills. Skills are optional in the Summon sheet: without any, C
 own installed skills, and the project's, when they fit the task. **How presets work** at the top of **Task presets** walks through the same steps.
 
 Open **Settings → Task presets** at the bottom of the sidebar (or press `⌘,`) to create, edit, or delete task presets. Each preset has a name,
-description, title, prompt, and optional skills. Use `{{input}}` in the title or prompt for the task's
+description, session mode, title, prompt, and optional skills. Use `{{input}}` in the title or prompt for the task's
 input. Every task uses one required text area for the request and context. Selected skill references are appended automatically. The Custom task is editable and always
-remains available. Changes affect new tasks; existing conversations keep their original prompts.
+remains available. Changes affect new tasks. Existing conversations keep their original prompts and modes.
 
 Presets are saved per user in `~/Library/Application Support/Agenticious/task-presets.json`. A damaged saved
 file is preserved and reported instead of silently overwritten. On first launch, the bundled `task-presets.json`
-seeds this file; after that, the saved config supplies the presets without merging built-in definitions. Old field
-labels, hints, and required flags are ignored. The included presets are generic starting points,
-so customize their prompts and skill choices for your workflow. The starter set includes Custom task,
-Implement, Resolve & merge, Review PR, Fix CI, Ask for review, and Technical discovery. **Chat** is built in, not a
-preset: it is always offered after Custom task, and Settings doesn't list it. A `chat` entry left in a saved file
-from an older version is ignored.
-They follow the selected project’s conventions without requiring specific skills, labels, Slack channels,
-or local paths. Existing user configs are not replaced or extended when the app is updated.
+seeds this file. When you upgrade from a version without session modes, Agenticious adds missing Chat, Iterate and
+Prototype starters after Custom task. It keeps your prompts, shortcuts and relative order. Older Chat sessions and
+presets use Ongoing mode. Other older presets use Task mode. The next save records each preset's `sessionMode`
+(`task` or `ongoing`). You can edit, reorder or delete any of the three starters. Deleted presets stay deleted.
 
 **Recent inputs.** Summon remembers inputs for each project and preset. **No project** has its own history. Under **Task input**,
 the Summon sheet and floating window show the last four inputs for that selection, newest first, with up to
@@ -251,7 +250,7 @@ Older versions saved inputs without project information, so project histories st
 **Shortcuts.** Give a preset a shortcut in its editor: click **Record shortcut** and press the keys, for example
 `⌃⌥R` (Esc cancels). It needs ⌘, ⌃ or ⌥ unless it is a function key, and standard shortcuts such as ⌘V, ⌘S or
 ⌘Q are refused. From then on, pressing it in any app while Agenticious is running opens a floating Summon window over what you
-are working on, with that preset selected and the workspace you last summoned in. **Start agent**
+are working on, with that preset selected and the workspace you last summoned in. **Start agent** or **Start session**
 (⌘ Return), **Cancel** or Esc closes it and you carry on where you were: the agent starts in the background and
 the main window stays put, still showing what it was showing. Pressing another preset's shortcut while the window
 is open switches the preset and keeps what you typed, and leaves the window where it is. **Settings → Preferences →
@@ -379,7 +378,7 @@ Activity reads the session's local Claude or Codex JSONL log every two seconds w
 
 The view reads up to the latest 4 MiB, shows at most 200 entries, and labels content truncated beyond 32 KiB per field. Activity history comes from the provider's log, so disabling or deleting those logs also removes that history from this view. No additional transcript copy is saved by Agenticious.
 
-The summon sheet remembers the last task preset and workspace, plus provider, model, and effort (model and effort separately per provider). Its title names the project: **Summon an agent for my-app**, with the folder underneath. **+ Agent** beside a workspace opens it on that workspace, and the title just names it. **⌘N**, `--new-agent` and a preset's shortcut open it on the last one; there, click the project name in the title for a list of your favorite projects, **No project**, and **Choose a folder…**. **Task input** grows to take whatever room is left at the bottom of the window, and gives it back when an image or a larger text size needs it. Removed favorites are not restored as the default workspace. A preset's shortcut opens on the last workspace whichever agent is selected. The sheet adapts to the available display size (up to 1080 × 920 points). Provider, **Model** and **Thinking effort** share one row, the last two as drop-downs; a model without a choice of effort shows **Not adjustable**. Below them, **Own worktree** (git projects, not Chat) and **Skills** sit side by side, and Skills takes the whole row when there's no worktree to offer.
+The summon sheet remembers the last task preset and workspace, plus provider, model, and effort (model and effort separately per provider). Its title names the project: **Summon an agent for my-app**, with the folder underneath. **+ Agent** beside a workspace opens it on that workspace, and the title just names it. **⌘N**, `--new-agent` and a preset's shortcut open it on the last one; there, click the project name in the title for a list of your favorite projects, **No project**, and **Choose a folder…**. **Task input** grows to take whatever room is left at the bottom of the window, and gives it back when an image or a larger text size needs it. Removed favorites are not restored as the default workspace. A preset's shortcut opens on the last workspace whichever agent is selected. The sheet adapts to the available display size (up to 1080 × 920 points). Provider, **Model** and **Thinking effort** share one row, the last two as drop-downs; a model without a choice of effort shows **Not adjustable**. Below them, **Own worktree** (all presets in git projects) and **Skills** sit side by side, and Skills takes the whole row when there's no worktree to offer.
 
 **Project icons and owners.** Agenticious looks in each project folder once per launch, in the background. It reads only the usual icon folders: the top of the repository, `public/`, `static/`, `assets/`, `app/`, `src/app/`, `app/assets/images/` (and its `logos/` and `icons/`), `build/`, `src-tauri/icons/`, `.github/` and a few more (the full list is `ProjectDetails.folders`). For Swift packages it also checks each immediate target’s `Sources/<target>/Resources/` folder for icons such as `BundleIcon.png` and `AppIcon.png`. There it collects touch icons and app icons (`apple-touch-icon*.png`, `icon.png`), favicons (`favicon.ico`, `favicon-32x32.png`) and logos (`logo.png`). The one changed most recently wins, dated by its last git commit (or the file's date outside git), so an old icon left behind after a rebrand loses to the new one. Between equally recent files, an app icon beats a favicon, and a favicon beats a logo. A file that doesn't open as an image is skipped. A project without one shows a folder on a plain tile, so names still line up; **No project** shows a light bulb, with **Ideas & questions** above it and a line setting it apart from the folders. The sidebar also shows the repository's owner as a small label above the project name: the account or organization in the `origin` remote's address (`git@github.com:acme/app.git` → acme). A project without a remote shows none.
 
@@ -429,15 +428,28 @@ For commands every agent in a workspace needs, right-click the workspace in the 
 bin/spring stop
 ```
 
-Both kinds run whenever the agent is archived: **End agent**, **Mark as finished**, **End chat**, and **Archive**. They run after the agent's processes are stopped and before its worktree is removed, in a login shell in its working directory, with `AGENTICIOUS_WORKTREE`, `AGENTICIOUS_BRANCH`, `AGENTICIOUS_DIRECTORY`, `AGENTICIOUS_PROJECT`, and `AGENTICIOUS_SESSION` set. Each command gets two minutes. A failed command is reported and kept, so **Retry archive cleanup** runs it again; workspace commands run on every attempt, so make them safe to repeat.
+Both kinds run whenever the agent is archived: **End agent**, **Mark as finished**, **End session**, and **Archive**. They run after the agent's processes are stopped and before its worktree is removed, in a login shell in its working directory, with `AGENTICIOUS_WORKTREE`, `AGENTICIOUS_BRANCH`, `AGENTICIOUS_DIRECTORY`, `AGENTICIOUS_PROJECT`, and `AGENTICIOUS_SESSION` set. Each command gets two minutes. A failed command is reported and kept, so **Retry archive cleanup** runs it again; workspace commands run on every attempt, so make them safe to repeat.
 
 ### Ended tasks
 
 Agents report **Ended** with the `end` tool when you cancel work, ask them to stop, or hand it to another session. This clears Needs you while retaining the reason and unfinished steps; it does not claim success or archive resources. Clear final stop-and-handoff messages are also recognized from provider completion notifications for older sessions. Questions, conditional suggestions, and ordinary pauses are not treated as endings. For an already-stale session, right-click its card and choose **Mark as ended**. Archive remains the action that stops processes and cleans up resources. A new plan or resumed session can start work again.
 
-## Chat tasks
+## Ongoing sessions
 
-Choose **Chat** when summoning an agent to research a question or talk through an idea. It's a mode, not a preset: the conversation goes on, answer after answer, until you have what you want and end it yourself. Chat uses the selected workspace for context without creating a worktree, and does not require a step plan. The conversation shows your question, the agent's replies, and follow-up messages; **Research activity** reveals tool calls when you want the supporting detail. Replies support formatting, code blocks, and clickable source links. Answers leave the chat open for your next message. **End chat** stops the agent and saves the conversation in **History**, without marking unfinished research steps complete.
+In **Settings → Task presets**, edit a preset and choose **Task** for a job with a clear finish or **Ongoing**
+to work together over multiple turns. The three ongoing starters have different instructions.
+
+- **Chat** researches a question or talks through an idea. It waits for an explicit request before changing code.
+- **Iterate** implements a change without requiring a ticket, runs relevant checks and waits for feedback.
+  Work stays local until you ask to publish. When working on your open pull request, the agent pushes each completed iteration.
+- **Prototype** asks for a quick local experiment. It skips test writing, checks, commits, pushes and pull requests
+  unless requested. These are instructions to the agent. Project and provider rules can still apply.
+
+For a git project, check **Own worktree** for an isolated copy or turn it off to work in the current checkout.
+Choose **Start session**. In **Conversation**, use **Show tool calls** to see what the agent did. A step plan
+is optional. When the agent replies, the session stays open for your next message, even if all steps are done.
+**End session** stops the agent, saves the conversation in History and runs cleanup. Worktrees with uncommitted
+changes are preserved.
 
 ## Contributing and license
 

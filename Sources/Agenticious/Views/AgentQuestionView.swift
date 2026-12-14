@@ -136,7 +136,7 @@ struct ReplyComposer: View {
                 if let attention = session.presentedStatus.attention {
                     Label(attention.reason, systemImage: attention.symbol).scaledFont(.caption.weight(.semibold)).foregroundStyle(.orange).lineLimit(3)
                 }
-                SnippetEditor(text: $text, placeholder: session.isChat ? "Ask a follow-up or share your thoughts…" : "Reply to \(session.agent.displayName)…", minHeight: 40, maxHeight: 160,
+                SnippetEditor(text: $text, placeholder: session.isOngoing ? "Send a follow-up…" : "Reply to \(session.agent.displayName)…", minHeight: 40, maxHeight: 160,
                               onPasteImages: { session.replyImages += $0 })
                     .help("Type a reply or paste an image with ⌘V.")
                 if !session.replyImages.isEmpty {
@@ -145,7 +145,7 @@ struct ReplyComposer: View {
                 if let attachmentError {
                     Label(attachmentError, systemImage: "exclamationmark.triangle").scaledFont(.caption).foregroundStyle(.orange)
                 }
-                if session.isChat && !session.canReplyInline {
+                if session.isOngoing && !session.canReplyInline {
                     Text("You can send once the agent is ready for your reply.").scaledFont(.caption).foregroundStyle(.secondary)
                 }
             }

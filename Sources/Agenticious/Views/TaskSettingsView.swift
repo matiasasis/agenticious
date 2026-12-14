@@ -49,7 +49,10 @@ struct TaskSettingsView: View {
                             Text(preset.summary.isEmpty ? "Your reusable agent prompt." : preset.summary)
                                 .foregroundStyle(.secondary).lineLimit(3).scaledFrame(minHeight: 40, alignment: .topLeading)
                             HStack {
-                                Text("\(preset.skillPaths.count) attached skills")
+                                Text(preset.isOngoing ? "Ongoing" : "Task").fontWeight(.semibold)
+                                if !preset.skillPaths.isEmpty {
+                                    Text("·  \(preset.skillPaths.count) attached skills")
+                                }
                                 Spacer()
                                 if let hotkey = preset.hotkey {
                                     Text(hotkey.display).monospaced().accessibilityLabel("Shortcut \(hotkey.display)")
@@ -83,7 +86,7 @@ struct TaskSettingsView: View {
                         .accessibilityAction(named: "Move later") { move(preset.id, to: index + 1) }
                     }
                 }
-                Text("Saved on this Mac for your user account. Changes apply to new tasks; running agents keep their original prompts.")
+                Text("Saved on this Mac for your user account. Changes apply to new tasks; running agents keep their original prompts and modes.")
                     .scaledFont(.caption).foregroundStyle(.secondary)
             }
             .padding(28)
@@ -160,6 +163,7 @@ private struct PresetEditorSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     identity
+                    sessionMode
                     shortcut
                     summonForm
                     promptSection
@@ -220,6 +224,22 @@ private struct PresetEditorSheet: View {
                     field("NAME") { TextField("Preset name", text: $draft.name).scaledFont(.title3.weight(.semibold)) }
                     field("DESCRIPTION") { TextField("What does this task do?", text: $draft.summary) }
                 }
+            }
+        }
+    }
+
+    private var sessionMode: some View {
+        card("Session mode", symbol: "clock") {
+            HStack(spacing: 16) {
+                Picker("Session mode", selection: $draft.sessionMode) {
+                    Text("Task").tag(SessionMode.task as SessionMode?)
+                    Text("Ongoing").tag(SessionMode.ongoing as SessionMode?)
+                }
+                .labelsHidden().pickerStyle(.segmented).fixedSize()
+                Text(draft.isOngoing
+                     ? "The agent waits for your next message after each reply. You decide when to end the session."
+                     : "The agent plans the steps, shows progress and marks the task done when it finishes.")
+                    .scaledFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

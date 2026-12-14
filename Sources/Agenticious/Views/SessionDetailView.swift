@@ -20,7 +20,7 @@ struct SessionDetailView: View {
             Divider()
 
             HStack(spacing: 8) {
-                Button(session.isChat ? "Chat" : "Activity", systemImage: "text.bubble") { showActivity = true }
+                Button(session.isOngoing ? "Conversation" : "Activity", systemImage: "text.bubble") { showActivity = true }
                     .buttonStyle(AgenticiousButtonStyle(isPrimary: showActivity, isCompact: true))
                 Button("Terminal", systemImage: "terminal") { showActivity = false }
                     .buttonStyle(AgenticiousButtonStyle(isPrimary: !showActivity, isCompact: true))
@@ -114,9 +114,9 @@ struct SessionDetailView: View {
             }
             CleanupTaskList(session: session)
 
-            if !session.isChat, !session.startupSteps.isEmpty {
+            if !session.isOngoing, !session.startupSteps.isEmpty {
                 StartupProgressView(steps: session.startupSteps)
-            } else if !session.isChat, session.backgroundTask == nil, session.startupPrompt == nil, session.status.launchFailure == nil {
+            } else if !session.isOngoing, session.backgroundTask == nil, session.startupPrompt == nil, session.status.launchFailure == nil {
                 ChunkStrip(chunks: session.chunks, style: .expanded, isRunning: session.isRunning)
             }
             if let task = session.backgroundTask {
@@ -135,7 +135,7 @@ struct SessionDetailView: View {
             .layoutPriority(textScale > 1 ? 1 : 0)
         StatusPill(status: session.presentedStatus)
             .fixedSize()
-        if !session.isChat, !session.chunks.isEmpty {
+        if !session.isOngoing, !session.chunks.isEmpty {
             Text("\(session.completedChunks)/\(session.chunks.count) steps")
                 .foregroundStyle(.secondary)
                 .fixedSize()
@@ -144,18 +144,18 @@ struct SessionDetailView: View {
 
     @ViewBuilder
     private var actions: some View {
-        if session.isChat && !session.isMarkedFinished {
-            Button(session.isArchiving ? "Ending chat…" : "End chat", systemImage: "stop.circle") { store.endChat(session) }
+        if session.isOngoing && !session.isMarkedFinished {
+            Button(session.isArchiving ? "Ending session…" : "End session", systemImage: "stop.circle") { store.endSession(session) }
                 .buttonStyle(PillButtonStyle(tint: AgenticiousStyle.lime))
-                .disabled(!session.canEndChat)
-                .help("Stop the agent and save this conversation in Finished.")
+                .disabled(!session.canEndSession)
+                .help("Save this conversation in History. Worktrees with uncommitted changes are preserved.")
         } else {
             Button(session.isArchiving ? "Archiving…" : "Archive", systemImage: "archivebox") { store.archive(session) }
                 .buttonStyle(PillButtonStyle())
                 .disabled(session.isArchiving)
                 .help(session.isArchiving ? "Archiving…" : "Stop the agent, clean up its worktree, and archive its history.")
         }
-        if session.canStop && !session.isChat {
+        if session.canStop && !session.isOngoing {
             Button("Pause", systemImage: "pause.fill") { store.pause(session) }
                 .buttonStyle(PillButtonStyle(tint: AgenticiousStyle.coral))
                 .disabled(session.isArchiving)

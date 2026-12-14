@@ -392,7 +392,7 @@ struct NewTaskSheet: View {
     /// The worktree switch and the skills, side by side; skills take the row when there's no worktree to offer.
     private var optionFields: some View {
         HStack(alignment: .top, spacing: 12) {
-            if offersWorktree { optionCard(worktreeToggle) }
+            if isGitProject { optionCard(worktreeToggle) }
             optionCard(SummonSkillsCard(paths: $skillPaths, project: project))
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -424,8 +424,6 @@ struct NewTaskSheet: View {
         .help("Creates \(Worktrees.folder)/<task> on a new agenticious/<task> branch from the current HEAD, so agents in the same repo don't edit the same files.")
     }
 
-    private var offersWorktree: Bool { isGitProject && !template.isChat }
-
     private var footer: some View {
         HStack(spacing: 12) {
             Text("⌘ Return to summon")
@@ -434,7 +432,7 @@ struct NewTaskSheet: View {
             Button("Cancel", role: .cancel, action: close)
                 .keyboardShortcut(.cancelAction)
                 .buttonStyle(AgenticiousButtonStyle(isPrimary: false))
-            Button(template.isChat ? "Start chat" : "Start agent", systemImage: template.isChat ? "bubble.left.and.bubble.right" : "sparkles", action: start)
+            Button(template.isOngoing ? "Start session" : "Start agent", systemImage: template.isOngoing ? "bubble.left.and.bubble.right" : "sparkles", action: start)
                 .keyboardShortcut(.return, modifiers: .command)
                 .buttonStyle(AgenticiousButtonStyle())
                 .disabled(!canStart)
@@ -520,7 +518,7 @@ struct NewTaskSheet: View {
                 model: selectedModel.isDefault ? nil : menu.launchChoice(selectedModel),
                 effort: selectedEffort.isEmpty ? nil : selectedEffort,
                 project: project,
-                isolated: offersWorktree && useWorktree,
+                isolated: isGitProject && useWorktree,
                 taskType: TaskType(template: template, input: task, notes: ""),
                 images: images,
                 select: host?.showsNewAgent() ?? true
@@ -561,9 +559,16 @@ private struct TaskTemplatePicker: View {
                         .onChange(of: proxy.size.width) { _, newWidth in width = newWidth }
                 }
             }
-            Text(selection.summary)
-                .scaledFont(.callout).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                if selection.isOngoing {
+                    Label("Ongoing", systemImage: "infinity")
+                        .scaledFont(.callout.weight(.semibold)).foregroundStyle(AgenticiousStyle.violet)
+                        .help("The agent waits for your next message until you end the session.")
+                }
+                Text(selection.summary)
+                    .scaledFont(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 

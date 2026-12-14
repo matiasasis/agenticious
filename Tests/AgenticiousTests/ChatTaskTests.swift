@@ -3,57 +3,109 @@ import XCTest
 @testable import Agenticious
 
 final class ChatTaskTests: XCTestCase {
+    private let chatPreset = TaskTemplate.defaults.first { $0.id == "chat" }!
+
     @MainActor
     private func session() -> AgentSession {
         AgentSession(task: "Chat: What remains?", prompt: "Research the migration", agent: .claude,
                      project: .none, directory: URL(fileURLWithPath: "/tmp"),
-                     taskType: TaskType(template: .chat, input: "What remains?"))
+                     taskType: TaskType(template: chatPreset, input: "What remains?"))
     }
 
     func testChatPromptRequiresAQuestionAndUsesConversationInstructions() throws {
-        let prompt = try TaskPrompt(template: .chat, input: "What remains after PR 15103?", notes: "Include dependencies", skillPaths: [])
+        let prompt = try TaskPrompt(template: chatPreset, input: "What remains after PR 15103?", notes: "Include dependencies", skillPaths: [])
         XCTAssertEqual(prompt.title, "Chat: What remains after PR 15103?")
         XCTAssertTrue(prompt.instructions.contains("Include dependencies"))
         XCTAssertTrue(prompt.instructions.contains("Read referenced sources"))
-        let instructions = ChunkingPrompt.inlined(with: prompt.instructions, isChat: true)
-        XCTAssertTrue(instructions.contains("Completing an answer does not end the chat"))
+        let instructions = ChunkingPrompt.inlined(with: prompt.instructions, isOngoing: true)
+        XCTAssertTrue(instructions.contains("Completing an iteration does not end the session"))
         XCTAssertFalse(instructions.contains("Before any other work, call `set_plan`"))
-        XCTAssertThrowsError(try TaskPrompt(template: .chat, input: " ", notes: "", skillPaths: []))
+        XCTAssertThrowsError(try TaskPrompt(template: chatPreset, input: " ", notes: "", skillPaths: []))
     }
 
     @MainActor
-    func testChatIdentitySurvivesPersistenceAndRenaming() throws {
+    func testOngoingModeSurvivesPersistenceAndPresetEdits() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
-        var template = TaskTemplate.chat
-        template.name = "Research together"
+        var template = TaskTemplate(name: "Pair", sessionMode: .ongoing)
         let chat = AgentSession(task: "A different title", agent: .codex, project: .none, directory: folder,
                                 taskType: TaskType(template: template, input: "What remains?"))
         let database = try SessionDatabase(url: folder.appendingPathComponent("sessions.sqlite"))
+        template.name = "Research together"
+        template.sessionMode = .task
         try database.save(chat)
-        XCTAssertTrue(try XCTUnwrap(database.load().first).isChat)
+        let restored = try XCTUnwrap(database.load().first)
+        XCTAssertTrue(restored.isOngoing)
+        XCTAssertEqual(restored.displayedTaskType.name, "Pair")
         let old = try JSONDecoder().decode(TaskType.self, from: Data(#"{"name":"Chat","symbol":"sparkles"}"#.utf8))
-        XCTAssertFalse(old.isChat)
+        XCTAssertFalse(old.isOngoing)
     }
 
     @MainActor
-    func testChatIsBuiltInAndAnOldSavedCopyIsIgnored() throws {
+    func testLegacyPresetsGainEditableStartersOnce() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: url) }
         var custom = TaskTemplate.custom
+        custom.sessionMode = nil
         custom.prompt = "My existing prompt: {{input}}"
-        var oldChat = TaskTemplate.chat
-        oldChat.prompt = "An edited chat: {{input}}"
-        try JSONEncoder().encode([custom, oldChat]).write(to: url)
+        try JSONEncoder().encode([custom]).write(to: url)
         let store = TaskPresetStore(url: url)
         XCTAssertNil(store.loadError)
+        XCTAssertEqual(store.presets.map(\.id), ["custom", "chat", "iterate", "prototype"])
         XCTAssertEqual(store.preset(id: "custom").prompt, custom.prompt)
-        XCTAssertEqual(store.presets.map(\.id), ["custom"])
-        XCTAssertEqual(store.allPresets.map(\.id), ["custom", "chat"])
-        XCTAssertEqual(store.preset(id: "chat"), .chat)
-        XCTAssertThrowsError(try store.remove(.chat))
-        XCTAssertThrowsError(try store.save(.chat))
-        XCTAssertFalse(TaskTemplate.defaults.contains(where: \.isChat))
+        XCTAssertEqual(store.preset(id: "custom").sessionMode, .task)
+        var chat = store.preset(id: "chat")
+        chat.sessionMode = .task
+        chat.prompt = "Edited"
+        try store.save(chat)
+        let reloaded = TaskPresetStore(url: url)
+        XCTAssertEqual(reloaded.preset(id: "chat"), chat)
+        XCTAssertFalse(TaskType(template: chat).isOngoing)
+        try reloaded.remove(ids: ["chat", "iterate", "prototype"])
+        XCTAssertEqual(TaskPresetStore(url: url).presets.map(\.id), ["custom"])
+    }
+
+    @MainActor
+    func testLegacyChatKeepsEditedPromptAndSessionMode() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let custom = TaskTemplate(id: "custom", name: "Custom", sessionMode: nil)
+        let edited = TaskTemplate(id: "chat", name: "Discuss", prompt: "Edited", sessionMode: nil)
+        try JSONEncoder().encode([custom, edited]).write(to: url)
+        let store = TaskPresetStore(url: url)
+        XCTAssertEqual(store.presets.filter { $0.id == "chat" }.count, 1)
+        XCTAssertEqual(store.preset(id: "chat").prompt, "Edited")
+        XCTAssertTrue(store.preset(id: "chat").isOngoing)
+        let old = try JSONDecoder().decode(TaskType.self, from: Data(#"{"name":"Discuss","symbol":"sparkles","templateID":"chat"}"#.utf8))
+        XCTAssertTrue(old.isOngoing)
+    }
+
+    @MainActor
+    func testBothProvidersUseOngoingInstructionsForCustomPresets() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let preset = TaskTemplate(name: "Pair", sessionMode: .ongoing)
+        for agent in AgentKind.allCases {
+            let session = AgentSession(task: "Pair", prompt: "Build it", agent: agent, project: .none,
+                                       directory: folder, taskType: TaskType(template: preset))
+            let spec = try AgentLauncher(port: 47821, supportDirectory: folder).spec(for: session)
+            let key = agent == .claude ? "AD_SYSPROMPT=" : "AD_PROMPT="
+            let instructions = try XCTUnwrap(spec.environment.first { $0.hasPrefix(key) })
+            XCTAssertTrue(instructions.contains(ChunkingPrompt.ongoingText))
+            XCTAssertFalse(instructions.contains("call `set_plan`"))
+            EventInterpreter.apply("mcp", ["tool": "finish"], to: session)
+            XCTAssertEqual(session.status, .yourTurn)
+        }
+    }
+
+    func testImplementationStartersHaveDifferentDeliveryInstructions() throws {
+        let iterate = try XCTUnwrap(TaskTemplate.defaults.first { $0.id == "iterate" })
+        let prototype = try XCTUnwrap(TaskTemplate.defaults.first { $0.id == "prototype" })
+        XCTAssertTrue(iterate.isOngoing && prototype.isOngoing)
+        XCTAssertTrue(iterate.prompt.contains("Run relevant checks"))
+        XCTAssertTrue(iterate.prompt.contains("Keep changes local"))
+        XCTAssertTrue(prototype.prompt.contains("do not write or run tests"))
+        XCTAssertTrue(prototype.prompt.contains("commit, push, or create pull requests"))
     }
 
     @MainActor
@@ -97,23 +149,23 @@ final class ChatTaskTests: XCTestCase {
     }
 
     @MainActor
-    func testEndChatEligibilityProtectsInFlightCleanup() {
+    func testEndSessionEligibilityProtectsInFlightCleanup() {
         let chat = session()
-        XCTAssertTrue(chat.canEndChat)
+        XCTAssertTrue(chat.canEndSession)
         chat.backgroundTask = "Starting…"
-        XCTAssertFalse(chat.canEndChat)
+        XCTAssertFalse(chat.canEndSession)
         chat.backgroundTask = nil
         chat.isArchiving = true
-        XCTAssertFalse(chat.canEndChat)
+        XCTAssertFalse(chat.canEndSession)
         chat.isArchiving = false
         chat.isMarkedFinished = true
-        XCTAssertFalse(chat.canEndChat)
+        XCTAssertFalse(chat.canEndSession)
         XCTAssertFalse(AgentSession(task: "Work", agent: .claude, project: .none,
-                                    directory: URL(fileURLWithPath: "/tmp")).canEndChat)
+                                    directory: URL(fileURLWithPath: "/tmp")).canEndSession)
     }
 
     @MainActor
-    func testEndChatSavesHistoryWithoutCompletingUnfinishedWork() async throws {
+    func testEndSessionSavesHistoryWithoutCompletingUnfinishedWork() async throws {
         _ = NSApplication.shared
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -124,16 +176,16 @@ final class ChatTaskTests: XCTestCase {
         try database.save(chat)
         let store = SessionStore(databaseURL: url)
         let saved = try XCTUnwrap(store.sessions.first)
-        store.endChat(saved)
+        store.endSession(saved)
         for _ in 0..<100 where saved.isArchiving { try await Task.sleep(for: .milliseconds(50)) }
         XCTAssertFalse(saved.isArchiving)
         XCTAssertTrue(saved.isMarkedFinished)
         XCTAssertFalse(saved.isRunning)
         XCTAssertEqual(saved.chunks.first?.status, .pending)
         let restored = try XCTUnwrap(database.load().first)
-        XCTAssertTrue(restored.isChat)
+        XCTAssertTrue(restored.isOngoing)
         XCTAssertTrue(restored.isMarkedFinished)
-        XCTAssertEqual(restored.status, .ended("Chat ended by you."))
+        XCTAssertEqual(restored.status, .ended("Session ended by you."))
     }
 
     func testClaudeConversationIncludesFollowUpsButNotPromptOrToolResults() {

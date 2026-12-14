@@ -71,7 +71,7 @@ final class AgentResumeTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: folder) }
         for agent in AgentKind.allCases {
             let chat = AgentSession(task: "Chat", agent: agent, project: .none, directory: folder,
-                                    taskType: TaskType(template: .chat, input: "Explain this"))
+                                    taskType: TaskType(template: TaskTemplate(name: "Pair", sessionMode: .ongoing), input: "Explain this"))
             let completed = AgentSession(task: "Completed", agent: agent, project: .none, directory: folder)
             completed.status = .done("Complete")
             for session in [chat, completed] {
@@ -164,7 +164,7 @@ final class AgentResumeTests: XCTestCase {
         session.isArchiving = true
         XCTAssertFalse(session.canEnd)
         XCTAssertFalse(AgentSession(task: "Chat", agent: .claude, project: .none, directory: URL(fileURLWithPath: "/tmp"),
-                                    taskType: TaskType(template: .chat, input: "Chat")).canEnd)
+                                    taskType: TaskType(template: TaskTemplate(name: "Pair", sessionMode: .ongoing), input: "Chat")).canEnd)
     }
 
     @MainActor
