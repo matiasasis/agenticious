@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct AgenticiousApp: App {
+    @Environment(\.openWindow) private var openWindow
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var store = SessionStore(registersHotkeys: true)
 
@@ -46,8 +47,11 @@ struct AgenticiousApp: App {
                     .keyboardShortcut("n")
             }
             CommandGroup(after: .appInfo) {
-                Button("Check for Updates…", action: store.updater.checkForUpdates)
-                    .disabled(!store.updater.isAvailable)
+                Button("Check for Updates…") {
+                    store.selection = .updates
+                    openWindow(id: "main")
+                    store.updates.checkAll()
+                }
             }
             CommandGroup(replacing: .appSettings) {
                 Button("Settings…") { store.selection = .settings }
@@ -87,6 +91,7 @@ extension View {
             .environmentObject(store.promptHistory)
             .environmentObject(store.skillLocations)
             .environmentObject(store.summon)
+            .environmentObject(store.updates)
             .environmentObject(store.updater)
             .textScaled()
     }

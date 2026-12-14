@@ -8,6 +8,8 @@ struct NewTaskSheet: View {
     @EnvironmentObject private var history: PromptHistory
     @EnvironmentObject private var clients: AgentClients
     @EnvironmentObject private var modelNews: ModelNews
+    @EnvironmentObject private var updates: UpdateCenter
+    @State private var postponed: [AgentKind: ProviderRelease] = [:]
     @Environment(\.dismiss) private var dismiss
     @Environment(\.textScale) private var textScale
 
@@ -107,6 +109,13 @@ struct NewTaskSheet: View {
         .onChange(of: project) { _, project in lastWorkspace = project.path ?? "" }
         .onReceive(presetRequests) { template = presets.preset(id: $0) }
         .task(id: project.path) { await repository.check(project.path) }
+        .onChange(of: project, initial: true) { _, project in
+            updates.configure(project: project, agents: clients.enabled)
+            Task { await updates.checkIfDue() }
+        }
+        .onChange(of: updates.catalogRevision) {
+            catalog = Dictionary(uniqueKeysWithValues: clients.enabled.map { ($0, ModelCatalog.menu(for: $0)) })
+        }
     }
 
     /// The floating window says which screen it opened on; `NSScreen.main` needn't be it while another app has the keyboard.
@@ -267,6 +276,16 @@ struct NewTaskSheet: View {
                 modelPicker
                 effortPicker
             }
+            if let release = updates.releases[agent], release.available, postponed[agent] != release,
+               updates.directory == (project.path ?? FileManager.default.homeDirectoryForCurrentUser.path) {
+                HStack {
+                    Text(updates.errors[agent] ?? "\(agent.displayName) \(release.latest) is available.")
+                        .scaledFont(.callout)
+                    Spacer()
+                    Button("Later") { postponed[agent] = release }.buttonStyle(.plain)
+                    ProviderUpdateButton(release: release)
+                }
+            }
         }
         .padding(18)
         .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 16))
@@ -288,18 +307,17 @@ struct NewTaskSheet: View {
         .help(newModels.isEmpty ? "" : "New: " + newModels.values.sorted().joined(separator: ", "))
     }
 
-    /// "Opus 5.5 · newest", or a version picked on its own.
     private var modelValue: (name: String, note: String?) {
         let model = selectedModel
         if model.isDefault { return (model.name, nil) }
         guard menu.isLatest(model) else { return (model.name, "this version") }
-        return (model.version.map { "\(model.name) \($0)" } ?? model.name, "newest")
+        return (model.version.map { "\(model.name) \($0)" } ?? model.name, "latest available " + model.name)
     }
 
     /// Default and one choice per family, each always running that family's newest version.
     @ViewBuilder
     private var newestModels: some View {
-        Text("Always the newest version").scaledFont(.caption).foregroundStyle(.secondary).padding(.horizontal, 8)
+        Text("Latest available in each family").scaledFont(.caption).foregroundStyle(.secondary).padding(.horizontal, 8)
         ForEach(menu.latest) { model in
             DropdownRow(title: model.name, detail: newModels[model.id].flatMap { $0 == model.name ? nil : "Now runs \($0)" },
                         trailing: model.version, badge: newModels[model.id] == nil ? nil : "NEW",

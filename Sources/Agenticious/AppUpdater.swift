@@ -43,6 +43,8 @@ final class AppUpdater: NSObject, ObservableObject {
     nonisolated static let testFeedVariable = "AGENTICIOUS_UPDATE_FEED"
 
     @Published private(set) var state = State.idle
+    @Published private(set) var availableVersion: String?
+    @Published private(set) var checkStatus = "Not checked yet"
     @Published private(set) var canCheck = false
     @Published var installWhenIdle: Bool {
         didSet {
@@ -96,8 +98,12 @@ final class AppUpdater: NSObject, ObservableObject {
     var updater: SPUUpdater? { controller?.updater }
 
     var automaticallyChecks: Bool {
-        get { updater?.automaticallyChecksForUpdates ?? false }
-        set { objectWillChange.send(); updater?.automaticallyChecksForUpdates = newValue }
+        get { updater?.automaticallyChecksForUpdates ?? (UserDefaults.standard.object(forKey: "SUEnableAutomaticChecks") as? Bool ?? true) }
+        set {
+            objectWillChange.send()
+            if let updater { updater.automaticallyChecksForUpdates = newValue }
+            else { UserDefaults.standard.set(newValue, forKey: "SUEnableAutomaticChecks") }
+        }
     }
 
     var automaticallyDownloads: Bool {
@@ -106,11 +112,18 @@ final class AppUpdater: NSObject, ObservableObject {
     }
 
     var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development build"
+        guard Bundle.main.bundleIdentifier == "com.agenticious.app" else { return "development build" }
+        return Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development build"
     }
 
     /// Shows Sparkle's own window: checking, the release notes, and its progress.
     func checkForUpdates() { controller?.checkForUpdates(nil) }
+
+    func probe() {
+        guard canCheck, updater?.sessionInProgress == false else { return }
+        checkStatus = "Checking…"
+        updater?.checkForUpdateInformation()
+    }
 
     func restartNow() {
         guard let installNow else { return }
@@ -168,7 +181,14 @@ final class AppUpdater: NSObject, ObservableObject {
         idleSince = nil
     }
 
+    func recordAvailable(_ version: String) {
+        availableVersion = version
+        checkStatus = "Update available"
+    }
+
     fileprivate func downloaded(version: String, install: @escaping () -> Void) {
+        availableVersion = version
+        checkStatus = "Ready to install"
         installNow = install
         switch state {
         case .ready(version), .restartingSoon(version, _): break
@@ -186,10 +206,27 @@ extension AppUpdater: SPUUpdaterDelegate {
     }
 
     nonisolated func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        let version = item.displayVersionString
+        Task { @MainActor in recordAvailable(version) }
         log.info("Found \(item.displayVersionString, privacy: .public)")
     }
 
-    nonisolated func updaterDidNotFindUpdate(_ updater: SPUUpdater) { log.info("No update") }
+    nonisolated func updaterDidNotFindUpdate(_ updater: SPUUpdater) {
+        Task { @MainActor in
+            if state == .idle { availableVersion = nil }
+            checkStatus = state == .idle ? "Up to date" : "Ready to install"
+        }
+    }
+
+    nonisolated func updater(_ updater: SPUUpdater, userDidMake choice: SPUUserUpdateChoice, forUpdate item: SUAppcastItem, state: SPUUserUpdateState) {
+        guard choice == .skip else { return }
+        let version = item.displayVersionString
+        Task { @MainActor in
+            guard availableVersion == version else { return }
+            availableVersion = nil
+            checkStatus = "Skipped version " + version
+        }
+    }
 
     nonisolated func updater(_ updater: SPUUpdater, didDownloadUpdate item: SUAppcastItem) {
         log.info("Downloaded \(item.displayVersionString, privacy: .public)")
@@ -204,6 +241,9 @@ extension AppUpdater: SPUUpdaterDelegate {
     }
 
     nonisolated func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: Error?) {
+        if let error, (error as NSError).code != SUError.noUpdateError.rawValue {
+            Task { @MainActor in checkStatus = "Couldn’t complete the update check." }
+        }
         if let error { log.error("Update check ended: \(error.localizedDescription, privacy: .public)") }
     }
 
