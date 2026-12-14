@@ -106,6 +106,13 @@ final class AppUpdater: NSObject, ObservableObject {
         }
     }
 
+    /// How often Sparkle checks: Info.plist's `SUScheduledCheckInterval` (6 hours) unless changed.
+    var checkInterval: TimeInterval {
+        updater?.updateCheckInterval
+            ?? (Bundle.main.object(forInfoDictionaryKey: "SUScheduledCheckInterval") as? NSNumber)?.doubleValue
+            ?? 21_600
+    }
+
     var automaticallyDownloads: Bool {
         get { updater?.automaticallyDownloadsUpdates ?? false }
         set { objectWillChange.send(); updater?.automaticallyDownloadsUpdates = newValue }

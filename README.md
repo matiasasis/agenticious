@@ -15,6 +15,9 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 
 ### Coming in the next release
 
+- **Claude Code and Codex updates, like the app's**: Agenticious checks them every 6 hours, also in the background. A
+  new version shows a card in the sidebar with **Update** and **Later**, and a notification that opens
+  **Settings → Updates**.
 - **Models your Codex can't run yet**: when Codex refuses a model, Activity says so instead of only the terminal, with
   **Update** for Codex. The Summon window warns first when the model list came from a newer Codex than yours (another
   app, such as an editor, can refresh it).
@@ -319,7 +322,13 @@ The top bar shows Codex model-specific quota availability (such as **GPT-6 Astra
 
 Below the Agenticious name at the top of the sidebar, **Agents** counts tasks outside history, **Working** counts starting or actively working agents, and **Needs you** counts agents blocked on your input or approval, including those showing **Permission required**. Waiting and idle processes do not count as working.
 
-**Settings → Updates** checks Agenticious through Sparkle and the enabled coding agents through their release feeds. The globe in the top right shows the number of updates available and opens a shortcut to the list. Provider checks use the login shell for the last Summon workspace. Choose **Update** to run the provider’s updater or Homebrew for a cask, then Agenticious checks the installed version again. In Summon, **Later** keeps the current version for this session. Provider updates take effect for new processes.
+**Settings → Updates** checks Agenticious through Sparkle and the enabled coding agents through their release feeds. The globe in the top right shows the number of updates available and opens a shortcut to the list. Provider checks use the login shell for the last Summon workspace. Choose **Update** to run the provider’s updater or Homebrew for a cask, then Agenticious checks the installed version again. Provider updates take effect for new processes.
+With **Check for updates automatically** on, Claude Code and Codex are checked as often as Agenticious itself: every 6
+hours, also while Agenticious is in the background, and at launch. A new version shows a card in the sidebar, under the
+app's own, with **Update** and **Later**, and a notification once per version when notifications are on. Clicking the
+notification opens **Settings → Updates**, as the one for an Agenticious update now does. Updating Claude Code or Codex
+always waits for you to choose **Update**. **Later**, in the sidebar or in Summon, hides that version until a newer one
+comes out; Settings → Updates and the globe still list it.
 Codex's model list is shared with any other app that runs Codex, and it records which Codex version fetched it. When that
 version is newer than the Codex your agents run, picking a model other than **Default** in Summon says the model may need
 the newer Codex, with **Update** and no **Later**: OpenAI refuses new models to older Codex versions, with a message about

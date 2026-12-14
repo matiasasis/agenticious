@@ -83,6 +83,99 @@ final class UpdateCenterTests: XCTestCase {
         resume?.resume()
         await first.value
     }
+
+    private func isolatedDefaults() -> UserDefaults {
+        let name = "UpdateCenterTests." + UUID().uuidString
+        addTeardownBlock { UserDefaults().removePersistentDomain(forName: name) }
+        return UserDefaults(suiteName: name)!
+    }
+
+    /// Scheduled checks run on the app's own interval and announce each new version once, across launches.
+    func testScheduledChecksAnnounceEachNewVersionOnce() async {
+        let defaults = isolatedDefaults()
+        var latest = "0.10.0"
+        var announced: [String] = []
+        func center() -> UpdateCenter {
+            let center = UpdateCenter(check: { agent, _ in self.release(agent, latest: latest) }, defaults: defaults)
+            center.configure(project: .none, agents: [.codex])
+            center.onAvailable = { announced.append($0.latest) }
+            return center
+        }
+        let first = center()
+        XCTAssertEqual(first.interval, 21_600, "Sparkle's 6-hour default, without its updater or Info.plist here")
+        await first.checkIfDue()
+        XCTAssertEqual(announced, ["0.10.0"])
+        let checked = first.lastChecked
+        await first.checkIfDue(now: Date().addingTimeInterval(3600))
+        XCTAssertEqual(first.lastChecked, checked, "Not due again within the interval")
+        await first.checkIfDue(now: Date().addingTimeInterval(21_601))
+        XCTAssertEqual(announced, ["0.10.0"], "The same version isn't announced twice")
+        await center().checkIfDue()
+        XCTAssertEqual(announced, ["0.10.0"], "Nor after a relaunch")
+        latest = "0.11.0"
+        await center().checkIfDue()
+        XCTAssertEqual(announced, ["0.10.0", "0.11.0"])
+    }
+
+    /// A check you started shows its result on screen; it isn't announced then, or later.
+    func testCheckingByHandDoesNotAnnounce() async {
+        let defaults = isolatedDefaults()
+        var announced = 0
+        let center = UpdateCenter(check: { agent, _ in self.release(agent) }, defaults: defaults)
+        center.configure(project: .none, agents: [.claude])
+        center.onAvailable = { _ in announced += 1 }
+        await center.checkProviders()
+        let offered = center.pending.count
+        XCTAssertEqual(offered, 1)
+        await center.checkIfDue(now: Date().addingTimeInterval(21_601))
+        XCTAssertEqual(announced, 0)
+        await center.checkIfDue(now: Date().addingTimeInterval(2 * 21_601), announcing: false)
+        XCTAssertEqual(announced, 0, "Summon's check shows its result itself")
+    }
+
+    /// Offline, every check fails: try again in half an hour, not six hours.
+    func testAFailedCheckTriesAgainSooner() async {
+        var fails = true
+        var checks = 0
+        let center = UpdateCenter(check: { agent, _ in
+            checks += 1
+            if fails { throw ProviderUpdateError.release }
+            return self.release(agent)
+        }, defaults: isolatedDefaults())
+        center.configure(project: .none, agents: [.codex])
+        await center.checkIfDue()
+        XCTAssertEqual(checks, 1)
+        await center.checkIfDue(now: Date().addingTimeInterval(1700))
+        XCTAssertEqual(checks, 1)
+        fails = false
+        await center.checkIfDue(now: Date().addingTimeInterval(1801))
+        XCTAssertEqual(checks, 2)
+        await center.checkIfDue(now: Date().addingTimeInterval(3600))
+        XCTAssertEqual(checks, 2, "Back to the full interval once it works")
+    }
+
+    private func checkedCenter(_ defaults: UserDefaults, latest: String) async -> UpdateCenter {
+        let center = UpdateCenter(check: { agent, _ in self.release(agent, latest: latest) }, defaults: defaults)
+        center.configure(project: .none, agents: [.codex])
+        await center.checkProviders()
+        return center
+    }
+
+    /// Later hides a version in the sidebar and Summon, across launches, until a newer one comes out.
+    func testLaterHidesAVersionUntilANewerOne() async {
+        let defaults = isolatedDefaults()
+        let first = await checkedCenter(defaults, latest: "0.10.0")
+        first.postpone(first.pending[0])
+        let hidden = first.pending.isEmpty
+        XCTAssertTrue(hidden)
+        XCTAssertEqual(first.count, 1, "Settings → Updates and the globe still list it")
+        let relaunched = await checkedCenter(defaults, latest: "0.10.0")
+        let stillHidden = relaunched.pending.isEmpty
+        XCTAssertTrue(stillHidden)
+        let newer = await checkedCenter(defaults, latest: "0.11.0")
+        let offered = newer.pending.map(\.latest)
+        XCTAssertEqual(offered, ["0.11.0"])
+    }
 }
 
 final class ProviderUpdateTests: XCTestCase {

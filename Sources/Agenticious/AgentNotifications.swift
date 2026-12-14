@@ -93,6 +93,8 @@ final class AgentNotifications: NSObject, ObservableObject, UNUserNotificationCe
     @Published private(set) var authorization: UNAuthorizationStatus = .notDetermined
     @Published private(set) var error: String?
     @Published var requestedSession: UUID?
+    /// A click on an update banner: show Settings → Updates.
+    @Published var requestedUpdates = false
     /// Runs Reply, Resume and Archive from a banner; the text is what was typed into Reply.
     var perform: (AgentNotificationAction, UUID, String?) -> Void = { _, _, _ in }
     /// Hears every alert as it is raised, whether or not a banner or a sound follows.
@@ -153,13 +155,14 @@ final class AgentNotifications: NSObject, ObservableObject, UNUserNotificationCe
     }
 
     /// A banner about the app itself rather than an agent, when banners are on.
-    func announce(_ message: String, id: String) {
+    func announce(_ message: String, id: String, opensUpdates: Bool = false) {
         Task {
             await refreshAuthorization()
             guard bannersEnabled, authorization == .authorized, let center else { return }
             let content = UNMutableNotificationContent()
             content.title = "AGENTICIOUS"
             content.body = message
+            if opensUpdates { content.userInfo = ["opens": "updates"] }
             try? await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
         }
     }
@@ -187,10 +190,12 @@ final class AgentNotifications: NSObject, ObservableObject, UNUserNotificationCe
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                             withCompletionHandler completionHandler: @escaping () -> Void) {
         let id = (response.notification.request.content.userInfo["sessionID"] as? String).flatMap(UUID.init(uuidString:))
+        let opensUpdates = response.notification.request.content.userInfo["opens"] as? String == "updates"
         let action = AgentNotificationAction(rawValue: response.actionIdentifier)
         let text = (response as? UNTextInputNotificationResponse)?.userText
         Task { @MainActor in
             defer { completionHandler() }
+            if opensUpdates { requestedUpdates = true }
             guard let id else { return }
             switch action {
             case .open, nil:  // nil is a plain click on the banner

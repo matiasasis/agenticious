@@ -171,6 +171,7 @@ private struct Sidebar: View {
     private var footer: some View {
         VStack(spacing: 8) {
             UpdateReadyCard()
+            ProviderUpdateCards()
             Button("Mark all as finished", systemImage: "checkmark.circle", action: store.markAllFinished)
                 .buttonStyle(PillButtonStyle(tint: AgenticiousStyle.lime, fillsWidth: true))
                 .disabled(store.sessionsToFinish.isEmpty)
