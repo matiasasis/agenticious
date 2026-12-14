@@ -62,7 +62,13 @@ final class HotkeyTests: XCTestCase {
 
     func testChangingModelsAndProvidersClearsDependentChoices() {
         var target = SummonTarget(agent: .claude, modelID: "opus", effort: "high", useWorktree: false)
+        XCTAssertNil(target.modelProblem)
+        target.chooseModel("unavailable")
+        XCTAssertNotNil(target.modelProblem)
         target.chooseModel("sonnet")
+        target.effort = "unsupported"
+        XCTAssertNotNil(target.modelProblem)
+        target.chooseModel("opus")
         XCTAssertEqual(target.effort, "")
         target.effort = "max"
         target.chooseAgent(.codex)
@@ -84,6 +90,7 @@ final class HotkeyTests: XCTestCase {
 
         let migrated = TaskPresetStore(url: url)
         XCTAssertNil(migrated.loadError)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: migrated.shortcutFile.url.path))
         let shortcut = try XCTUnwrap(migrated.shortcutFile.load().first)
         XCTAssertEqual(shortcut.hotkey, controlOptionR)
         XCTAssertEqual(shortcut.target, SummonTarget(presetID: "reviewPR"))

@@ -59,7 +59,7 @@ struct ShortcutSettingsView: View {
                 Label(target.project?.name ?? "Last project", systemImage: target.project?.symbol ?? "clock")
                     .help(target.project?.path ?? "")
                 Text(target.configurationSummary).scaledFont(.callout).foregroundStyle(.secondary)
-                if let problem = hotkeys.problems[shortcut.id] {
+                if let problem = hotkeys.problems[shortcut.id] ?? target.modelProblem {
                     Label(problem, systemImage: "exclamationmark.triangle.fill").scaledFont(.caption).foregroundStyle(.orange)
                 }
             }
@@ -108,9 +108,13 @@ struct ShortcutEditor: View {
                     Text("Press the keys together. Include ⌘, ⌃ or ⌥, or use a function key. Esc cancels recording.")
                         .scaledFont(.callout).foregroundStyle(.secondary)
                     Divider()
-                    destination
-                    Divider()
-                    configuration
+                    Form {
+                        destination
+                        configuration
+                    }
+                    .formStyle(.columns)
+                    Text("Worktrees apply to Git projects only and are skipped for Chat.")
+                        .scaledFont(.caption).foregroundStyle(.secondary)
                 }
                 .padding(20)
                 .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 16))
@@ -134,7 +138,7 @@ struct ShortcutEditor: View {
             }
         }
         .padding(24)
-        .frame(width: 560, height: min(570, (NSScreen.main?.visibleFrame.height ?? 700) - 90))
+        .frame(width: 560, height: min(520, (NSScreen.main?.visibleFrame.height ?? 700) - 90))
         .background(AgenticiousStyle.ink)
         .tint(AgenticiousStyle.lime)
         .preferredColorScheme(.dark)
@@ -178,8 +182,6 @@ struct ShortcutEditor: View {
             Text("On").tag(Optional(true))
             Text("Off").tag(Optional(false))
         }
-        Text("Worktrees apply to Git projects only and are skipped for Chat.")
-            .scaledFont(.caption).foregroundStyle(.secondary)
     }
 
     @ViewBuilder

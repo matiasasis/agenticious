@@ -101,7 +101,7 @@ struct HotkeyPlan {
             if let problem = key.problem ?? shortcut.target.problem(presets: presets, projects: projects, agents: agents) {
                 problems[shortcut.id] = problem
             } else if bindings.contains(where: { $0.hotkey.matches(key) }) {
-                problems[shortcut.id] = "\(key.display) is already in use. Choose another shortcut."
+                problems[shortcut.id] = shortcut.conflictMessage
             } else {
                 bindings.append(shortcut)
             }

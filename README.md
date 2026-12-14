@@ -106,9 +106,9 @@ A native macOS dashboard for running many coding agents (Claude Code and Codex) 
 - **Usage**: session and weekly limits for each agent you use. Codex's come from its session logs. Claude's come from the status line
   of agents started here (until one has replied, you see an estimate of today's tokens instead). Usage and provider
   checks only run while Agenticious is the active app, at intervals set in **Settings → Preferences → Background refresh**.
-- **Summon from anywhere**: give a task preset a system-wide shortcut, or put every preset behind one Stream Deck key,
+- **Summon from anywhere**: bind a key combination to a project, preset and agent configuration, or put every preset behind one Stream Deck key,
   and a floating Summon window opens over whatever you are working on. Click the project name in the title to see
-  a compact list of favorites with the parent folder under each name.
+  a compact list of favorites with the parent folder under each name. Each project remembers its last preset.
 - **Project icons and owners**: projects that have an icon of their own (favicon, app icon, logo) show it beside their
   name, and the sidebar shows who owns each repository.
 - **Workspaces that remember**: create a workspace for a topic, with its own icon, and agents keep notes there that
@@ -199,7 +199,7 @@ a while can show as **Needs you** until it moves on.
 | `Sources/Agenticious/ModelNews.swift` | Notices models an agent has just added, announces them and marks them **New** |
 | `Sources/Agenticious/AgentClients.swift` | Which coding agents you use, and which CLIs the login shell finds |
 | `Sources/Agenticious/Views/OnboardingSheet.swift` | The first-launch welcome guide |
-| `Sources/Agenticious/HotkeyCenter.swift` | System-wide preset shortcuts (Carbon hot keys, no Accessibility permission) |
+| `Sources/Agenticious/HotkeyCenter.swift` | System-wide shortcuts (Carbon hot keys, no Accessibility permission) |
 | `Sources/Agenticious/SummonPanelController.swift` | The floating Summon window a shortcut opens over other apps |
 | `Sources/Agenticious/PromptHistory.swift` | The task inputs remembered per preset for the Summon sheet's **Recent** row |
 | `Sources/Agenticious/StreamDeck.swift` | What the Stream Deck plugin asks the app: the presets with their key images, and a Summon window |
@@ -249,25 +249,27 @@ The app keeps 20 inputs per project and preset in `~/Library/Application Support
 Deleting a preset drops its history across projects. Inputs stay on this Mac. A missing or damaged file leaves the row empty.
 Older versions saved inputs without project information, so project histories start empty after upgrading.
 
-**Shortcuts.** Give a preset a shortcut in its editor: click **Record shortcut** and press the keys, for example
-`⌃⌥R` (Esc cancels). It needs ⌘, ⌃ or ⌥ unless it is a function key, and standard shortcuts such as ⌘V, ⌘S or
-⌘Q are refused. From then on, pressing it in any app while Agenticious is running opens a floating Summon window over what you
-are working on, with that preset selected and the workspace you last summoned in. **Start agent**
-(⌘ Return), **Cancel** or Esc closes it and you carry on where you were: the agent starts in the background and
-the main window stays put, still showing what it was showing. Pressing another preset's shortcut while the window
-is open switches the preset and keeps what you typed, and leaves the window where it is. **Settings → Preferences →
-General → Summon window opens** decides where it appears: in the middle of the main display (the one with the menu
-bar; the default), in the middle of the display you are using, or over the window you are working in. Shortcuts need no Accessibility permission. **Browse…** makes Agenticious the active app for the
-folder picker; closing the Summon window hands you back to the app you were in. Pressed while Agenticious itself is
-in front, a shortcut works like **⌘N** and the main window turns to the new agent.
+**Shortcuts.** Open **Settings → Shortcuts → New shortcut**. Click **Record shortcut** and press the keys together,
+for example `⌃⌥R`. Include ⌘, ⌃ or ⌥ unless you use a function key. Esc cancels recording. Standard shortcuts
+such as ⌘V, ⌘S and ⌘Q stay available to other apps.
 
-No preset has a shortcut until you record one. Two presets can't share a shortcut: the editor says who has it,
-and in a hand-edited file the first preset keeps it. A shortcut that can't work is flagged on its preset's card.
-macOS doesn't report a shortcut another app already uses, so if nothing opens, pick another. When two copies of
-Agenticious run (a dev build beside the installed app), the first one started holds the shortcuts and the other
-flags them on its cards. Shortcuts are
-saved with the preset as an optional `hotkey`, e.g. `{ "key": "R", "keyCode": 15, "modifiers": ["control", "option"] }`;
-`keyCode` is the physical key, so the shortcut stays on it when the keyboard layout changes.
+Choose a favorite project, **No project** or **Last project**. Pick a preset (including Chat) or use the project's
+last preset. Keep the last agent settings or choose Claude Code or Codex, a model and thinking effort. Worktree
+choices apply to Git projects except Chat. For example, one shortcut can open Review PR in your app with Opus
+at high effort and another can open Review PR in your website with Codex. Each key combination works system-wide
+and must be unique.
+
+Press the keys in any app while Agenticious is running. The floating Summon window opens with your choices.
+You can change them before starting. Press another shortcut to switch the setup while keeping the text and
+images in the window. **Start agent** (⌘ Return), **Cancel** or Esc closes the window. When working in another
+app, the agent starts in the background. From Agenticious, the main window turns to the new agent.
+**Settings → Preferences → General → Summon window opens** controls where the window appears.
+Shortcuts need no Accessibility permission.
+
+Existing preset shortcuts move automatically to `~/Library/Application Support/Agenticious/shortcuts.json`
+and keep using the last project. Edit or remove them in **Settings → Shortcuts**. The list flags unavailable
+projects, presets, disabled agents and keys macOS refuses. If another app already uses a key combination,
+you may need to choose a different one.
 
 **Stream Deck.** The plugin in `streamdeck/` puts every preset on a 15-key Stream Deck behind one key. The
 **Agenticious** key (the app's icon) opens a page with **Back** at the top left and a key for each preset, in the
@@ -380,7 +382,11 @@ Activity reads the session's local Claude or Codex JSONL log every two seconds w
 
 The view reads up to the latest 4 MiB, shows at most 200 entries, and labels content truncated beyond 32 KiB per field. Activity history comes from the provider's log, so disabling or deleting those logs also removes that history from this view. No additional transcript copy is saved by Agenticious.
 
-The summon sheet remembers the last task preset and workspace, plus provider, model, and effort (model and effort separately per provider). Its title names the project: **Summon an agent for my-app**, with the folder underneath. **+ Agent** beside a workspace opens it on that workspace, and the title just names it. **⌘N**, `--new-agent` and a preset's shortcut open it on the last one; there, click the project name in the title for a list of your favorite projects, **No project**, and **Choose a folder…**. **Task input** grows to take whatever room is left at the bottom of the window, and gives it back when an image or a larger text size needs it. Removed favorites are not restored as the default workspace. A preset's shortcut opens on the last workspace whichever agent is selected. The sheet adapts to the available display size (up to 1080 × 920 points). Provider, **Model** and **Thinking effort** share one row, the last two as drop-downs; a model without a choice of effort shows **Not adjustable**. Below them, **Own worktree** (git projects, not Chat) and **Skills** sit side by side, and Skills takes the whole row when there's no worktree to offer.
+**+ Agent** opens the selected workspace with its last preset. **No project** has its own choice too.
+**⌘N** uses the selected agent's project or the last workspace. Click the project name in the title to
+switch workspaces and restore that project's preset. An explicit preset from a shortcut or `--new-agent`
+takes priority. Model and thinking effort are remembered separately for each provider.
+**Task input** grows to take whatever room is left at the bottom of the window, and gives it back when an image or a larger text size needs it. Removed favorites are not restored as the default workspace. The sheet adapts to the available display size (up to 1080 × 920 points). Provider, **Model** and **Thinking effort** share one row, the last two as drop-downs; a model without a choice of effort shows **Not adjustable**. Below them, **Own worktree** (git projects, not Chat) and **Skills** sit side by side, and Skills takes the whole row when there's no worktree to offer.
 
 **Project icons and owners.** Agenticious looks in each project folder once per launch, in the background. It reads only the usual icon folders: the top of the repository, `public/`, `static/`, `assets/`, `app/`, `src/app/`, `app/assets/images/` (and its `logos/` and `icons/`), `build/`, `src-tauri/icons/`, `.github/` and a few more (the full list is `ProjectDetails.folders`). For Swift packages it also checks each immediate target’s `Sources/<target>/Resources/` folder for icons such as `BundleIcon.png` and `AppIcon.png`. There it collects touch icons and app icons (`apple-touch-icon*.png`, `icon.png`), favicons (`favicon.ico`, `favicon-32x32.png`) and logos (`logo.png`). The one changed most recently wins, dated by its last git commit (or the file's date outside git), so an old icon left behind after a rebrand loses to the new one. Between equally recent files, an app icon beats a favicon, and a favicon beats a logo. A file that doesn't open as an image is skipped. A project without one shows a folder on a plain tile, so names still line up; **No project** shows a light bulb, with **Ideas & questions** above it and a line setting it apart from the folders. The sidebar also shows the repository's owner as a small label above the project name: the account or organization in the `origin` remote's address (`git@github.com:acme/app.git` → acme). A project without a remote shows none.
 

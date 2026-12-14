@@ -21,11 +21,9 @@ final class TaskPresetStore: ObservableObject {
         }
         do {
             // Chat was a preset until it was built in again; a copy left in a saved file is dropped.
-            let data = try Data(contentsOf: url)
-            let saved = try JSONDecoder().decode([TaskTemplate].self, from: data).filter { !$0.isChat }
+            let saved = try JSONDecoder().decode([TaskTemplate].self, from: Data(contentsOf: url)).filter { !$0.isChat }
             try validate(saved)
             presets = saved
-            try shortcutFile.importLegacyPresets(data)
         } catch {
             loadError = "Could not load presets: \(error.localizedDescription). Your saved file has been preserved."
         }
@@ -37,7 +35,7 @@ final class TaskPresetStore: ObservableObject {
     }
 
     var shortcutFile: ShortcutFile {
-        ShortcutFile(url: url.deletingLastPathComponent().appendingPathComponent("shortcuts.json"))
+        ShortcutFile(presetsURL: url)
     }
 
     func preset(id: String) -> TaskTemplate {
@@ -132,6 +130,7 @@ final class TaskPresetStore: ObservableObject {
     private func persist(_ updated: [TaskTemplate]) throws {
         if let loadError { throw ConfigurationError(loadError) }
         try validate(updated)
+        try shortcutFile.importLegacyPresets()
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let data = try encoder.encode(updated)

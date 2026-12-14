@@ -178,7 +178,6 @@ struct NewTaskSheet: View {
         .background(AgenticiousStyle.panel)
     }
 
-    /// The project, in the title. Opened from ⌘N or a shortcut, which start on the last project, clicking it picks another.
     @ViewBuilder
     private var projectTitle: some View {
         let name = HStack(alignment: .center, spacing: 7) {

@@ -31,9 +31,12 @@ final class SummonHotkeys: ObservableObject {
 
     func problem(editing shortcut: SummonShortcut) -> String? {
         guard let store else { return nil }
-        return HotkeyPlan(shortcuts: shortcuts.filter { $0.id != shortcut.id } + [shortcut],
-                          presets: store.presets.allPresets, projects: store.favorites, agents: store.clients.enabled)
-            .problems[shortcut.id]
+        if let owner = plan.bindings.first(where: { $0.hotkey.matches(shortcut.hotkey) }), owner.id != shortcut.id {
+            return shortcut.conflictMessage
+        }
+        return shortcut.hotkey.problem ?? shortcut.target.problem(presets: store.presets.allPresets,
+                                                                projects: store.favorites, agents: store.clients.enabled)
+            ?? shortcut.target.modelProblem
     }
 
     func save(_ shortcut: SummonShortcut) throws {
