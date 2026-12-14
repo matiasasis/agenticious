@@ -25,7 +25,7 @@ final class TaskConfigurationTests: XCTestCase {
         defaults.set("reviewPR", forKey: "lastTaskPreset")
         let store = TaskPresetStore(url: url, defaults: defaults)
         XCTAssertTrue(store.lastPreset(for: other).isCustom)
-        store.remember(.chat, for: other)
+        store.remember(store.preset(id: "chat"), for: other)
         XCTAssertEqual(store.lastPreset(for: app).id, "reviewPR")
         let preset = TaskTemplate(name: "Write docs", skillPaths: ["/skills/docs/SKILL.md"])
         try store.save(preset)
@@ -34,7 +34,7 @@ final class TaskConfigurationTests: XCTestCase {
 
         let reloaded = TaskPresetStore(url: url, defaults: defaults)
         XCTAssertEqual(reloaded.lastPreset(for: app).id, "reviewPR")
-        XCTAssertTrue(reloaded.lastPreset(for: other).isChat)
+        XCTAssertEqual(reloaded.lastPreset(for: other).id, "chat")
         XCTAssertEqual(reloaded.lastPreset(for: .none), preset)
         try reloaded.remove(preset)
         XCTAssertTrue(reloaded.lastPreset(for: .none).isCustom)
@@ -85,6 +85,7 @@ final class TaskConfigurationTests: XCTestCase {
                 try database.save(AgentSession(task: title, agent: .claude, project: .none, directory: folder))
             }
             let legacy = try Database(url: url)
+            try legacy.execute("ALTER TABLE sessions DROP COLUMN cleanup_tasks")
             try legacy.execute("ALTER TABLE sessions DROP COLUMN task_type")
             legacy.schemaVersion = 3
         }
@@ -119,7 +120,7 @@ final class TaskConfigurationTests: XCTestCase {
     func testSeveralPresetsAreRemovedTogetherOrNotAtAll() throws {
         let url = directory.appendingPathComponent("presets.json")
         let store = TaskPresetStore(url: url)
-        XCTAssertThrowsError(try store.remove(ids: ["fixCI", "chat"]))
+        XCTAssertThrowsError(try store.remove(ids: ["fixCI", "custom"]))
         XCTAssertTrue(TaskPresetStore(url: url).presets.contains { $0.id == "fixCI" })
 
         try store.remove(ids: ["fixCI", "reviewPR"])
@@ -159,14 +160,15 @@ final class TaskConfigurationTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
         defer { defaults.removePersistentDomain(forName: domain) }
         let store = TaskPresetStore(url: directory.appendingPathComponent("presets.json"), defaults: defaults)
-        XCTAssertEqual(store.offeredPresets.map(\.id), store.allPresets.map(\.id))
+        XCTAssertEqual(store.offeredPresets.map(\.id), store.presets.map(\.id))
 
         let fixCI = store.preset(id: "fixCI"), review = store.preset(id: "reviewPR")
         store.recordUse(of: fixCI)
         store.recordUse(of: fixCI)
         store.recordUse(of: review)
         store.recordUse(of: .custom)
-        XCTAssertEqual(store.offeredPresets.map(\.id), ["custom", "chat", "fixCI", "reviewPR", "implementTicket", "reviewComments", "askReview", "technicalDiscovery"])
+        XCTAssertEqual(store.offeredPresets.map(\.id), ["custom", "fixCI", "reviewPR", "chat", "iterate", "prototype",
+                                                       "implementTicket", "reviewComments", "askReview", "technicalDiscovery"])
     }
 
     @MainActor
@@ -184,7 +186,8 @@ final class TaskConfigurationTests: XCTestCase {
 
         let reloaded = TaskPresetStore(url: url, defaults: defaults)
         XCTAssertEqual(reloaded.order, .arranged)
-        XCTAssertEqual(reloaded.offeredPresets.map(\.id), ["reviewComments", "implementTicket", "reviewPR", "fixCI", "askReview", "technicalDiscovery", "custom", "chat"])
+        XCTAssertEqual(reloaded.offeredPresets.map(\.id), ["reviewComments", "chat", "iterate", "prototype", "implementTicket",
+                                                          "reviewPR", "fixCI", "askReview", "technicalDiscovery", "custom"])
     }
 
     @MainActor
@@ -195,7 +198,8 @@ final class TaskConfigurationTests: XCTestCase {
         try store.move(id: "reviewPR", to: store.presets.count)
         try store.move(id: "dropped text", to: 0)
 
-        XCTAssertEqual(store.presets.map(\.id), ["fixCI", "custom", "implementTicket", "reviewComments", "askReview", "technicalDiscovery", "reviewPR"])
+        XCTAssertEqual(store.presets.map(\.id), ["fixCI", "custom", "chat", "iterate", "prototype", "implementTicket",
+                                                "reviewComments", "askReview", "technicalDiscovery", "reviewPR"])
     }
 
     @MainActor
@@ -206,6 +210,18 @@ final class TaskConfigurationTests: XCTestCase {
         let saved = try Data(contentsOf: url)
         XCTAssertThrowsError(try store.save(TaskTemplate(name: " ", prompt: "")))
         XCTAssertEqual(try Data(contentsOf: url), saved)
+    }
+
+    @MainActor
+    func testUnknownSessionModePreservesThePresetFile() throws {
+        let url = directory.appendingPathComponent("presets.json")
+        let saved = try JSONEncoder().encode([TaskTemplate.custom])
+        let invalid = String(decoding: saved, as: UTF8.self).replacingOccurrences(of: #""task""#, with: #""future""#)
+        try Data(invalid.utf8).write(to: url)
+        let store = TaskPresetStore(url: url)
+        XCTAssertNotNil(store.loadError)
+        XCTAssertThrowsError(try store.save(TaskTemplate(name: "Other")))
+        XCTAssertEqual(try Data(contentsOf: url), Data(invalid.utf8))
     }
 
     @MainActor

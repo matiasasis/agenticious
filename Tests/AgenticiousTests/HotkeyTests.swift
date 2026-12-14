@@ -55,7 +55,7 @@ final class HotkeyTests: XCTestCase {
         let targets = [SummonTarget(project: Project(path: "/missing")), SummonTarget(presetID: "removed"), SummonTarget(agent: .codex)]
         let broken = targets.map { SummonShortcut(hotkey: controlOptionR, target: $0) }
         let chat = SummonShortcut(hotkey: controlOptionR, target: SummonTarget(project: Project.none, presetID: "chat"))
-        let plan = HotkeyPlan(shortcuts: broken + [chat], presets: [.chat], projects: [], agents: [.claude])
+        let plan = HotkeyPlan(shortcuts: broken + [chat], presets: TaskTemplate.defaults, projects: [], agents: [.claude])
         XCTAssertEqual(plan.bindings, [chat])
         XCTAssertEqual(Set(plan.problems.keys), Set(broken.map(\.id)))
     }
@@ -110,14 +110,14 @@ final class HotkeyTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: domain) }
         let store = TaskPresetStore(url: directory.appendingPathComponent("presets.json"), defaults: defaults)
         let project = Project(path: "/work/app")
-        store.remember(.chat, for: project)
+        store.remember(store.preset(id: "chat"), for: project)
         let target = SummonTarget(project: project, presetID: "fixCI", agent: .claude, modelID: "opus", effort: "high", useWorktree: true)
         let shortcut = SummonShortcut(hotkey: controlOptionR, target: target)
         let file = store.shortcutFile
         try file.save([shortcut])
         XCTAssertEqual(try file.load(), [shortcut])
         XCTAssertEqual(target.preset(for: project, in: store).id, "fixCI")
-        XCTAssertTrue(SummonTarget().preset(for: project, in: store).isChat)
+        XCTAssertEqual(SummonTarget().preset(for: project, in: store).id, "chat")
         try file.save([shortcut, shortcut])
         XCTAssertThrowsError(try file.load())
         let corrupt = Data("broken".utf8)

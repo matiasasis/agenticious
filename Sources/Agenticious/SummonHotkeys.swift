@@ -22,7 +22,7 @@ final class SummonHotkeys: ObservableObject {
         center.onPress = { [weak self] in self?.pressed($0) }
         Publishers.CombineLatest4($shortcuts, store.presets.$presets, store.$favorites, store.clients.$enabled)
             .sink { [weak self] shortcuts, presets, projects, agents in
-                self?.plan = HotkeyPlan(shortcuts: shortcuts, presets: presets + [.chat], projects: projects, agents: agents)
+                self?.plan = HotkeyPlan(shortcuts: shortcuts, presets: presets, projects: projects, agents: agents)
                 self?.register()
             }.store(in: &subscriptions)
         NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)
@@ -34,7 +34,7 @@ final class SummonHotkeys: ObservableObject {
         if let owner = plan.bindings.first(where: { $0.hotkey.matches(shortcut.hotkey) }), owner.id != shortcut.id {
             return shortcut.conflictMessage
         }
-        return shortcut.hotkey.problem ?? shortcut.target.problem(presets: store.presets.allPresets,
+        return shortcut.hotkey.problem ?? shortcut.target.problem(presets: store.presets.presets,
                                                                 projects: store.favorites, agents: store.clients.enabled)
             ?? shortcut.target.modelProblem
     }

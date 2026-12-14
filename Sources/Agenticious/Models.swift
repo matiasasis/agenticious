@@ -232,8 +232,8 @@ final class AgentSession: ObservableObject, Identifiable {
     }
 
     var displayedTaskType: TaskType { taskType ?? TaskType.legacy(title: task) }
-    var isChat: Bool { displayedTaskType.isChat }
-    var canEndChat: Bool { isChat && !isMarkedFinished && !isArchiving && backgroundTask == nil }
+    var isOngoing: Bool { displayedTaskType.isOngoing }
+    var canEndSession: Bool { isOngoing && !isMarkedFinished && !isArchiving && backgroundTask == nil }
 
     var canMarkFinished: Bool {
         guard !isMarkedFinished, !isArchiving, !isComposingFollowUp, backgroundTask == nil else { return false }
@@ -242,7 +242,7 @@ final class AgentSession: ObservableObject, Identifiable {
     }
 
     var canContinue: Bool {
-        guard canMarkFinished, !isChat, hasWorkingDirectory else { return false }
+        guard canMarkFinished, !isOngoing, hasWorkingDirectory else { return false }
         if isRunning { return hasReplyTarget && !isAwaitingPermission }
         return conversationID?.isEmpty == false
     }
@@ -407,7 +407,7 @@ final class AgentSession: ObservableObject, Identifiable {
     }
 
     var startupSteps: [Chunk] {
-        guard !isChat, chunks.isEmpty, backgroundTask == nil, !isArchiving, !isMarkedFinished,
+        guard !isOngoing, chunks.isEmpty, backgroundTask == nil, !isArchiving, !isMarkedFinished,
               status == .starting || (status == .working && isRunning) else { return [] }
         return startupProgress.steps(for: agent, submitted: status == .working)
     }
@@ -419,7 +419,7 @@ final class AgentSession: ObservableObject, Identifiable {
 
     /// Done or ended work only needs Archive.
     var canEnd: Bool {
-        guard !isChat, !isMarkedFinished, !isArchiving, backgroundTask == nil else { return false }
+        guard !isOngoing, !isMarkedFinished, !isArchiving, backgroundTask == nil else { return false }
         switch status {
         case .done, .ended: return false
         default: return true
@@ -441,7 +441,7 @@ final class AgentSession: ObservableObject, Identifiable {
     }
 
     var resumePrompt: String? {
-        guard !isChat, conversationID != nil else { return nil }
+        guard !isOngoing, conversationID != nil else { return nil }
         if case .done = status { return nil }
         return "Continue the unfinished task from where you left off. Review the conversation and current progress, then proceed with the remaining work."
     }

@@ -1,5 +1,14 @@
 import Foundation
 
+enum SessionMode: String, Codable {
+    case task
+    case ongoing
+
+    static func legacy(templateID: String?) -> Self {
+        templateID == "chat" ? .ongoing : .task
+    }
+}
+
 struct TaskTemplate: Codable, Identifiable, Equatable {
     var id = UUID().uuidString
     var name: String
@@ -8,9 +17,10 @@ struct TaskTemplate: Codable, Identifiable, Equatable {
     var titlePattern = "{{input}}"
     var prompt = "{{input}}"
     var skillPaths: [String] = []
+    var sessionMode: SessionMode? = .task
 
     var isCustom: Bool { id == "custom" }
-    var isChat: Bool { id == "chat" }
+    var isOngoing: Bool { sessionMode == .ongoing }
     var shortName: String { name }
     var validationMessage: String? {
         if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Give this preset a name." }
@@ -46,21 +56,6 @@ struct TaskTemplate: Codable, Identifiable, Equatable {
     }
 
     static var custom: TaskTemplate { defaults.first { $0.isCustom }! }
-    /// Built in rather than a preset: a conversation that goes on until you end it, so it isn't in the presets file
-    /// and Settings can't change or delete it.
-    static let chat = TaskTemplate(
-        id: "chat", name: "Chat", summary: "Talk it through until you have what you need, then end the chat.",
-        symbol: "bubble.left.and.bubble.right", titlePattern: "Chat: {{input}}",
-        prompt: """
-        Research or discuss this question with the human:
-        {{input}}
-
-        Lead with a direct answer, then explain the evidence, open questions, and useful next steps.
-        Read referenced sources and link to evidence. Distinguish verified facts from assumptions.
-        Ask a focused clarification when needed and make space for follow-up questions.
-        This is a conversation: do not implement changes, post reviews, or merge PRs unless explicitly asked.
-        """
-    )
     static var defaults: [TaskTemplate] {
         let url = Bundle.module.url(forResource: "task-presets", withExtension: "json")!
         return try! JSONDecoder().decode([TaskTemplate].self, from: Data(contentsOf: url))
@@ -72,13 +67,15 @@ struct TaskType: Codable, Equatable {
     let symbol: String
     let details: String?
     let templateID: String?
+    private let sessionMode: SessionMode?
 
-    var isChat: Bool { templateID == "chat" }
+    var isOngoing: Bool { (sessionMode ?? .legacy(templateID: templateID)) == .ongoing }
 
     init(template: TaskTemplate, input: String? = nil, notes: String = "") {
         name = template.name
         symbol = template.symbol
         templateID = template.id
+        sessionMode = template.sessionMode
         details = input.map {
             [$0, notes].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }.joined(separator: "\n")

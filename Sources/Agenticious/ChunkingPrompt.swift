@@ -31,16 +31,16 @@ enum ChunkingPrompt {
     These calls are cheap and don't replace your normal work or your normal replies.
     """
 
-    static let chatText = """
-    You are in an Agenticious Chat: a continuing research and discussion session.
-    Answer the human's question clearly and wait for their next message. Do not require a step plan for a conversation.
-    Use need_human when you need clarification, and set_pull_requests for verified PR links relevant to the discussion.
-    If you create a test database, a worktree, a server, or a container, call add_cleanup with a command that removes it.
-    Completing an answer does not end the chat. Do not call finish or end just because you answered a question.
-    The human uses End chat to close the conversation. If explicitly asked to stop or end, use end with the reason.
+    static let ongoingText = """
+    This is an ongoing Agenticious session. Follow the preset instructions for each request.
+    A step plan is optional. After each iteration, report the result and wait for the next message.
+    Use need_human for clarification and set_pull_requests for verified pull request URLs.
+    If you create a test database, a worktree, a server, or a container, register its removal with add_cleanup.
+    Completing an iteration does not end the session. Do not call finish or end after a normal reply.
+    The human closes it with End session. If explicitly asked to stop or end, use end with the reason.
     """
 
-    static func inlined(with task: String, isChat: Bool = false) -> String {
-        "\(isChat ? chatText : text)\n\n---\n\nTask:\n\(task)"
+    static func inlined(with task: String, isOngoing: Bool = false) -> String {
+        "\(isOngoing ? ongoingText : text)\n\n---\n\nTask:\n\(task)"
     }
 }

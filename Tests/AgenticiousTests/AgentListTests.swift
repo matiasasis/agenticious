@@ -151,11 +151,13 @@ final class AgentListTests: XCTestCase {
             let legacy = try Database(url: url)
             try legacy.execute("ALTER TABLE sessions DROP COLUMN is_marked_finished")
             try legacy.execute("ALTER TABLE sessions DROP COLUMN task_type")
+            try legacy.execute("ALTER TABLE sessions DROP COLUMN cleanup_tasks")
             legacy.schemaVersion = 2
         }
         let migrated = try SessionDatabase(url: url)
         let restored = try XCTUnwrap(migrated.load().first)
         XCTAssertFalse(restored.isMarkedFinished)
+        XCTAssertFalse(restored.isOngoing)
         XCTAssertEqual(restored.status, .done("Done"))
     }
 

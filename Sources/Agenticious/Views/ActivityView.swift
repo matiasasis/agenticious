@@ -8,7 +8,7 @@ struct ActivityView: View {
     @State private var notice: String?
     @State private var loadedSession: UUID?
     @State private var followLatest = true
-    @State private var showResearch = false
+    @State private var showTools = false
     @Environment(\.textScale) private var textScale
 
     private var emptyState: some View {
@@ -20,16 +20,16 @@ struct ActivityView: View {
     }
 
     private var visibleEntries: [ActivityEntry] {
-        session.isChat && !showResearch ? entries.filter { $0.kind != .tool } : entries
+        session.isOngoing && !showTools ? entries.filter { $0.kind != .tool } : entries
     }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Label(session.isChat ? "Conversation" : "Live activity", systemImage: session.isChat ? "bubble.left.and.bubble.right" : "waveform.path")
+                Label(session.isOngoing ? "Conversation" : "Live activity", systemImage: session.isOngoing ? "bubble.left.and.bubble.right" : "waveform.path")
                     .scaledFont(.caption.weight(.semibold)).foregroundStyle(AgenticiousStyle.violet)
                 Spacer()
-                if session.isChat { Toggle("Research activity", isOn: $showResearch).toggleStyle(.checkbox).scaledFont(.caption) }
+                if session.isOngoing { Toggle("Show tool calls", isOn: $showTools).toggleStyle(.checkbox).scaledFont(.caption) }
                 Toggle("Follow latest", isOn: $followLatest).toggleStyle(.checkbox).scaledFont(.caption)
                 Button("Respond in terminal", action: openTerminal).buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
             }.padding(12)
@@ -66,8 +66,8 @@ struct ActivityView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 16) {
                         if let notice { Text(notice).scaledFont(.caption).foregroundStyle(.secondary) }
-                        if session.isChat {
-                            ActivityCard(entry: ActivityEntry(id: "opening-question", kind: .userMessage, title: "Your question",
+                        if session.isOngoing {
+                            ActivityCard(entry: ActivityEntry(id: "opening-question", kind: .userMessage, title: "Your message",
                                                              body: session.displayedTaskType.details(for: session.task)),
                                          agent: session.agent)
                         }
@@ -83,7 +83,7 @@ struct ActivityView: View {
                 .overlay {
                     if loadedSession != session.id {
                         BackgroundTaskLabel(task: "Loading activity…")
-                    } else if entries.isEmpty && !session.isChat {
+                    } else if entries.isEmpty && !session.isOngoing {
                         // The notice line sits at the top of the same pane: keep the empty state clear of it.
                         let clearance: CGFloat = notice == nil ? 0 : 20 * textScale
                         ViewThatFits(in: .vertical) {
@@ -97,7 +97,7 @@ struct ActivityView: View {
                 .onChange(of: entries) { _, _ in if followLatest { proxy.scrollTo("latest", anchor: .bottom) } }
                 .onChange(of: session.isWorking) { _, _ in if followLatest { proxy.scrollTo("latest", anchor: .bottom) } }
             }
-            if session.canReplyInline || (session.isChat && session.isRunning && !session.isMarkedFinished
+            if session.canReplyInline || (session.isOngoing && session.isRunning && !session.isMarkedFinished
                                           && session.pendingQuestion == nil && session.pendingPermissions.isEmpty) {
                 ReplyComposer(session: session).id(session.id)
             }
@@ -116,7 +116,7 @@ struct ActivityView: View {
                 let id = session.id
                 let conversation = session.conversationID
                 let directory = session.directory.path
-                let chatPrompt = session.isChat ? session.prompt : nil
+                let chatPrompt = session.isOngoing ? session.prompt : nil
                 if previousID != conversation { cached = nil; stamp = nil; previousID = conversation }
                 let file = cached
                 let lastStamp = stamp

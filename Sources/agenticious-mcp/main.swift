@@ -21,7 +21,7 @@ let tools: [[String: Any]] = [
     ],
     [
         "name": "set_plan",
-        "description": "Show the human your plan as 3-8 chunks. Call it before starting work, and again whenever the plan changes.",
+        "description": "In Task mode, show the human your plan before starting work and whenever it changes. Plans are optional in ongoing sessions.",
         "inputSchema": [
             "type": "object",
             "properties": [
@@ -82,7 +82,7 @@ let tools: [[String: Any]] = [
     ],
     [
         "name": "finish",
-        "description": "Mark the whole task complete, with a two-sentence summary of what changed.",
+        "description": "In Task mode, mark the whole task complete with a two-sentence summary. Do not call this after an ongoing iteration.",
         "inputSchema": [
             "type": "object",
             "properties": ["summary": ["type": "string"]],

@@ -71,7 +71,7 @@ final class AgentResumeTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: folder) }
         for agent in AgentKind.allCases {
             let chat = AgentSession(task: "Chat", agent: agent, project: .none, directory: folder,
-                                    taskType: TaskType(template: .chat, input: "Explain this"))
+                                    taskType: TaskType(template: TaskTemplate(name: "Pair", sessionMode: .ongoing), input: "Explain this"))
             let completed = AgentSession(task: "Completed", agent: agent, project: .none, directory: folder)
             completed.status = .done("Complete")
             for session in [chat, completed] {
@@ -126,7 +126,7 @@ final class AgentResumeTests: XCTestCase {
     }
 
     @MainActor
-    func testContinueKeepsTheResultUntilTheFollowUpReachesTheSameTerminal() throws {
+    func testContinueKeepsTheResultUntilTheFollowUpReachesTheSameTerminal() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let store = SessionStore(databaseURL: folder.appendingPathComponent("test.sqlite"), port: 0)
@@ -158,7 +158,10 @@ final class AgentResumeTests: XCTestCase {
         XCTAssertTrue(try store.reply(session.replyDraft, to: session))
         XCTAssertEqual(session.status, .working)
         XCTAssertFalse(session.canReplyInline)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.35))
+        for _ in 0..<100 {
+            if (try? String(contentsOf: output, encoding: .utf8))?.hasSuffix("\n") == true { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
         XCTAssertEqual(try String(contentsOf: output, encoding: .utf8), "How does it handle accents?\n")
         EventInterpreter.apply("mcp", ["tool": "finish", "args": ["summary": "Accents explained"]], to: session)
         XCTAssertEqual(session.conversationID, "search")
@@ -254,7 +257,7 @@ final class AgentResumeTests: XCTestCase {
         session.isArchiving = true
         XCTAssertFalse(session.canEnd)
         XCTAssertFalse(AgentSession(task: "Chat", agent: .claude, project: .none, directory: URL(fileURLWithPath: "/tmp"),
-                                    taskType: TaskType(template: .chat, input: "Chat")).canEnd)
+                                    taskType: TaskType(template: TaskTemplate(name: "Pair", sessionMode: .ongoing), input: "Chat")).canEnd)
     }
 
     @MainActor

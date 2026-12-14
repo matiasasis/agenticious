@@ -47,7 +47,7 @@ struct ShortcutSettingsView: View {
 
     private func row(_ shortcut: SummonShortcut) -> some View {
         let target = shortcut.target
-        let preset = presets.allPresets.first { $0.id == target.presetID }
+        let preset = presets.presets.first { $0.id == target.presetID }
         return HStack(spacing: 18) {
             Text(shortcut.hotkey.display)
                 .scaledFont(.title3.monospaced().bold()).foregroundStyle(AgenticiousStyle.lime)
@@ -113,7 +113,7 @@ struct ShortcutEditor: View {
                         configuration
                     }
                     .formStyle(.columns)
-                    Text("Worktrees apply to Git projects only and are skipped for Chat.")
+                    Text("Worktrees are available for all presets in Git projects.")
                         .scaledFont(.caption).foregroundStyle(.secondary)
                 }
                 .padding(20)
@@ -158,8 +158,8 @@ struct ShortcutEditor: View {
         }
         Picker("Preset", selection: $draft.target.presetID) {
             Text("Project’s last preset").tag(String?.none)
-            ForEach(presets.allPresets) { preset in Text(preset.name).tag(Optional(preset.id)) }
-            if let id = draft.target.presetID, !presets.allPresets.contains(where: { $0.id == id }) {
+            ForEach(presets.presets) { preset in Text(preset.name).tag(Optional(preset.id)) }
+            if let id = draft.target.presetID, !presets.presets.contains(where: { $0.id == id }) {
                 Text("Missing preset").tag(Optional(id))
             }
         }

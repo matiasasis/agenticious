@@ -20,10 +20,9 @@ final class TaskPresetStore: ObservableObject {
             return
         }
         do {
-            // Chat was a preset until it was built in again; a copy left in a saved file is dropped.
-            let saved = try JSONDecoder().decode([TaskTemplate].self, from: Data(contentsOf: url)).filter { !$0.isChat }
+            let saved = try JSONDecoder().decode([TaskTemplate].self, from: Data(contentsOf: url))
             try validate(saved)
-            presets = saved
+            presets = Self.migratingSessionModes(in: saved)
         } catch {
             loadError = "Could not load presets: \(error.localizedDescription). Your saved file has been preserved."
         }
@@ -34,12 +33,26 @@ final class TaskPresetStore: ObservableObject {
             .appendingPathComponent("Agenticious/task-presets.json")
     }
 
+    /// Once the file contains modes, a missing starter is a user deletion.
+    private static func migratingSessionModes(in saved: [TaskTemplate]) -> [TaskTemplate] {
+        var result = saved
+        for index in result.indices where result[index].sessionMode == nil {
+            result[index].sessionMode = .legacy(templateID: result[index].id)
+        }
+        if saved.allSatisfy({ $0.sessionMode == nil }), let custom = result.firstIndex(where: \.isCustom) {
+            let ids = Set(saved.map(\.id))
+            let starters = TaskTemplate.defaults.filter { $0.isOngoing && !ids.contains($0.id) }
+            result.insert(contentsOf: starters, at: custom + 1)
+        }
+        return result
+    }
+
     var shortcutFile: ShortcutFile {
         ShortcutFile(presetsURL: url)
     }
 
     func preset(id: String) -> TaskTemplate {
-        id == TaskTemplate.chat.id ? .chat : presets.first { $0.id == id } ?? presets.first { $0.isCustom } ?? .custom
+        presets.first { $0.id == id } ?? presets.first { $0.isCustom } ?? .custom
     }
 
     private var selections: [Project.ID: String] {
@@ -60,15 +73,6 @@ final class TaskPresetStore: ObservableObject {
         defaults.set(project.path ?? "", forKey: "lastWorkspace")
     }
 
-    /// The presets with the built-in Chat right after the custom task, for everywhere a task can be started.
-    var allPresets: [TaskTemplate] { withChat(presets) }
-
-    private func withChat(_ list: [TaskTemplate]) -> [TaskTemplate] {
-        var list = list
-        list.insert(.chat, at: list.firstIndex(where: \.isCustom).map { $0 + 1 } ?? 0)
-        return list
-    }
-
     var order: TaskPresetOrder {
         get { defaults.string(forKey: Self.orderKey).flatMap(TaskPresetOrder.init) ?? .mostUsed }
         set {
@@ -77,7 +81,7 @@ final class TaskPresetStore: ObservableObject {
         }
     }
 
-    var offeredPresets: [TaskTemplate] { withChat(order == .arranged ? presets : presetsByUse) }
+    var offeredPresets: [TaskTemplate] { order == .arranged ? presets : presetsByUse }
 
     /// The custom task first, then the most started; ties keep the saved order.
     private var presetsByUse: [TaskTemplate] {
@@ -99,7 +103,6 @@ final class TaskPresetStore: ObservableObject {
     }
 
     func save(_ preset: TaskTemplate) throws {
-        guard !preset.isChat else { throw ConfigurationError("Chat is built in and can't be changed.") }
         var updated = presets
         if let index = updated.firstIndex(where: { $0.id == preset.id }) { updated[index] = preset }
         else { updated.append(preset) }
@@ -119,10 +122,10 @@ final class TaskPresetStore: ObservableObject {
         try remove(ids: [preset.id])
     }
 
-    /// Removes them all in one save, or none when one is the custom task or Chat.
+    /// Removes them all in one save, or none when one is the custom task.
     func remove(ids: Set<String>) throws {
-        guard !ids.contains(TaskTemplate.chat.id), !presets.contains(where: { ids.contains($0.id) && $0.isCustom }) else {
-            throw ConfigurationError("The custom task and Chat cannot be deleted.")
+        guard !presets.contains(where: { ids.contains($0.id) && $0.isCustom }) else {
+            throw ConfigurationError("The custom task cannot be deleted.")
         }
         try persist(presets.filter { !ids.contains($0.id) })
     }
