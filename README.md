@@ -13,19 +13,19 @@ If macOS blocks the first launch and you trust the download, try opening it once
 **System Settings → Privacy & Security → Open Anyway** and confirm.
 See [Apple's instructions](https://support.apple.com/en-us/102445). Organization policies may prevent this override.
 
-### Coming in the next release
+### What's new in 1.6.0
 
-- **The newest Codex models stay in the list**: an older Codex still running in another app could rewrite the shared
-  model list without the newest models (such as Astra 6.3). Agenticious now asks your own Codex for its list and
-  shows the newer one.
-- **Safer by default**: an agent's cleanup commands run only after you approve them on its page, links in an
-  agent's replies open only web pages and email, and files it names open in Finder instead of running.
-- **Agents' reports are no longer lost**: agents report over a private connection only you can use, retry when the app
-  is briefly unavailable, and progress saved while it was away shows once it's back. A proxy set in your shell no
-  longer blocks them, and an agent whose reports aren't arriving says so on its card.
-- **One copy at a time**: opening Agenticious again brings the running copy forward instead of starting a second one
-  that couldn't hear its agents.
-- A damaged list of agents is set aside and replaced instead of stopping the app from saving.
+- **Replies stay with each conversation.** The floating reply box keeps your draft and attachments when you switch
+  agents. Attach a file with **+**, paste a screenshot with **⌘V**, or hover over the ring to check context usage.
+- **Review new cleanup commands** on the agent’s page before they run. Commands saved before this update keep their
+  previous behavior. File links in replies reveal files in Finder.
+- **Progress catches up after a restart.** Agents retry reports over a private connection and flag delivery problems
+  on their cards. Opening Agenticious again brings the running copy forward.
+- **New Codex models stay available** when an older Codex rewrites the shared list. Agenticious checks the installed
+  version’s list when it checks for updates.
+- Codex sessions show **Needs you** when the folder access prompt offers **Back to Agent Command Center**.
+- **Mark as finished** now sits on the right of each sidebar card.
+- If the saved agent list is damaged, Agenticious sets it aside so you can keep working.
 
 ### What's new in 1.5.1
 
