@@ -309,7 +309,7 @@ p {
   letter-spacing: -1.7px;
   margin: 18px 0;
 }
-.install > div > p:last-child {
+.install > div > p:not(.eyebrow) {
   font-size: 15px;
   max-width: 340px;
 }
@@ -333,6 +333,7 @@ p {
   font-size: 14px;
   margin: 7px 0;
 }
+.features a,
 .install a {
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -429,7 +430,7 @@ footer div {
   .closing h2 {
     font-size: 34px;
   }
-  .install > div > p:last-child {
+  .install > div > p:not(.eyebrow) {
     max-width: none;
   }
   .closing {
