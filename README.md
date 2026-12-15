@@ -50,8 +50,8 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 These changes are in the [source](https://github.com/matiasasis/agenticious/compare/v1.7.0...main) and are absent from the 1.7.0 download.
 
 - **Workspaces you add are trusted.** Agents start straight away instead of stopping to ask whether you trust
-  the folder. Add workspace says so, and **Settings → Preferences → General → Trust the workspaces you add
-  (recommended)** turns it off. See [folder trust](#folder-trust).
+  the folder. Add workspace says so. Turn it off with **Trust the workspaces you add (recommended)** in the
+  welcome guide or **Settings → Preferences → General**. See [folder trust](#folder-trust).
 - **Pasted images no longer stop Claude Code at start-up.** In 1.7.0, a new Claude Code could stop a new agent at
   "Adding a new directory" for its images folder, showing **Starting** until you answered in the terminal.
 - **A folder question shows as Needs you.** If Claude Code still asks about a folder, the agent says so instead of
@@ -444,7 +444,8 @@ macOS apps do not follow a system-wide text size on their own, so this is the ap
 The first time Agenticious opens, a welcome guide asks which coding agents you use. It looks for `claude` and
 `codex` in your interactive login shell (aliases count) and starts with the ones it finds; for one it can't find it
 shows the `npm install -g` command, and for one it finds, the command to sign in. It then lets you add a project
-folder, choose whether new agents get their own worktree and select starter presets. Unchecking a preset hides it.
+folder, choose whether new agents get their own worktree and, [on main](#folder-trust), whether to trust the
+workspaces you add, and select starter presets. Unchecking a preset hides it.
 Restore it with **Show** in **Settings → Task presets**. **Skip for now** closes the guide and keeps your
 agent and preset choices as they were.
 

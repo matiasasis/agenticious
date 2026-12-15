@@ -122,6 +122,7 @@ struct OnboardingSheet: View {
                 Text("A worktree is a private copy of your project for one agent, so agents working at the same time don't overwrite each other's changes. It applies to projects that use Git, and you can turn it off for a single task when you start it.")
                     .scaledFont(.caption).foregroundStyle(.secondary)
             }
+            panel { WorkspaceTrustToggle().toggleStyle(.switch) }
         }
     }
 
