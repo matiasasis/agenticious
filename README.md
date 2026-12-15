@@ -49,6 +49,12 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 
 These changes are in the [source](https://github.com/matiasasis/agenticious/compare/v1.7.0...main) and are absent from the 1.7.0 download.
 
+- **Ready** means an ongoing session has replied and you can follow up whenever you like.
+  In 1.7.0 this says **Your turn**, which still appears on one-off tasks. **Needs you** and
+  **Permission required** still mean the agent is blocked. Working defaults to purple and Ready to soft gray.
+- **Status colors** in **Settings → Preferences → Appearance** lets you select a status and
+  preview a swatch or a custom color on a task card. Changes apply across the app and persist on this Mac.
+  **Restore defaults** resets all status colors without changing card layouts, sorting or notifications.
 - **Workspaces you add are trusted.** Agents start straight away instead of stopping to ask whether you trust
   the folder. Add workspace says so. Turn it off with **Trust the workspaces you add (recommended)** in the
   welcome guide or **Settings → Preferences → General**. See [folder trust](#folder-trust).

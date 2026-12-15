@@ -4,6 +4,7 @@ import SwiftUI
 /// A tool call Claude wants permission for, answered in place: what it would do, then Allow or Deny.
 /// Everything that comes from the request is drawn as plain text, never as Markdown or a localized key.
 struct PermissionCard: View {
+    @Environment(\.statusPalette) private var palette
     @EnvironmentObject private var store: SessionStore
     @ObservedObject var session: AgentSession
     let request: PermissionRequest
@@ -56,7 +57,7 @@ struct PermissionCard: View {
         }
         .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 16))
         .clipShape(RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.orange.opacity(0.6), lineWidth: 1.5))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(palette.color(.permissionRequired).opacity(0.6), lineWidth: 1.5))
         // The next card appears where the last one was: a click meant for that one must not answer this one.
         .task(id: request.id) {
             let id = request.id
@@ -120,7 +121,7 @@ struct PermissionCard: View {
             }
             HStack {
                 Label { Text(verbatim: "\(session.agent.displayName) asks permission · \(request.title)") } icon: { Image(systemName: "lock.shield.fill") }
-                    .scaledFont(.headline).foregroundStyle(.orange)
+                    .scaledFont(.headline).foregroundStyle(palette.foreground(.permissionRequired))
                 Spacer()
                 Button("Answer in terminal instead") {
                     store.answerInTerminal([request.id], in: session)
