@@ -21,7 +21,7 @@ body:
     attributes:
       label: Agenticious version
       description: Look beside Agenticious at the top of the sidebar or open Settings → Updates. For a source build, include the commit if known.
-      placeholder: "1.6.0"
+      placeholder: "1.7.0"
     validations:
       required: true
   - type: input

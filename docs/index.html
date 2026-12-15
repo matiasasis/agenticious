@@ -41,7 +41,7 @@
             ><a class="text-link" href="#install">How to install ↗</a>
           </div>
           <p class="caption">
-            Version 1.6.0 · Free · Apple silicon · macOS 14+
+            Version 1.7.0 · Free · Apple silicon · macOS 14+
           </p>
           <p class="signing">
             This build is not notarized. macOS may ask you to approve the first launch.
@@ -104,7 +104,7 @@
           <span class="feature-number">01 / DASHBOARD</span>
           <h2>See who needs you.</h2>
           <p>
-            Follow each task’s steps and open its pull requests from the dashboard.
+            Follow each task’s steps and open its pull requests. Expand long descriptions with Show more.
             Answer Claude’s questions and review permission requests in Activity.
             Open the built-in terminal for Codex approvals and startup prompts.
           </p>
@@ -125,6 +125,7 @@
             Talk through an idea with Chat, refine a change with Iterate or try a
             local Prototype. Choose End session when you’re done. For a task marked
             Done, choose Continue to ask a follow-up or Mark as finished to archive it.
+            Turn on Auto-finalize for a task preset to archive finished tasks and run cleanup automatically.
           </p>
         </article>
         <article>
@@ -149,8 +150,9 @@
           <span class="feature-number">06 / STREAM DECK</span>
           <h2>One key for your presets.</h2>
           <p>
-            Press the Agenticious key to see your presets in the order you arranged
-            them. Pick one to open Summon over your current window.
+            Press the Agenticious key and pick a preset to open Summon.
+            Hide or restore presets in Settings → Task presets to control which ones
+            appear in both Summon and Stream Deck.
             <a href="https://github.com/matiasasis/agenticious/releases/latest/download/Agenticious.streamDeckPlugin"
               >Download the plugin ↓</a
             >
@@ -167,18 +169,19 @@
         </article>
         <article>
           <span class="feature-number">08 / APPEARANCE</span>
-          <h2>Read at your preferred size.</h2>
+          <h2>Choose what each card shows.</h2>
           <p>
-            Scale text up to 150% across the app, including the terminal.
-            Use ⌘+ and ⌘− to adjust it or ⌘0 to reset. Choose whether to
-            show branch names in the sidebar under Settings → Preferences → Appearance.
+            In Settings → Preferences → Appearance, choose Regular or Compact cards for
+            Home and the sidebar separately. Preview details like branch names and step
+            counts. Scale text up to 150% across the app, including the terminal.
           </p>
         </article>
         <article>
           <span class="feature-number">09 / UPDATES</span>
           <h2>Check for updates in one place.</h2>
           <p>
-            Open Settings → Updates to check Agenticious and your enabled coding agents.
+            Settings → Updates checks Agenticious, your enabled coding agents and
+            Oh My Zsh if your login shell loads it.
             Turn on automatic checks for background alerts. Agenticious announces new
             models and warns when your version of Codex may need an update.
           </p>
@@ -192,14 +195,6 @@
             You’ll need an Apple silicon Mac running macOS 14 or later, plus
             Claude Code or Codex installed and signed in. Provider accounts and
             usage are separate from this free app.
-          </p>
-          <p>
-            <strong>Unreleased on main</strong><br />
-            The <a href="https://github.com/matiasasis/agenticious#unreleased-on-main">development version</a>
-            adds regular and compact cards for Home and the sidebar, expandable task descriptions
-            and the option to hide and restore presets. Task presets also gain Auto-finalize,
-            an optional setting that archives completed tasks and runs cleanup automatically.
-            Settings → Updates also checks Oh My Zsh when your login shell loads it.
           </p>
         </div>
         <ol>
@@ -233,7 +228,7 @@
             <p>
               The welcome guide looks for Claude Code and Codex in your login shell.
               Choose your agents, add a folder and pick your starter presets.
-              In 1.6.0, unchecking a preset here removes it. Click + Agent beside
+              Unchecked presets stay hidden until you restore them. Click + Agent beside
               a workspace, describe your task and press ⌘Return.
               <a href="https://github.com/matiasasis/agenticious#first-steps">Read the guide ↗</a>
             </p>
