@@ -30,37 +30,21 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 4. Open the agent’s card. Follow a task in **Activity** or an ongoing session in **Conversation**.
    When the agent is ready, [send a reply](#replies-and-attachments) or open **Terminal** to answer a startup prompt.
 
-## What's new in 1.7.0
-
-- **Customize task cards.** Pick Regular or Compact for Home and the sidebar separately.
-  Preview which details to show in [Appearance](#settings-and-the-menu-bar).
-- **Read long descriptions on demand.** Open an agent to see a two-line preview.
-  Choose **Show more** to read the rest and **Show less** to collapse it.
-- **Hide and restore presets** in [Task presets](#task-presets-and-skills). Unchecking a preset
-  in the welcome guide now hides it and keeps your settings.
-- **Auto-finalize** can archive completed tasks and run [cleanup](#cleanup-tasks) automatically.
-  It’s off by default. Enable it for individual [Task presets](#task-presets-and-skills).
-- **Settings → Updates** now checks [Oh My Zsh](#updates) when your login shell loads it.
-  Choose **Update** to install the new version for future shells.
-
-See [all releases](https://github.com/matiasasis/agenticious/releases) for downloads, checksums and earlier changes.
-
-## Unreleased on main
-
-These changes are in the [source](https://github.com/matiasasis/agenticious/compare/v1.7.0...main) and are absent from the 1.7.0 download.
+## What's new in 1.8.0
 
 - **Workspaces you add are trusted.** Agents start straight away instead of stopping to ask whether you trust
   the folder. Add workspace says so. Turn it off with **Trust the workspaces you add (recommended)** in the
   welcome guide or **Settings → Preferences → General**. See [folder trust](#folder-trust).
-- **Pasted images no longer stop Claude Code at start-up.** In 1.7.0, a new Claude Code could stop a new agent at
-  "Adding a new directory" for its images folder, showing **Starting** until you answered in the terminal.
-- **A folder question shows as Needs you.** If Claude Code still asks about a folder, the agent says so instead of
-  sitting at **Starting**.
+- **Pasted images no longer stop Claude Code at start-up.** A new agent could wait at **Starting** until you
+  allowed its images folder in the terminal.
+- **A folder question shows as Needs you.** If Claude Code or Codex still asks about a folder, the agent says so
+  instead of sitting at **Starting**.
 - **Install an update once your agents finish.** When **Settings → Updates** finds a new Agenticious, choose
   **Install when agents finish**. It downloads in the background, then restarts to install and opens again
-  by itself once no agent is working. **Install now…** keeps the previous behavior and restarts right away.
-  A sidebar card shows the download, and a downloaded update offers **When agents finish** even with
-  **Restart to update once no agent is working** off. In 1.7.0, **Update…** always restarts right away.
+  by itself once no agent is working. **Install now…** restarts right away. This applies to updates after 1.8.0;
+  updating from 1.7.0 still restarts right away.
+
+See [all releases](https://github.com/matiasasis/agenticious/releases) for downloads, checksums and earlier changes.
 
 ## Features
 
@@ -78,6 +62,7 @@ These changes are in the [source](https://github.com/matiasasis/agenticious/comp
 - **[Replies and attachments](#replies-and-attachments)** let you send screenshots, attach files and check context usage.
 - **[Cleanup tasks](#cleanup-tasks)** let you review commands an agent registers before they run at archive time.
 - **Software updates**: check Agenticious, Claude Code, Codex and Oh My Zsh in Settings → Updates. The globe shows how many updates are available.
+  Install an Agenticious update once no agent is working.
 - **The real terminal** is one click away. Each agent runs in an embedded terminal (SwiftTerm) that keeps running when you close its window.
 - **Usage**: session and weekly limits for each agent you use. Codex's come from its session logs. Claude's come from the status line
   of agents started here (until one has replied, you see an estimate of today's tokens instead). Usage and provider
@@ -88,7 +73,8 @@ These changes are in the [source](https://github.com/matiasasis/agenticious/comp
 - **Project icons and owners**: projects that have an icon of their own (favicon, app icon, logo) show it beside their
   name, and the sidebar shows who owns each repository.
 - **Workspaces that remember**: create a workspace for a topic, with its own icon, and agents keep notes there that
-  the next agent reads first, so you don't explain the topic twice.
+  the next agent reads first, so you don't explain the topic twice. Agents start in the workspaces you add without
+  asking whether to [trust the folder](#folder-trust).
 - **New models, announced**: when Claude Code or Codex adds a model, a pop-up tells you, and the model is marked
   **NEW** in the Summon window until you've looked.
 - **Recent inputs**: each task preset remembers what you started it with in each project, and the Summon sheet offers the last four
@@ -178,7 +164,7 @@ kept aside as `agenticious.sqlite.damaged-<date>` and replaced.
 
 The built-in instructions are in `Sources/Agenticious/ChunkingPrompt.swift`. Claude receives them through `--append-system-prompt`. Agenticious prepends them to the task for Codex.
 
-Apart from [folder trust](#folder-trust) (unreleased on main), nothing in your global config changes. Per-session Claude settings and MCP config are written to
+Apart from [folder trust](#folder-trust), nothing in your global config changes. Per-session Claude settings and MCP config are written to
 `~/Library/Application Support/Agenticious/sessions/<id>/` and passed with `--settings` / `--mcp-config`. Codex uses `-c` overrides.
 Note: those Codex overrides replace your own `notify` setting for sessions started from Agenticious, and the Claude
 settings replace your own `statusLine` there (it shows the model and both limits instead).
@@ -201,7 +187,7 @@ a while can show as **Needs you** until it moves on.
 
 ### Folder trust
 
-Unreleased on main. Claude Code and Codex ask whether you trust a folder the first time they work in it. Adding a
+Claude Code and Codex ask whether you trust a folder the first time they work in it. Adding a
 workspace to Agenticious already says you trust it, so with **Trust the workspaces you add (recommended)** on in
 **Settings → Preferences → General**, Agenticious answers Yes for you before an agent starts there. It records the
 answer where the agent keeps its own: `projects.<folder>.hasTrustDialogAccepted` in `~/.claude.json` for Claude Code,
@@ -383,9 +369,8 @@ Below the Agenticious name at the top of the sidebar, **Agents** counts tasks ou
 ### Updates
 
 Open **Settings → Updates** and choose **Check for updates** to check Agenticious and your enabled
-coding agents. For Agenticious, choose **Update…** when offered or **Restart now** when the update is ready.
-[On main](#unreleased-on-main), **Update…** becomes **Install when agents finish** (download now, install once no
-agent is working) and **Install now…** (install right away).
+coding agents. For Agenticious, choose **Install when agents finish** (download now, install once no agent is working)
+or **Install now…** (install right away) when offered, or **Restart now** when the update is ready.
 The **Agenticious → Check for Updates…** menu item opens the same screen and runs the same checks.
 
 Agenticious uses Sparkle for app updates and the coding agents’ release feeds for their updates. The globe in the top right shows the number of updates available and opens a shortcut to the list. Provider checks use the login shell for the last Summon workspace. Choose **Update** to run the provider’s updater or Homebrew for a cask, then Agenticious checks the installed version again. Provider updates take effect for new processes.
@@ -414,7 +399,7 @@ note with **Update**, or says Codex is already up to date, so you can resume the
 Background downloads and automatic restarts apply to Agenticious itself. With **Restart to update once no agent is working**
 enabled, the app waits for two idle minutes and gives you a minute to postpone the restart.
 An agent counts as working while it starts, works, or waits on background work; agents waiting for your reply don't.
-**Install when agents finish** ([on main](#unreleased-on-main)) uses the same wait for that one update, even with the setting off,
+**Install when agents finish** uses the same wait for that one update, even with the setting off,
 and Agenticious opens again by itself after installing.
 
 ### Settings and the menu bar
@@ -423,7 +408,7 @@ Open **Settings** for **Task presets**, **Shortcuts**, **Skills**, **Preferences
 The sidebar stays visible. Choose **Back to queue** to return to the overview. The macOS menu bar
 shows an “A” with a spark and a count when agents need your attention.
 
-In **Preferences**, use **General** for worktree defaults, [workspace trust](#folder-trust) (unreleased on main) and Summon window placement, **Coding agents**
+In **Preferences**, use **General** for worktree defaults, [workspace trust](#folder-trust) and Summon window placement, **Coding agents**
 to choose providers, and **Appearance** for text size and task cards. **Notifications** controls alerts. **Background refresh** sets how often the app checks
 provider connections, usage limits and new models while active.
 
@@ -454,8 +439,8 @@ macOS apps do not follow a system-wide text size on their own, so this is the ap
 The first time Agenticious opens, a welcome guide asks which coding agents you use. It looks for `claude` and
 `codex` in your interactive login shell (aliases count) and starts with the ones it finds; for one it can't find it
 shows the `npm install -g` command, and for one it finds, the command to sign in. It then lets you add a project
-folder, choose whether new agents get their own worktree and, [on main](#folder-trust), whether to trust the
-workspaces you add, and select starter presets. Unchecking a preset hides it.
+folder, choose whether new agents get their own worktree and whether to [trust the
+workspaces you add](#folder-trust), and select starter presets. Unchecking a preset hides it.
 Restore it with **Show** in **Settings → Task presets**. **Skip for now** closes the guide and keeps your
 agent and preset choices as they were.
 
@@ -512,8 +497,8 @@ takes priority. Model and thinking effort are remembered separately for each pro
 - `NOTES.md`: where agents keep what they learned. It's plain text; you can read and edit it too.
 - `.agenticious/history.md`: Agenticious adds a line for each task finished in the workspace, with the agent's summary. It only adds to this file where it is already there, so other folders are never written to.
 
-A new folder isn't a git repository, so agents there work in the folder itself (no worktree). The first agent in it asks once whether to trust the folder; open its terminal to answer. On main, agents don't ask
-while [Trust the workspaces you add](#folder-trust) is on.
+A new folder isn't a git repository, so agents there work in the folder itself (no worktree). Agents start there without asking whether to trust the folder while [Trust the workspaces you add](#folder-trust)
+is on. With it off, the first agent asks once; open its terminal to answer.
 
 ### Model selection
 
@@ -610,7 +595,20 @@ plugin links on the [download page](https://matiasasis.github.io/agenticious/) a
 ## Earlier releases
 
 <details>
-<summary>Highlights from 1.1.0 through 1.6.0</summary>
+<summary>Highlights from 1.1.0 through 1.7.0</summary>
+
+### What's new in 1.7.0
+
+- **Customize task cards.** Pick Regular or Compact for Home and the sidebar separately.
+  Preview which details to show in [Appearance](#settings-and-the-menu-bar).
+- **Read long descriptions on demand.** Open an agent to see a two-line preview.
+  Choose **Show more** to read the rest and **Show less** to collapse it.
+- **Hide and restore presets** in [Task presets](#task-presets-and-skills). Unchecking a preset
+  in the welcome guide now hides it and keeps your settings.
+- **Auto-finalize** can archive completed tasks and run [cleanup](#cleanup-tasks) automatically.
+  It’s off by default. Enable it for individual [Task presets](#task-presets-and-skills).
+- **Settings → Updates** now checks [Oh My Zsh](#updates) when your login shell loads it.
+  Choose **Update** to install the new version for future shells.
 
 ### What's new in 1.6.0
 
