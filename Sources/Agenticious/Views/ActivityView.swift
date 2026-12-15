@@ -431,7 +431,7 @@ private struct ModelUnavailableNote: View {
                 .scaledFont(.callout).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             if let release, release.available {
-                ProviderUpdateButton(release: release)
+                ToolUpdateButton(update: .provider(release))
             } else if release == nil {
                 Button(updates.checking ? "Checking…" : "Check for updates") { updates.checkAll() }
                     .buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))

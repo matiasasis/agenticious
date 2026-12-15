@@ -65,6 +65,8 @@ These changes are in the [source](https://github.com/matiasasis/agenticious/comp
   task **Done**, Agenticious stops the agent, moves the task to History and runs [cleanup](#cleanup-tasks),
   which can remove its worktree. Leave it off (the default) to review the result or ask follow-ups.
   Ongoing sessions always wait for you to end them.
+- **Settings → Updates** also checks [Oh My Zsh](#updates) when your login shell loads it.
+  New shells use the updated version after you choose **Update**.
 
 ## Features
 
@@ -370,12 +372,19 @@ coding agents. For Agenticious, choose **Update…** when offered or **Restart n
 The **Agenticious → Check for Updates…** menu item opens the same screen and runs the same checks.
 
 Agenticious uses Sparkle for app updates and the coding agents’ release feeds for their updates. The globe in the top right shows the number of updates available and opens a shortcut to the list. Provider checks use the login shell for the last Summon workspace. Choose **Update** to run the provider’s updater or Homebrew for a cask, then Agenticious checks the installed version again. Provider updates take effect for new processes.
-With **Check for updates automatically** on, Claude Code and Codex are checked as often as Agenticious itself: every 6
-hours, also while Agenticious is in the background, and at launch. A new version shows a card in the sidebar, under the
-app's own, with **Update** and **Later**, and a notification once per version when notifications are on. Clicking the
-notification opens **Settings → Updates**, as the one for an Agenticious update now does. Updating Claude Code or Codex
-always waits for you to choose **Update**. **Later**, in the sidebar or in Summon, hides that version until a newer one
-comes out; Settings → Updates and the globe still list it.
+
+**Oh My Zsh (unreleased on main).** If your login shell loads Oh My Zsh when started in your home folder,
+Settings → Updates shows its installed revision and any available update. **Update** runs Oh My Zsh’s
+own updater and verifies the result. Agenticious leaves your shell settings alone and doesn’t install
+Oh My Zsh for you.
+
+With **Check for updates automatically** on, Agenticious checks enabled coding agents at launch and
+every six hours, even in the background. The development version includes Oh My Zsh on the same schedule.
+A sidebar card offers **Update** and **Later**. Each tool waits for you to choose **Update**.
+If notifications are on, you get one per version that opens **Settings → Updates**.
+**Later** hides the card until a newer version appears. You can also choose **Later** for coding agents
+in Summon. Settings → Updates and the globe still list the update.
+
 Codex's model list is shared with any other app that runs Codex, and it records which Codex version fetched it. When that
 version is newer than the Codex your agents run, picking a model other than **Default** in Summon says the model may need
 the newer Codex, with **Update** and no **Later**: OpenAI refuses new models to older Codex versions, with a message about

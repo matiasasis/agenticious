@@ -184,7 +184,7 @@ private struct Sidebar: View {
                     .background(AgenticiousStyle.coral.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
             }
             UpdateReadyCard()
-            ProviderUpdateCards()
+            ToolUpdateCards()
             Button("Mark all as finished", systemImage: "checkmark.circle", action: store.markAllFinished)
                 .buttonStyle(PillButtonStyle(tint: AgenticiousStyle.lime, fillsWidth: true))
                 .disabled(store.sessionsToFinish.isEmpty)

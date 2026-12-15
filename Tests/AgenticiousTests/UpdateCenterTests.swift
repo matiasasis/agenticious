@@ -11,7 +11,7 @@ final class UpdateCenterTests: XCTestCase {
 
     func testGlobeCountsSelfAndEnabledProvidersAndClearsOnlyTheVerifiedInstall() async {
         var installs = 0
-        let center = UpdateCenter(check: { agent, _ in self.release(agent) }, apply: { release, _ in
+        let center = UpdateCenter(checkShell: { nil }, check: { agent, _ in self.release(agent) }, apply: { release, _ in
             installs += 1
             return self.release(release.installation.agent, installed: release.latest).installation
         })
@@ -20,9 +20,9 @@ final class UpdateCenterTests: XCTestCase {
         await center.checkProviders()
         XCTAssertEqual(center.count, 2)
         XCTAssertEqual(installs, 0)
-        await center.install(release(), in: center.directory + "/other")
+        await center.install(.provider(release()), in: center.directory + "/other")
         XCTAssertEqual(installs, 0)
-        await center.install(release(), in: center.directory)
+        await center.install(.provider(release()), in: center.directory)
         XCTAssertEqual(installs, 1)
         XCTAssertEqual(center.count, 1)
         XCTAssertEqual(center.catalogRevision, 1)
@@ -30,17 +30,17 @@ final class UpdateCenterTests: XCTestCase {
     }
 
     func testUnchangedVersionKeepsTheUpdateAvailableForRetry() async {
-        let center = UpdateCenter(check: { agent, _ in self.release(agent) }, apply: { release, _ in release.installation })
+        let center = UpdateCenter(checkShell: { nil }, check: { agent, _ in self.release(agent) }, apply: { release, _ in release.installation })
         center.configure(project: .none, agents: [.claude])
         await center.checkProviders()
-        await center.install(release(.claude), in: center.directory)
+        await center.install(.provider(release(.claude)), in: center.directory)
         XCTAssertEqual(center.count, 1)
         XCTAssertNotNil(center.errors[.claude])
         XCTAssertEqual(center.catalogRevision, 0)
     }
 
     func testOlderReleaseAndFailedCheckDoNotAdvertiseUpdates() async {
-        let center = UpdateCenter(check: { agent, _ in
+        let center = UpdateCenter(checkShell: { nil }, check: { agent, _ in
             if agent == .codex { throw ProviderUpdateError.release }
             return self.release(agent, installed: "2.10.0", latest: "2.9.0")
         })
@@ -52,7 +52,7 @@ final class UpdateCenterTests: XCTestCase {
 
     func testChangingWorkspaceWhileCheckingDropsResultsFromTheOldInstallation() async {
         var resume: CheckedContinuation<Void, Never>?
-        let center = UpdateCenter(check: { agent, folder in
+        let center = UpdateCenter(checkShell: { nil }, check: { agent, folder in
             if folder == "/first" { await withCheckedContinuation { resume = $0 } }
             return self.release(agent)
         })
@@ -69,7 +69,7 @@ final class UpdateCenterTests: XCTestCase {
 
     func testSwitchingWorkspacesDuringModelRefreshLeavesTheNewCheckDue() async {
         weak var active: UpdateCenter?
-        let center = UpdateCenter(check: { agent, _ in self.release(agent) }, fetchModels: { _, _ in
+        let center = UpdateCenter(checkShell: { nil }, check: { agent, _ in self.release(agent) }, fetchModels: { _, _ in
             active?.configure(project: Project(path: "/second"), agents: [.claude])
             return nil
         })
@@ -82,7 +82,7 @@ final class UpdateCenterTests: XCTestCase {
 
     func testModelRefreshUsesTheVerifiedCodexAfterInstall() async {
         var versions: [String] = []
-        let center = UpdateCenter(check: { agent, _ in self.release(agent) }, apply: { release, _ in
+        let center = UpdateCenter(checkShell: { nil }, check: { agent, _ in self.release(agent) }, apply: { release, _ in
             self.release(installed: release.latest).installation
         }, fetchModels: { installation, _ in
             versions.append(installation.version)
@@ -90,25 +90,63 @@ final class UpdateCenterTests: XCTestCase {
         })
         center.configure(project: .none, agents: [.codex])
         await center.checkProviders()
-        await center.install(release(), in: center.directory)
+        await center.install(.provider(release()), in: center.directory)
         XCTAssertEqual(versions, ["0.9.0", "0.10.0"])
     }
 
     func testRepeatedClicksInstallOnlyOnce() async {
         var resume: CheckedContinuation<Void, Never>?
         var calls = 0
-        let center = UpdateCenter(check: { agent, _ in self.release(agent) }, apply: { release, _ in
+        let center = UpdateCenter(checkShell: { nil }, check: { agent, _ in self.release(agent) }, apply: { release, _ in
             calls += 1
             await withCheckedContinuation { resume = $0 }
             return self.release(installed: release.latest).installation
         })
         await center.checkProviders()
-        let first = Task { await center.install(self.release(), in: center.directory) }
+        let first = Task { await center.install(.provider(self.release()), in: center.directory) }
         while resume == nil { await Task.yield() }
-        await center.install(release(), in: center.directory)
+        await center.install(.provider(release()), in: center.directory)
         XCTAssertEqual(calls, 1)
         resume?.resume()
         await first.value
+    }
+
+    func testShellUpdateIsAnnouncedOnceAndLaterStillAllowsAnExplicitRetry() async {
+        let shell = OhMyZshUpdate(directory: "/shell", installed: "123456789", latest: "abcdef012")
+        var attempts = 0
+        var announcements: [ToolUpdate] = []
+        let center = UpdateCenter(checkShell: { shell }, applyShell: { release in
+            attempts += 1
+            if attempts == 1 { throw OhMyZshUpdate.Failure.install }
+            return OhMyZshUpdate(directory: release.directory, installed: release.latest, latest: release.latest)
+        }, check: { agent, _ in self.release(agent, latest: "0.9.0") }, defaults: isolatedDefaults())
+        center.onAvailable = { announcements.append($0) }
+        await center.checkProviders(announcing: true)
+        await center.checkProviders(announcing: true)
+        XCTAssertEqual(announcements, [.ohMyZsh(shell)])
+        XCTAssertEqual(center.pending, [.ohMyZsh(shell)])
+        XCTAssertEqual(attempts, 0)
+        center.postpone(.ohMyZsh(shell))
+        XCTAssertTrue(center.pending.isEmpty)
+        XCTAssertEqual(center.count, 1)
+        await center.install(.ohMyZsh(shell), in: center.directory)
+        XCTAssertNotNil(center.shellError)
+        XCTAssertEqual(center.count, 1)
+        await center.install(.ohMyZsh(shell), in: center.directory)
+        XCTAssertEqual(center.shellStatus, "Up to date")
+        XCTAssertEqual(center.count, 0)
+        XCTAssertEqual(center.catalogRevision, 0)
+    }
+
+    func testShellCheckFailureDoesNotHideAgentUpdates() async {
+        let center = UpdateCenter(checkShell: { throw OhMyZshUpdate.Failure.check },
+                                  check: { agent, _ in self.release(agent) }, defaults: isolatedDefaults())
+        center.configure(project: .none, agents: [.codex])
+        await center.checkProviders()
+        XCTAssertNil(center.ohMyZsh)
+        XCTAssertNotNil(center.shellError)
+        XCTAssertEqual(center.pending, [.provider(release())])
+        XCTAssertEqual(center.count, 1)
     }
 
     private func isolatedDefaults() -> UserDefaults {
@@ -123,7 +161,7 @@ final class UpdateCenterTests: XCTestCase {
         var latest = "0.10.0"
         var announced: [String] = []
         func center() -> UpdateCenter {
-            let center = UpdateCenter(check: { agent, _ in self.release(agent, latest: latest) }, defaults: defaults)
+            let center = UpdateCenter(checkShell: { nil }, check: { agent, _ in self.release(agent, latest: latest) }, defaults: defaults)
             center.configure(project: .none, agents: [.codex])
             center.onAvailable = { announced.append($0.latest) }
             return center
@@ -148,7 +186,7 @@ final class UpdateCenterTests: XCTestCase {
     func testCheckingByHandDoesNotAnnounce() async {
         let defaults = isolatedDefaults()
         var announced = 0
-        let center = UpdateCenter(check: { agent, _ in self.release(agent) }, defaults: defaults)
+        let center = UpdateCenter(checkShell: { nil }, check: { agent, _ in self.release(agent) }, defaults: defaults)
         center.configure(project: .none, agents: [.claude])
         center.onAvailable = { _ in announced += 1 }
         await center.checkProviders()
@@ -164,7 +202,7 @@ final class UpdateCenterTests: XCTestCase {
     func testAFailedCheckTriesAgainSooner() async {
         var fails = true
         var checks = 0
-        let center = UpdateCenter(check: { agent, _ in
+        let center = UpdateCenter(checkShell: { nil }, check: { agent, _ in
             checks += 1
             if fails { throw ProviderUpdateError.release }
             return self.release(agent)
@@ -182,7 +220,7 @@ final class UpdateCenterTests: XCTestCase {
     }
 
     private func checkedCenter(_ defaults: UserDefaults, latest: String) async -> UpdateCenter {
-        let center = UpdateCenter(check: { agent, _ in self.release(agent, latest: latest) }, defaults: defaults)
+        let center = UpdateCenter(checkShell: { nil }, check: { agent, _ in self.release(agent, latest: latest) }, defaults: defaults)
         center.configure(project: .none, agents: [.codex])
         await center.checkProviders()
         return center
