@@ -296,6 +296,9 @@ p {
   font-size: 14px;
   margin: 0;
 }
+.features p + p {
+  margin-top: 12px;
+}
 .install {
   display: grid;
   grid-template-columns: 1fr 1.3fr;

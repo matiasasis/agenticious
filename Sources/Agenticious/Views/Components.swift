@@ -55,7 +55,8 @@ struct BranchLabel: View {
 }
 
 struct StatusPill: View {
-    let status: SessionStatus
+    @Environment(\.statusPalette) private var palette
+    let status: StatusKind
 
     var body: some View {
         HStack(spacing: 6) {
@@ -65,16 +66,18 @@ struct StatusPill: View {
         .scaledFont(.caption.weight(.semibold))
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
-        .background(status.color.opacity(0.15), in: Capsule())
+        .background(palette.color(status).opacity(0.15), in: Capsule())
     }
 }
 
 struct StatusDot: View {
-    let status: SessionStatus
+    @Environment(\.statusPalette) private var palette
+    let status: StatusKind
 
     var body: some View {
         Circle()
-            .fill(status.color)
+            .fill(palette.color(status))
+            .overlay(Circle().stroke(.primary.opacity(0.3), lineWidth: 0.5))
             .frame(width: 8, height: 8)
             .help(status.label)
     }
@@ -89,23 +92,6 @@ extension AgentSession {
     var archiveActionSymbol: String {
         if isMarkedFinished { return "arrow.uturn.backward" }
         return "checkmark.circle"
-    }
-}
-
-extension SessionStatus {
-    var color: Color {
-        switch self {
-        case .starting: .gray
-        case .working: AgenticiousStyle.lime
-        case .waiting: .teal
-        case .needsYou, .permissionRequired: .orange
-        case .yourTurn: AgenticiousStyle.violet
-        case .done: .green
-        case .ended: .gray
-        case .exited: .secondary
-        case .notStarted: .red
-        case .paused, .interrupted: .brown
-        }
     }
 }
 
@@ -557,15 +543,16 @@ struct ControlRoomBar: View {
 }
 
 struct AgentCounters: View {
+    @Environment(\.statusPalette) private var palette
     @EnvironmentObject private var store: SessionStore
 
     var body: some View {
         HStack(spacing: 6) {
-            DashboardMetric(title: "AGENTS", value: store.visibleSessions.count, color: AgenticiousStyle.violet)
+            DashboardMetric(title: "AGENTS", value: store.visibleSessions.count, color: .primary)
                 .help("Agents in the sidebar, excluding history")
-            DashboardMetric(title: "WORKING", value: store.workingCount, color: AgenticiousStyle.lime)
+            DashboardMetric(title: "WORKING", value: store.workingCount, color: palette.foreground(.working))
                 .help("Agents starting or actively working; idle and waiting agents are excluded")
-            DashboardMetric(title: "NEEDS YOU", value: store.attentionCount, color: .orange)
+            DashboardMetric(title: "NEEDS YOU", value: store.attentionCount, color: palette.foreground(.needsYou))
                 .help("Agents blocked on your input or approval")
         }
         .frame(maxWidth: .infinity)

@@ -216,6 +216,9 @@ private struct AppearancePreferencesView: View {
                 .scaledFont(.caption).foregroundStyle(.secondary)
         }
         PreferencesPanel {
+            StatusColorSettings()
+        }
+        PreferencesPanel {
             HStack {
                 Text("Task cards").scaledFont(.headline)
                 Spacer()
