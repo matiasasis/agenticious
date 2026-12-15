@@ -139,7 +139,8 @@ A native macOS dashboard for running many coding agents (Claude Code and Codex) 
 - **Usage**: session and weekly limits for each agent you use. Codex's come from its session logs. Claude's come from the status line
   of agents started here (until one has replied, you see an estimate of today's tokens instead). Usage and provider
   checks only run while Agenticious is the active app, at intervals set in **Settings → Preferences → Background refresh**.
-- **Summon from anywhere**: bind a key combination to a project, preset and agent configuration, or put every preset behind one Stream Deck key,
+- **Hide unused presets** in **Settings → Task presets** to keep Summon and Stream Deck tidy. Show them again any time.
+- **Summon from anywhere**: bind a key combination to a project, preset and agent configuration, or put your visible presets behind one Stream Deck key,
   and a floating Summon window opens over whatever you are working on. Click the project name in the title to see
   a compact list of favorites with the parent folder under each name. Each project remembers its last preset.
 - **Project icons and owners**: projects that have an icon of their own (favicon, app icon, logo) show it beside their
@@ -277,6 +278,10 @@ description, session mode, title, prompt, and optional skills. Use `{{input}}` i
 input. Every task uses one required text area for the request and context. Selected skill references are appended automatically. The Custom task is editable and always
 remains available. Changes affect new tasks. Existing conversations keep their original prompts and modes.
 
+Choose **Hide** on a preset's card to remove it from Summon and Stream Deck. The card stays in Settings with
+its prompt, skills, recent inputs and position intact. Choose **Show** to bring it back. If a project's last
+preset is hidden, Summon opens on Custom task. A keyboard shortcut set to a specific preset still opens it.
+
 Presets are saved per user in `~/Library/Application Support/Agenticious/task-presets.json`. A damaged saved
 file is preserved and reported instead of silently overwritten. On first launch, the bundled `task-presets.json`
 seeds this file. When you upgrade from a version without session modes, Agenticious adds missing Chat, Iterate and
@@ -316,7 +321,7 @@ and keep using the last project. Edit or remove them in **Settings → Shortcuts
 projects, presets, disabled agents and keys macOS refuses. If another app already uses a key combination,
 you may need to choose a different one.
 
-**Stream Deck.** The plugin in `streamdeck/` puts every preset on a 15-key Stream Deck behind one key. The
+**Stream Deck.** The plugin in `streamdeck/` puts every visible preset on a 15-key Stream Deck behind one key. The
 **Agenticious** key (the app's icon) opens a page with **Back** at the top left and a key for each preset, in the
 order you arranged them, so a preset keeps its place whichever you use most. Each key is drawn by the app like the
 preset's card: its name above its symbol. Pressing one opens the floating Summon window on that preset, exactly as
@@ -405,7 +410,7 @@ macOS apps do not follow a system-wide text size on their own, so this is the ap
 The first time Agenticious opens, a welcome guide asks which coding agents you use. It looks for `claude` and
 `codex` in your interactive login shell (aliases count) and starts with the ones it finds; for one it can't find it
 shows the `npm install -g` command, and for one it finds, the command to sign in. It then lets you add a project
-folder, choose whether new agents get their own worktree, and keep or drop each starter preset. **Skip for now**
+folder, choose whether new agents get their own worktree, and show or hide each starter preset. **Skip for now**
 closes it and keeps your agent and preset choices as they were.
 
 Change the choice later in **Settings → Preferences → Coding agents**, where **Show welcome guide** opens the guide

@@ -13,12 +13,13 @@ enum StreamDeck {
     /// Nil for anything that isn't the plugin's to ask. Presets come in their arranged order, not by use, so a
     /// preset keeps its key on the deck.
     static func answer(_ request: LocalRequest, presets: [TaskTemplate], summon: (TaskTemplate) -> Bool) -> Data? {
+        let visible = presets.filter { !$0.isHidden }
         switch (request.method, request.path.first, request.path.count) {
         case ("GET", "presets", 1):
-            return try? JSONEncoder().encode(["presets": presets.map { Key(id: $0.id, name: $0.name, image: keyImage(for: $0)) }])
+            return try? JSONEncoder().encode(["presets": visible.map { Key(id: $0.id, name: $0.name, image: keyImage(for: $0)) }])
         case ("POST", "summon", 2):
             // Not ok for a preset that's gone, and when the window couldn't open: the deck then stays on its page.
-            return try? JSONEncoder().encode(["ok": presets.first { $0.id == request.path[1] }.map(summon) ?? false])
+            return try? JSONEncoder().encode(["ok": visible.first { $0.id == request.path[1] }.map(summon) ?? false])
         default:
             return nil
         }

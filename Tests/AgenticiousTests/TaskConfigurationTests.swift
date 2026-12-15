@@ -191,6 +191,57 @@ final class TaskConfigurationTests: XCTestCase {
     }
 
     @MainActor
+    func testHidingPreservesThePresetAndItsOrderAcrossRelaunch() throws {
+        let domain = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let url = directory.appendingPathComponent("presets.json")
+        let store = TaskPresetStore(url: url, defaults: defaults)
+        let preset = TaskTemplate(name: "Write docs", prompt: "Document {{input}}", skillPaths: ["/docs/SKILL.md"])
+        try store.save(preset)
+        store.recordUse(of: preset)
+        store.remember(preset, for: .none)
+        let original = store.presets
+        try store.setHiddenPresetIDs(["chat", preset.id])
+
+        let reloaded = TaskPresetStore(url: url, defaults: defaults)
+        XCTAssertEqual(reloaded.hiddenPresetIDs, ["chat", preset.id])
+        XCTAssertEqual(reloaded.presets.map(\.id), original.map(\.id))
+        XCTAssertTrue(reloaded.lastPreset(for: .none).isCustom)
+        let expected = original.filter { $0.id != "chat" && $0.id != preset.id }
+        XCTAssertEqual(reloaded.offeredPresets, expected)
+        reloaded.order = .arranged
+        XCTAssertEqual(reloaded.offeredPresets, expected)
+
+        try reloaded.toggleVisibility(of: preset)
+        XCTAssertEqual(reloaded.hiddenPresetIDs, ["chat"])
+        XCTAssertEqual(reloaded.offeredPresets.last, preset)
+        reloaded.order = .mostUsed
+        XCTAssertEqual(reloaded.offeredPresets.dropFirst().first, preset)
+        XCTAssertEqual(TaskPresetStore(url: url, defaults: defaults).lastPreset(for: .none), preset)
+    }
+
+    @MainActor
+    func testShortcutCanSelectAHiddenPresetWithoutRevealingOtherHiddenPresets() throws {
+        let store = TaskPresetStore(url: directory.appendingPathComponent("presets.json"))
+        try store.setHiddenPresetIDs(Set(store.presets.filter { !$0.isCustom }.map(\.id)))
+        let target = SummonTarget(presetID: "reviewPR")
+        let selected = target.preset(for: .none, in: store)
+        XCTAssertEqual(selected.id, "reviewPR")
+        XCTAssertEqual(store.offeredPresets(including: selected.id), [.custom, selected])
+        XCTAssertEqual(store.offeredPresets(including: "custom"), [.custom])
+    }
+
+    @MainActor
+    func testCustomTaskCannotBeHiddenEvenInABatch() throws {
+        let url = directory.appendingPathComponent("presets.json")
+        let store = TaskPresetStore(url: url)
+        XCTAssertThrowsError(try store.setHiddenPresetIDs(["custom", "chat"]))
+        XCTAssertTrue(store.hiddenPresetIDs.isEmpty)
+        XCTAssertTrue(TaskPresetStore(url: url).hiddenPresetIDs.isEmpty)
+    }
+
+    @MainActor
     func testMovingPastEitherEndKeepsThePresetAtThatEndAndUnknownIDsAreIgnored() throws {
         let store = TaskPresetStore(url: directory.appendingPathComponent("presets.json"))
 
@@ -232,6 +283,8 @@ final class TaskConfigurationTests: XCTestCase {
         XCTAssertNotNil(store.loadError)
         XCTAssertThrowsError(try store.save(TaskTemplate(name: "New")))
         XCTAssertThrowsError(try store.move(id: "fixCI", to: 0))
+        XCTAssertThrowsError(try store.setHiddenPresetIDs(["fixCI"]))
+        XCTAssertTrue(store.hiddenPresetIDs.isEmpty)
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), "broken json")
     }
 

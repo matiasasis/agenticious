@@ -20,7 +20,7 @@ enum OnboardingStep: Int, CaseIterable {
         case .welcome: "Hand tasks to AI coding agents, let several work at once, and see at a glance which one needs you."
         case .agents: "Claude Code (from Anthropic) and Codex (from OpenAI) are the assistants that do the work. Pick the ones you have an account for."
         case .workspace: "Add the folders agents should work in, such as a code project. You can add more from the sidebar later."
-        case .presets: "Presets are ready-made instructions for common jobs. Turn off the ones you won't use; you can change them any time in Settings → Task presets."
+        case .presets: "Presets are ready-made instructions for common jobs. Hide the ones you won't use. You can show them again in Settings → Task presets."
         }
     }
 }
@@ -34,7 +34,7 @@ struct OnboardingSheet: View {
     @State private var step = OnboardingStep.welcome
     @State private var chosen: Set<AgentKind> = []
     @State private var choseAgents = false
-    @State private var removedPresets: Set<String> = []
+    @State private var hiddenPresetIDs: Set<String> = []
     @State private var error: String?
 
     var body: some View {
@@ -66,6 +66,7 @@ struct OnboardingSheet: View {
         .preferredColorScheme(.dark)
         .interactiveDismissDisabled()
         .task {
+            hiddenPresetIDs = presets.hiddenPresetIDs
             chosen = clients.suggestion
             await clients.detect()
             if !choseAgents { chosen = clients.suggestion }
@@ -129,8 +130,8 @@ struct OnboardingSheet: View {
             panel { PresetGuide() }
             panel {
                 ForEach(presets.presets.filter { !$0.isCustom }) { preset in
-                    Toggle(isOn: Binding { !removedPresets.contains(preset.id) } set: { keep in
-                        if keep { removedPresets.remove(preset.id) } else { removedPresets.insert(preset.id) }
+                    Toggle(isOn: Binding { !hiddenPresetIDs.contains(preset.id) } set: { show in
+                        if show { hiddenPresetIDs.remove(preset.id) } else { hiddenPresetIDs.insert(preset.id) }
                     }) {
                         VStack(alignment: .leading, spacing: 2) {
                             Label(preset.name, systemImage: preset.symbol).scaledFont(.callout.weight(.semibold))
@@ -185,7 +186,7 @@ struct OnboardingSheet: View {
     private func finish() {
         clients.use(chosen)
         do {
-            try presets.remove(ids: removedPresets)
+            try presets.setHiddenPresetIDs(hiddenPresetIDs)
             clients.completeOnboarding()
         } catch {
             self.error = error.localizedDescription

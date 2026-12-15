@@ -16,7 +16,8 @@ struct TaskSettingsView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Your agents. Your rules.").scaledFont(.system(size: 30, weight: .bold, design: .rounded))
-                        Text("Reusable missions, offered at the top of the Summon sheet.").foregroundStyle(.secondary)
+                        Text("Hide presets from Summon and Stream Deck. Their keyboard shortcuts still work.")
+                            .foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button("New preset", systemImage: "plus") { editing = TaskTemplate(name: "New preset") }
@@ -44,13 +45,17 @@ struct TaskSettingsView: View {
                                     .foregroundStyle(.secondary)
                                     .help("Drag to reorder")
                             }
-                            .foregroundStyle(AgenticiousStyle.lime)
+                            .foregroundStyle(preset.isHidden ? Color.secondary : AgenticiousStyle.lime)
                             Text(preset.summary.isEmpty ? "Your reusable agent prompt." : preset.summary)
                                 .foregroundStyle(.secondary).lineLimit(3).scaledFrame(minHeight: 40, alignment: .topLeading)
                             HStack {
                                 Text(preset.isOngoing ? "Ongoing" : "Task").fontWeight(.semibold)
                                 if !preset.skillPaths.isEmpty {
                                     Text("·  \(preset.skillPaths.count) attached skills")
+                                }
+                                if preset.isHidden {
+                                    Spacer(minLength: 0)
+                                    Label("Hidden", systemImage: "eye.slash").foregroundStyle(Color.secondary)
                                 }
                             }
                             .scaledFont(.caption).foregroundStyle(AgenticiousStyle.violet)
@@ -59,6 +64,7 @@ struct TaskSettingsView: View {
                                     .buttonStyle(AgenticiousButtonStyle(isCompact: true))
                                 Spacer()
                                 if !preset.isCustom {
+                                    visibilityButton(for: preset)
                                     Button("Delete preset", systemImage: "trash", role: .destructive) { deleting = preset }
                                         .labelStyle(.iconOnly).buttonStyle(.borderless).tint(.red)
                                 }
@@ -96,6 +102,16 @@ struct TaskSettingsView: View {
             }
         } message: { Text("Existing agent sessions will be kept.") }
         .alert(error ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) { Button("OK") {} }
+    }
+
+    private func visibilityButton(for preset: TaskTemplate) -> some View {
+        let action = preset.isHidden ? "Show" : "Hide"
+        return Button(action, systemImage: preset.isHidden ? "eye" : "eye.slash") {
+            do { try presets.toggleVisibility(of: preset) }
+            catch { self.error = error.localizedDescription }
+        }
+        .buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
+        .accessibilityLabel("\(action) \(preset.name)")
     }
 
     private var guide: some View {
