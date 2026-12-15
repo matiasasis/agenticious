@@ -843,6 +843,9 @@ final class SessionStore: ObservableObject {
 
         EventInterpreter.apply(event.name, payload, to: session)
         notifyTransition(from: oldStatus, for: session, noticed: event.name == "Notification")
+        if EventInterpreter.shouldAutoFinalize(event.name, payload, in: session) {
+            markFinished(session, finished: true)
+        }
         updateBadge()
         return nil
     }

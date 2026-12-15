@@ -17,8 +17,16 @@ struct TaskTemplate: Codable, Identifiable, Equatable {
     var titlePattern = "{{input}}"
     var prompt = "{{input}}"
     var skillPaths: [String] = []
-    var sessionMode: SessionMode? = .task
+    var sessionMode: SessionMode? = .task {
+        didSet { if isOngoing { autoFinalize = nil } }
+    }
     var hidden: Bool?
+    var autoFinalize: Bool?
+
+    var shouldAutoFinalize: Bool {
+        get { !isOngoing && autoFinalize == true }
+        set { autoFinalize = newValue && !isOngoing }
+    }
 
     var isCustom: Bool { id == "custom" }
     var isHidden: Bool { !isCustom && hidden == true }
@@ -70,6 +78,7 @@ struct TaskType: Codable, Equatable {
     let details: String?
     let templateID: String?
     private let sessionMode: SessionMode?
+    let autoFinalize: Bool?
 
     var isOngoing: Bool { (sessionMode ?? .legacy(templateID: templateID)) == .ongoing }
 
@@ -78,6 +87,7 @@ struct TaskType: Codable, Equatable {
         symbol = template.symbol
         templateID = template.id
         sessionMode = template.sessionMode
+        autoFinalize = template.shouldAutoFinalize
         details = input.map {
             [$0, notes].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }.joined(separator: "\n")

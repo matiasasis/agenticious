@@ -126,6 +126,8 @@ A native macOS dashboard for running many coding agents (Claude Code and Codex) 
   run. Agenticious then offers, checks and tracks usage only for the agents you use.
 - **One card per agent**. Open a card to see a two-line task preview. Choose **Show more** to read the full
   description or **Show less** to collapse it.
+- **Customizable task cards** let you choose Regular or Compact and pick the details to show separately on Home and in the sidebar.
+- **Auto-finalize** can move completed tasks to History and run cleanup automatically. Turn it on per Task preset.
 - **Session mode** lets you choose between a task the agent finishes and an ongoing conversation you end yourself.
 - **Chunk boxes** show the steps and progress of agents in Task mode.
 - **"Needs you" and "Permission required" float to the top** with the reason. You also get a dock badge, a sound and a menu-bar counter.
@@ -283,6 +285,11 @@ Choose **Hide** on a preset's card to remove it from Summon and Stream Deck. The
 its prompt, skills, recent inputs and position intact. Choose **Show** to bring it back. If a project's last
 preset is hidden, Summon opens on Custom task. A keyboard shortcut set to a specific preset still opens it.
 
+**Auto-finalize** is off by default. In **Task** mode, turn it on to run **Mark as finished** automatically
+when the agent ends its reply with the task **Done**. This moves the task to History, stops the agent and runs
+the usual cleanup, which can remove its worktree. Leave it off if you want time to review the result or ask
+follow-up questions. Ongoing sessions always wait for you to end them.
+
 Presets are saved per user in `~/Library/Application Support/Agenticious/task-presets.json`. A damaged saved
 file is preserved and reported instead of silently overwritten. On first launch, the bundled `task-presets.json`
 seeds this file. When you upgrade from a version without session modes, Agenticious adds missing Chat, Iterate and
@@ -374,7 +381,12 @@ When a task shows **Done**, choose **Continue** on its card or at the bottom of 
 If the agent has stopped, Agenticious reopens the saved conversation when its ID and working folder are still available.
 The original task stays complete until you send a message.
 
-The sidebar shows active agents grouped by workspace. **History** below the workspace list opens archived agents, newest first, with 20 results per page. Search by task, workspace, branch, or provider; opening an agent and returning to History preserves your search and page. Tasks stay in **Queue** regardless of their status. Use **Mark as finished** at the bottom of an agent view to stop it, clean up its resources, and move its history to **History**. **Move to Queue** restores the saved task to the list; it does not recreate a removed worktree. Resume is available only while its working directory still exists. Existing completed tasks return to Queue when upgrading to this manual behavior. Each card uses its status color for its background tint and border, with a stronger border for the selected sidebar card. Each card shows its provider, status, task, and completed steps; select a card to return to its terminal, or right-click for session actions. Use the folder button beside **Workspaces** to add a workspace: **Open a folder** adds one you already have, and **Create a new one** makes a fresh folder for a topic (see **Workspaces that remember** below).
+The sidebar shows active agents grouped by workspace. **History** below the workspace list opens archived agents, newest first, with 20 results per page. Search by task, workspace, branch, or provider; opening an agent and returning to History preserves your search and page. Tasks stay in **Queue** unless you archive them or enable **Auto-finalize** for their preset before launch. Use **Mark as finished** at the bottom of an agent view to stop it, clean up its resources, and move its history to **History**. **Move to Queue** restores the saved task to the list; it does not recreate a removed worktree. Resume is available only while its working directory still exists. Existing completed tasks return to Queue when upgrading to this manual behavior. Each card uses its status color for its background tint and border, with a stronger border for the selected sidebar card. Select a card to return to its terminal, or right-click for session actions. Use the folder button beside **Workspaces** to add a workspace: **Open a folder** adds one you already have, and **Create a new one** makes a fresh folder for a topic (see **Workspaces that remember** below).
+
+In **Settings → Preferences → Appearance → Task cards**, choose **Sidebar** or **Home**, then **Regular** or
+**Compact**. Each size remembers its own settings for that view. You can hide the progress bar and keep the
+step count, show the worktree folder alongside the branch, or keep just the task and status dot. Questions
+and errors stay visible. Hiding sidebar action buttons leaves the controls in the agent view available.
 
 The top bar shows Codex model-specific quota availability (such as **GPT-6 Astra: Available** or **Limit reached**) separately from its account percentages. Provider limits stay side by side, in badges of one height, while there is room, hiding the Control Room label before stacking in a narrow window. Summon agents with **+ Agent** beside each workspace, with **⌘N**, or from any app with a preset's shortcut. The live usage response reports availability and an optional reset time rather than a percentage. It refreshes at the usage-check interval in Preferences using your existing Codex sign-in. If a refresh fails, the last result is explicitly labeled as last reported; account percentages continue to come from local logs.
 
@@ -396,7 +408,7 @@ it in `~/Library/Application Support/Agenticious/codex-models.json`, and shows w
 When Codex ends a turn on an error, Activity shows it as **Codex stopped**; for a refused model it adds a
 note with **Update**, or says Codex is already up to date, so you can resume the agent or summon a new one. The background download and restart options apply to Agenticious itself.
 
-**Settings** keeps task presets, skills, preferences and updates together while the agent sidebar stays visible; **Back to queue** returns to the agent overview. Preferences are split into sections: **General** (default worktree behavior, where the Summon window opens), **Coding agents** (which agents you use), **Appearance** (text size, sidebar branch names), **Notifications**, and **Background refresh** (how often provider connections, usage limits and new models are checked). **Updates** shows the version you have, with **Check for Updates…** and whether updates are checked for, downloaded in the background, and installed once no agent is working. The macOS menu bar shows a monochrome “A” with a spark, with a count only when agents need your attention.
+**Settings** keeps task presets, skills, preferences and updates together while the agent sidebar stays visible; **Back to queue** returns to the agent overview. Preferences are split into sections: **General** (default worktree behavior, where the Summon window opens), **Coding agents** (which agents you use), **Appearance** (text size and task cards), **Notifications**, and **Background refresh** (how often provider connections, usage limits and new models are checked). **Updates** shows the version you have, with **Check for Updates…** and whether updates are checked for, downloaded in the background, and installed once no agent is working. The macOS menu bar shows a monochrome “A” with a spark, with a count only when agents need your attention.
 
 Every agent has an **Archive** button beside its status and step count, plus an archive action in its right-click menu. Archiving stops its process, descendants, and owned terminal process group (escalating to kill if needed), releases the terminal, removes its per-session launch configuration, and attempts to remove its worktree. Known leftover provider processes are identified by this session's exact launch markers after a restart. **Mark as finished** uses the same cleanup. History and Git branches are preserved; worktrees with uncommitted changes or another queued agent are kept, with a warning. The main checkout and shared scratch folder are never removed. Archived activity is read once without background polling. Use the Archive button or **Retry archive cleanup** to retry worktree cleanup on older finished tasks.
 

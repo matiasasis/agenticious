@@ -41,6 +41,26 @@ final class TaskConfigurationTests: XCTestCase {
     }
 
     @MainActor
+    func testAutoFinalizeIsOptInAndBelongsToTheLaunchedTask() throws {
+        let url = directory.appendingPathComponent("presets.json")
+        let store = TaskPresetStore(url: url)
+        var preset = TaskTemplate(name: "Tidy")
+        XCTAssertFalse(preset.shouldAutoFinalize)
+        XCTAssertFalse(store.presets.contains(where: \.shouldAutoFinalize))
+        preset.shouldAutoFinalize = true
+        try store.save(preset)
+        let saved = TaskPresetStore(url: url).preset(id: preset.id)
+        XCTAssertTrue(saved.shouldAutoFinalize)
+        let type = TaskType(template: saved)
+        preset.sessionMode = .ongoing
+        XCTAssertFalse(preset.shouldAutoFinalize)
+        XCTAssertEqual(TaskType(template: preset).autoFinalize, false)
+        preset.sessionMode = .task
+        XCTAssertFalse(preset.shouldAutoFinalize)
+        XCTAssertEqual(type.autoFinalize, true)
+    }
+
+    @MainActor
     func testTaskTypePersistsIndependentOfTitleAndPresetEdits() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
