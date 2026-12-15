@@ -6,6 +6,53 @@ import XCTest
 final class SessionDetailLayoutTests: XCTestCase {
     private func all(_ view: NSView) -> [NSView] { view.subviews.flatMap { [$0] + all($0) } }
 
+    func testSessionDescriptionExpandsOnlyWhenItExceedsTwoLines() throws {
+        let twoLines = "Review the release notes.\nCheck the download links."
+        let long = twoLines + "\nVerify the screenshots.\nCheck the installation steps.\nReport any issues."
+        for scale: CGFloat in [1, 1.5] {
+            func heading(_ task: String, width: CGFloat = 560) -> some View {
+                TaskHeading(type: TaskType(template: .custom), task: task, size: .large)
+                    .textSelection(.enabled)
+                    .frame(width: width)
+                    .environment(\.textScale, scale)
+                    .environment(\.accessibilityEnabled, true)
+            }
+            let host = NSHostingView(rootView: heading("Review the release notes."))
+            let window = NSWindow(contentRect: CGRect(origin: .zero, size: host.fittingSize),
+                                  styleMask: .borderless, backing: .buffered, defer: false)
+            window.contentView = host
+
+            func button(_ label: String) -> AnyObject? {
+                host.layoutSubtreeIfNeeded()
+                let controls = host.accessibilityChildren() as? [AnyObject] ?? []
+                return controls.first { $0.accessibilityLabel?() == label }
+            }
+
+            XCTAssertNil(button("Show more"))
+            let singleLineHeight = host.fittingSize.height
+            host.rootView = heading(twoLines)
+            XCTAssertNil(button("Show more"))
+            let collapsedHeight = host.fittingSize.height
+            XCTAssertGreaterThan(collapsedHeight, singleLineHeight)
+
+            host.rootView = heading(long)
+            let more = try XCTUnwrap(button("Show more"))
+            XCTAssertEqual(host.fittingSize.height, collapsedHeight)
+            XCTAssertEqual(more.accessibilityPerformPress?(), true)
+            let less = try XCTUnwrap(button("Show less"))
+            XCTAssertGreaterThan(host.fittingSize.height, collapsedHeight)
+            XCTAssertEqual(less.accessibilityPerformPress?(), true)
+            XCTAssertNotNil(button("Show more"))
+            XCTAssertEqual(host.fittingSize.height, collapsedHeight)
+
+            let wrapped = "Review the release notes and verify that all the download links and screenshots are up to date before publishing."
+            host.rootView = heading(wrapped, width: 290)
+            XCTAssertNotNil(button("Show more"))
+            host.rootView = heading(wrapped, width: 900)
+            XCTAssertNil(button("Show more"))
+        }
+    }
+
     /// The agent page is never wider than its column: if it were, everything under its header would shift past the
     /// column's left edge, the start of a command on a permission card included, with Allow still enabled.
     func testThePageStaysWithinANarrowColumnAtLargeTextWithACardUp() throws {

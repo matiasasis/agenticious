@@ -124,7 +124,8 @@ A native macOS dashboard for running many coding agents (Claude Code and Codex) 
 
 - **Your agents, your pick**: a welcome guide on first launch finds which of `claude` and `codex` your login shell can
   run. Agenticious then offers, checks and tracks usage only for the agents you use.
-- **One card per agent**, with the original task as the big title.
+- **One card per agent**. Open a card to see a two-line task preview. Choose **Show more** to read the full
+  description or **Show less** to collapse it.
 - **Session mode** lets you choose between a task the agent finishes and an ongoing conversation you end yourself.
 - **Chunk boxes** show the steps and progress of agents in Task mode.
 - **"Needs you" and "Permission required" float to the top** with the reason. You also get a dock badge, a sound and a menu-bar counter.
