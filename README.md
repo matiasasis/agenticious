@@ -30,49 +30,26 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 4. Open the agent’s card. Follow a task in **Activity** or an ongoing session in **Conversation**.
    When the agent is ready, [send a reply](#replies-and-attachments) or open **Terminal** to answer a startup prompt.
 
-## What's new in 1.6.0
+## What's new in 1.7.0
 
-- **Replies stay with each conversation.** The floating reply box keeps your draft and attachments when you switch
-  agents. Attach a file with **+**, paste a screenshot with **⌘V**, or hover over the ring to check context usage.
-- **Review new cleanup commands** on the agent’s page before they run. Commands saved before this update keep their
-  previous behavior. File links in replies reveal files in Finder.
-- **Progress catches up after a restart.** Agents retry reports over a private connection and flag delivery problems
-  on their cards. Opening Agenticious again brings the running copy forward.
-- **New Codex models stay available** when an older Codex rewrites the shared list. Agenticious checks the installed
-  version’s list when it checks for updates.
-- Codex sessions show **Needs you** when the folder access prompt offers **Back to Agent Command Center**.
-- **Mark as finished** now sits on the right of completed tasks in the sidebar.
-- If the saved agent list is damaged, Agenticious sets it aside so you can keep working.
+- **Customize task cards.** Pick Regular or Compact for Home and the sidebar separately.
+  Preview which details to show in [Appearance](#settings-and-the-menu-bar).
+- **Read long descriptions on demand.** Open an agent to see a two-line preview.
+  Choose **Show more** to read the rest and **Show less** to collapse it.
+- **Hide and restore presets** in [Task presets](#task-presets-and-skills). Unchecking a preset
+  in the welcome guide now hides it and keeps your settings.
+- **Auto-finalize** can archive completed tasks and run [cleanup](#cleanup-tasks) automatically.
+  It’s off by default. Enable it for individual [Task presets](#task-presets-and-skills).
+- **Settings → Updates** now checks [Oh My Zsh](#updates) when your login shell loads it.
+  Choose **Update** to install the new version for future shells.
 
 See [all releases](https://github.com/matiasasis/agenticious/releases) for downloads, checksums and earlier changes.
-
-## Unreleased on main
-
-These changes are in the [source](https://github.com/matiasasis/agenticious/compare/v1.6.0...main) and are absent from the 1.6.0 download.
-
-- In **Settings → Task presets**, choose **Hide** to remove a preset from Summon and Stream Deck.
-  **Show** restores it with its prompt, skills, recent inputs and position intact. A shortcut targeting
-  a hidden preset still works. If a project’s last preset is hidden, Summon falls back to **Custom task**.
-  The welcome guide now hides unchecked presets. In 1.6.0, unchecking a preset there removes it.
-- Open an agent to see a two-line preview of a long description. Choose **Show more** to read it
-  and **Show less** to collapse it.
-- In **Settings → Preferences → Appearance → Task cards**, select **Sidebar** or **Home**.
-  Choose **Regular** or **Compact** and preview the result. Each size and location remembers its own
-  settings. For example, keep the step count, hide the progress bar or show the worktree folder beside
-  the branch. Questions and errors stay visible. If you hide sidebar actions, open the agent to use them.
-- To archive finished tasks automatically, open **Settings → Task presets**, edit a **Task** preset
-  and enable **Auto-finalize**. Summon flags it before you start. When the final reply ends with the
-  task **Done**, Agenticious stops the agent, moves the task to History and runs [cleanup](#cleanup-tasks),
-  which can remove its worktree. Leave it off (the default) to review the result or ask follow-ups.
-  Ongoing sessions always wait for you to end them.
-- **Settings → Updates** also checks [Oh My Zsh](#updates) when your login shell loads it.
-  New shells use the updated version after you choose **Update**.
 
 ## Features
 
 - **Your agents, your pick**: a welcome guide on first launch finds which of `claude` and `codex` your login shell can
   run. Agenticious then offers, checks and tracks usage only for the agents you use.
-- **One card per agent** shows its status. Open it to see the task, linked pull requests and any cleanup commands.
+- **One card per agent** shows its status. Choose which details to show on Home and in the sidebar. Open a card to see the full description, linked pull requests and cleanup commands.
 - **Session mode** lets you choose between a task the agent finishes and an ongoing conversation you end yourself.
 - **Step cards** show the plan and progress of agents in Task mode.
 - **"Needs you" and "Permission required" float to the top** with the reason. You also get a dock badge, a sound and a menu-bar counter.
@@ -83,7 +60,7 @@ These changes are in the [source](https://github.com/matiasasis/agenticious/comp
   To archive the task, choose **Mark as finished** on the right of its sidebar card.
 - **[Replies and attachments](#replies-and-attachments)** let you send screenshots, attach files and check context usage.
 - **[Cleanup tasks](#cleanup-tasks)** let you review commands an agent registers before they run at archive time.
-- **Software updates**: check Agenticious, Claude Code and Codex in Settings → Updates. The globe shows how many updates are available.
+- **Software updates**: check Agenticious, Claude Code, Codex and Oh My Zsh in Settings → Updates. The globe shows how many updates are available.
 - **The real terminal** is one click away. Each agent runs in an embedded terminal (SwiftTerm) that keeps running when you close its window.
 - **Usage**: session and weekly limits for each agent you use. Codex's come from its session logs. Claude's come from the status line
   of agents started here (until one has replied, you see an estimate of today's tokens instead). Usage and provider
@@ -258,7 +235,15 @@ description, session mode, title, prompt, and optional skills. Use `{{input}}` i
 input. Every task uses one required text area for the request and context. Selected skill references are appended automatically. The Custom task is editable and always
 remains available. Changes affect new tasks. Existing conversations keep their original prompts and modes.
 
-For **Hide**, **Show** and **Auto-finalize**, see [Unreleased on main](#unreleased-on-main).
+Choose **Hide** to remove a preset from Summon and Stream Deck. **Show** restores it with its prompt,
+skills, recent inputs and position intact. A shortcut targeting a hidden preset still works.
+If a project’s last preset is hidden, Summon falls back to **Custom task**.
+
+To archive finished tasks automatically, edit a **Task** preset and enable **Auto-finalize**.
+Summon flags it before you start. When the final reply ends and the task is **Done**, Agenticious
+stops the agent, moves the task to History and runs [cleanup](#cleanup-tasks), which can remove
+its worktree. Leave it off (the default) to review the result or ask follow-ups.
+Ongoing sessions always wait for you to end them.
 
 Presets are saved per user in `~/Library/Application Support/Agenticious/task-presets.json`. A damaged saved
 file is preserved and reported instead of silently overwritten. On first launch, the bundled `task-presets.json`
@@ -357,7 +342,7 @@ a folder or create one. Select a card to see its messages, or right-click for se
   After a restart, work that was running appears as **Interrupted**. Resume requires the working folder.
 - **Mark as finished** moves a completed task to **History** and runs [cleanup](#cleanup-tasks).
   Choose **End session** for an ongoing conversation. For automatic archiving of completed tasks,
-  see [Auto-finalize on main](#unreleased-on-main).
+  see [Auto-finalize](#task-presets-and-skills).
 - **History** lists archived agents newest first, 20 per page. Search by task, workspace, branch or provider.
   **Move to Queue** restores the card. A deleted worktree stays deleted.
 
@@ -373,13 +358,13 @@ The **Agenticious → Check for Updates…** menu item opens the same screen and
 
 Agenticious uses Sparkle for app updates and the coding agents’ release feeds for their updates. The globe in the top right shows the number of updates available and opens a shortcut to the list. Provider checks use the login shell for the last Summon workspace. Choose **Update** to run the provider’s updater or Homebrew for a cask, then Agenticious checks the installed version again. Provider updates take effect for new processes.
 
-**Oh My Zsh (unreleased on main).** If your login shell loads Oh My Zsh when started in your home folder,
+**Oh My Zsh.** If your login shell loads Oh My Zsh when started in your home folder,
 Settings → Updates shows its installed revision and any available update. **Update** runs Oh My Zsh’s
 own updater and verifies the result. Agenticious leaves your shell settings alone and doesn’t install
 Oh My Zsh for you.
 
-With **Check for updates automatically** on, Agenticious checks enabled coding agents at launch and
-every six hours, even in the background. The development version includes Oh My Zsh on the same schedule.
+With **Check for updates automatically** on, Agenticious checks enabled coding agents and Oh My Zsh
+at launch and every six hours, even in the background.
 A sidebar card offers **Update** and **Later**. Each tool waits for you to choose **Update**.
 If notifications are on, you get one per version that opens **Settings → Updates**.
 **Later** hides the card until a newer version appears. You can also choose **Later** for coding agents
@@ -404,9 +389,13 @@ The sidebar stays visible. Choose **Back to queue** to return to the overview. T
 shows an “A” with a spark and a count when agents need your attention.
 
 In **Preferences**, use **General** for worktree defaults and Summon window placement, **Coding agents**
-to choose providers, and **Appearance** for text size, branch names and, [on main](#unreleased-on-main),
-task cards. **Notifications** controls alerts. **Background refresh** sets how often the app checks
+to choose providers, and **Appearance** for text size and task cards. **Notifications** controls alerts. **Background refresh** sets how often the app checks
 provider connections, usage limits and new models while active.
+
+In **Appearance → Task cards**, select **Sidebar** or **Home**. Choose **Regular** or **Compact**
+and preview the result. Each size and location remembers its own settings. For example, keep the
+step count, hide the progress bar or show the worktree folder beside the branch. Questions and
+errors stay visible. If you hide sidebar actions, open the agent to use them.
 
 ### Archiving
 
@@ -430,8 +419,9 @@ macOS apps do not follow a system-wide text size on their own, so this is the ap
 The first time Agenticious opens, a welcome guide asks which coding agents you use. It looks for `claude` and
 `codex` in your interactive login shell (aliases count) and starts with the ones it finds; for one it can't find it
 shows the `npm install -g` command, and for one it finds, the command to sign in. It then lets you add a project
-folder, choose whether new agents get their own worktree and select starter presets. See the [change to preset selection](#unreleased-on-main) before deselecting any in 1.6.0. **Skip for now**
-closes it and keeps your agent and preset choices as they were.
+folder, choose whether new agents get their own worktree and select starter presets. Unchecking a preset hides it.
+Restore it with **Show** in **Settings → Task presets**. **Skip for now** closes the guide and keeps your
+agent and preset choices as they were.
 
 Change the choice later in **Settings → Preferences → Coding agents**, where **Show welcome guide** opens the guide
 again. The Summon sheet, the Providers page and button, provider checks, and the usage limits in the top bar and menu bar show only
@@ -583,7 +573,21 @@ plugin links on the [download page](https://matiasasis.github.io/agenticious/) a
 ## Earlier releases
 
 <details>
-<summary>Highlights from 1.1.0 through 1.5.1</summary>
+<summary>Highlights from 1.1.0 through 1.6.0</summary>
+
+### What's new in 1.6.0
+
+- **Replies stay with each conversation.** The floating reply box keeps your draft and attachments when you switch
+  agents. Attach a file with **+**, paste a screenshot with **⌘V**, or hover over the ring to check context usage.
+- **Review new cleanup commands** on the agent’s page before they run. Commands saved before this update keep their
+  previous behavior. File links in replies reveal files in Finder.
+- **Progress catches up after a restart.** Agents retry reports over a private connection and flag delivery problems
+  on their cards. Opening Agenticious again brings the running copy forward.
+- **New Codex models stay available** when an older Codex rewrites the shared list. Agenticious checks the installed
+  version’s list when it checks for updates.
+- Codex sessions show **Needs you** when the folder access prompt offers **Back to Agent Command Center**.
+- **Mark as finished** now sits on the right of completed tasks in the sidebar.
+- If the saved agent list is damaged, Agenticious sets it aside so you can keep working.
 
 ### What's new in 1.5.1
 
