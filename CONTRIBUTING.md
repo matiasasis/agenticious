@@ -9,22 +9,39 @@ For security problems, follow [SECURITY.md](SECURITY.md) instead.
 
 ## Building
 
-You need macOS 14+ on Apple silicon and Xcode's command line tools.
+Use macOS 14 or later on Apple silicon with Xcode installed. To run an agent,
+sign in to Claude Code or Codex and make it available in your login shell.
 
 ```sh
 script/run          # build and launch the app
 swift test          # run the tests
 ```
 
-The Stream Deck plugin lives in `streamdeck/` and has its own tests: `cd streamdeck && npm ci && npm test`.
+The [Stream Deck plugin](README.md#stream-deck) has its own tests. Run
+`cd streamdeck && npm ci --ignore-scripts && npm test` with Node.js and npm installed.
 
 ## Pull requests
 
 - Branch from `main` and open a pull request; `main` only accepts changes through pull requests.
 - Keep each pull request to one change, and describe what it changes for the person using the app.
-- If the change is visible to users, update `README.md` (including the feature list) and the download page in `docs/`.
+- For changes users can see, follow the [documentation checklist](#documentation-checklist).
 - Add or update tests for behavior you change, and make sure `swift test` passes.
 - Write UI text in plain language that someone who doesn't use git or a terminal can follow.
 - Keep screenshots and UI captures outside the repository. Only app assets and reusable artwork belong in the source tree.
+
+## Documentation checklist
+
+GitHub Pages publishes `docs/` from `main` as soon as changes merge. The download buttons point
+to the [latest published release](https://github.com/matiasasis/agenticious/releases/latest).
+
+1. Update the relevant instructions in [README.md](README.md) and the [download page](docs/index.html).
+   Label new behavior as unreleased until a published build includes it. Keep instructions for the
+   current download when the same action has a different effect in the new version.
+2. Check the names of buttons, shortcuts and Settings tabs in the app. Update the issue forms
+   and [security guidance](SECURITY.md) if the change affects them.
+3. Preview `docs/index.html` at desktop and mobile widths. Check links, downloads and README headings.
+   Attach screenshots to the pull request for visible changes.
+4. When [publishing a release](README.md#publishing-a-release), check the tag against the release
+   notes and move the shipped features into the README feature list and the download page.
 
 By contributing, you agree that your contributions are licensed under the [MIT License](LICENSE).

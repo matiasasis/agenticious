@@ -5,4 +5,4 @@
 ## How it was checked
 
 - [ ] `swift test` passes
-- [ ] README and `docs/` updated, if the change is visible to users
+- [ ] [Documentation checklist](https://github.com/matiasasis/agenticious/blob/main/CONTRIBUTING.md#documentation-checklist) followed for visible changes, with unreleased features clearly marked

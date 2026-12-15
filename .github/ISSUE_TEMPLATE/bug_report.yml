@@ -20,8 +20,8 @@ body:
     id: version
     attributes:
       label: Agenticious version
-      description: Shown at the bottom of the sidebar.
-      placeholder: "1.2.2"
+      description: Look beside Agenticious at the top of the sidebar or open Settings → Updates. For a source build, include the commit if known.
+      placeholder: "1.6.0"
     validations:
       required: true
   - type: input
@@ -38,6 +38,11 @@ body:
         - Claude Code
         - Codex
         - Not specific to one
+  - type: input
+    id: agent-version
+    attributes:
+      label: Claude Code or Codex version
+      description: If the problem involves a coding agent, copy its version from Settings → Updates.
   - type: textarea
     id: extra
     attributes:
