@@ -36,9 +36,12 @@ enum StartupPrompt: Equatable {
                 && text.contains("1. Trust and continue")
                 && (text.contains("2. Quit") || text.contains("2. Back to Agent Command Center"))
         case .claude:
-            text.contains("Accessing workspace:") && text.contains("Quick safety check:")
+            (text.contains("Accessing workspace:") && text.contains("Quick safety check:")
                 && text.contains("Yes, I trust this folder")
-                && (text.contains("No, exit") || text.contains("No, continue without these permissions"))
+                && (text.contains("No, exit") || text.contains("No, continue without these permissions")))
+                // An extra folder given to the session: "Adding a new directory:", or "Moving to…" after `/cd`.
+                || (text.contains("This session hasn't worked here before.")
+                    && text.contains("Is this a directory you created or one you trust?"))
         }
         if asksForTrust { return .folderTrust(agent) }
         return CLIScreen.allCases.first { $0.agent == agent && $0.fragments.allSatisfy(text.contains) }.map { .cliScreen(agent, $0) }
