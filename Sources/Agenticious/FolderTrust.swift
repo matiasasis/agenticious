@@ -12,7 +12,14 @@ enum FolderTrust {
     @MainActor
     static func folder(for session: AgentSession) -> String? {
         guard session.project.path != nil else { return nil }
-        return session.worktree?.repositoryRoot ?? session.directory.path
+        return realPath(session.worktree?.repositoryRoot ?? session.directory.path)
+    }
+
+    /// The CLIs key trust by real path. `resolvingSymlinksInPath` would strip `/private` and miss.
+    static func realPath(_ path: String) -> String {
+        guard let resolved = realpath(path, nil) else { return path }
+        defer { free(resolved) }
+        return String(cString: resolved)
     }
 
     /// Best effort: if the trust can't be written, the CLI asks as before and the start-up watch flags it.
@@ -69,11 +76,16 @@ enum FolderTrust {
         let files = FileManager.default
         guard files.fileExists(atPath: file.deletingLastPathComponent().path) else { return }
 
-        let existing = files.fileExists(atPath: file.path) ? try Data(contentsOf: file) : nil
+        let attributes = try? files.attributesOfItem(atPath: file.path)
+        let existing = attributes == nil ? nil : try Data(contentsOf: file)
         guard let changed = try change(existing) else { return }
 
-        let permissions = try? files.attributesOfItem(atPath: file.path)[.posixPermissions]
+        // The CLI may have saved meanwhile; skipping beats overwriting its save.
+        let current = try? files.attributesOfItem(atPath: file.path)
+        guard current?[.modificationDate] as? Date == attributes?[.modificationDate] as? Date else { return }
         try changed.write(to: file, options: .atomic)
-        if let permissions { try files.setAttributes([.posixPermissions: permissions], ofItemAtPath: file.path) }
+        if let permissions = attributes?[.posixPermissions] {
+            try files.setAttributes([.posixPermissions: permissions], ofItemAtPath: file.path)
+        }
     }
 }

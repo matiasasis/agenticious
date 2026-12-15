@@ -77,4 +77,18 @@ final class FolderTrustTests: XCTestCase {
         XCTAssertEqual(FolderTrust.folder(for: session), folder)
         XCTAssertNil(FolderTrust.folder(for: scratch))
     }
+
+    func testTrustsTheRealPathOfASymlinkedFolder() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let real = base.appendingPathComponent("real")
+        let link = base.appendingPathComponent("link")
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let resolved = FolderTrust.realPath(link.path)
+
+        XCTAssertTrue(resolved.hasPrefix("/private/"))
+        XCTAssertTrue(resolved.hasSuffix("/real"))
+    }
 }
