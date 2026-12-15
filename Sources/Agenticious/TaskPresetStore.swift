@@ -63,7 +63,8 @@ final class TaskPresetStore: ObservableObject {
     }
 
     func lastPreset(for project: Project) -> TaskTemplate {
-        preset(id: selections[project.id] ?? "custom")
+        let last = preset(id: selections[project.id] ?? "custom")
+        return last.isHidden ? preset(id: "custom") : last
     }
 
     func remember(_ template: TaskTemplate, for project: Project) {
@@ -81,7 +82,27 @@ final class TaskPresetStore: ObservableObject {
         }
     }
 
-    var offeredPresets: [TaskTemplate] { order == .arranged ? presets : presetsByUse }
+    var hiddenPresetIDs: Set<String> { Set(presets.filter(\.isHidden).map(\.id)) }
+
+    func toggleVisibility(of preset: TaskTemplate) throws {
+        try setHiddenPresetIDs(hiddenPresetIDs.symmetricDifference([preset.id]))
+    }
+
+    func setHiddenPresetIDs(_ ids: Set<String>) throws {
+        guard !ids.contains("custom") else { throw ConfigurationError("The custom task cannot be hidden.") }
+        var updated = presets
+        for index in updated.indices {
+            updated[index].hidden = ids.contains(updated[index].id) ? true : nil
+        }
+        try persist(updated)
+    }
+
+    var offeredPresets: [TaskTemplate] { offeredPresets(including: nil) }
+
+    func offeredPresets(including selectedID: String?) -> [TaskTemplate] {
+        let ordered = order == .arranged ? presets : presetsByUse
+        return ordered.filter { !$0.isHidden || $0.id == selectedID }
+    }
 
     /// The custom task first, then the most started; ties keep the saved order.
     private var presetsByUse: [TaskTemplate] {

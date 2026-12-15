@@ -18,8 +18,10 @@ struct TaskTemplate: Codable, Identifiable, Equatable {
     var prompt = "{{input}}"
     var skillPaths: [String] = []
     var sessionMode: SessionMode? = .task
+    var hidden: Bool?
 
     var isCustom: Bool { id == "custom" }
+    var isHidden: Bool { !isCustom && hidden == true }
     var isOngoing: Bool { sessionMode == .ongoing }
     var shortName: String { name }
     var validationMessage: String? {

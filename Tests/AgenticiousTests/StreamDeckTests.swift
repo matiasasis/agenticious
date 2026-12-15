@@ -6,6 +6,7 @@ import XCTest
 final class StreamDeckTests: XCTestCase {
     private let presets = [
         TaskTemplate(id: "custom", name: "Custom task"),
+        TaskTemplate(id: "hidden", name: "Hidden preset", hidden: true),
         TaskTemplate(id: "DE16986F 6E91", name: "Ask for Review", symbol: "hand.thumbsup"),
         TaskTemplate(id: "odd", name: "Technical discovery", symbol: "not.a.real.symbol"),
     ]
@@ -15,7 +16,7 @@ final class StreamDeckTests: XCTestCase {
             .map { try XCTUnwrap(JSONSerialization.jsonObject(with: $0) as? [String: Any]) }
     }
 
-    func testDeckGetsEveryPresetInArrangedOrderWithAKeyImage() throws {
+    func testDeckGetsOnlyVisiblePresetsInArrangedOrderWithAKeyImage() throws {
         let keys = try XCTUnwrap(answer("GET", ["presets"])?["presets"] as? [[String: String]])
         XCTAssertEqual(keys.map { $0["id"] }, ["custom", "DE16986F 6E91", "odd"])
         XCTAssertEqual(keys.map { $0["name"] }, ["Custom task", "Ask for Review", "Technical discovery"])
@@ -33,6 +34,7 @@ final class StreamDeckTests: XCTestCase {
         var summoned: [String] = []
         XCTAssertEqual(try answer("POST", ["summon", "DE16986F 6E91"]) { summoned.append($0.id); return true }?["ok"] as? Bool, true)
         XCTAssertEqual(try answer("POST", ["summon", "deleted"]) { summoned.append($0.id); return true }?["ok"] as? Bool, false)
+        XCTAssertEqual(try answer("POST", ["summon", "hidden"]) { summoned.append($0.id); return true }?["ok"] as? Bool, false)
         XCTAssertEqual(summoned, ["DE16986F 6E91"])
         // The window couldn't open (a folder picker is up): the deck must not treat that as done.
         XCTAssertEqual(try answer("POST", ["summon", "custom"]) { _ in false }?["ok"] as? Bool, false)
