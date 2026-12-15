@@ -154,8 +154,8 @@ final class SessionStore: ObservableObject {
             }
             updater.start()
             updates.onAvailable = { [notifications] release in
-                notifications.announce("\(release.installation.agent.displayName) \(release.latest) is available. Open Agenticious to update it.",
-                                       id: "update.\(release.installation.agent.rawValue).\(release.latest)", opensUpdates: true)
+                notifications.announce("\(release.name) \(release.latest) is available. Open Agenticious to update it.",
+                                       id: "update.\(release.id).\(release.latest)", opensUpdates: true)
             }
             updates.start()
         }

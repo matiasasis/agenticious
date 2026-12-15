@@ -306,15 +306,15 @@ struct NewTaskSheet: View {
                 if mayBeRefused && !release.available {
                     Text("\(modelValue.name) may need a newer \(agent.displayName) than \(release.installation.version), and there's no newer one for your installation yet. Default always works.")
                         .scaledFont(.callout).fixedSize(horizontal: false, vertical: true)
-                } else if release.available, mayBeRefused || !updates.isPostponed(release) {
+                } else if release.available, mayBeRefused || !updates.isPostponed(.provider(release)) {
                     HStack {
                         Text(updates.errors[agent] ?? (mayBeRefused
                             ? "\(modelValue.name) may need a newer \(agent.displayName) than \(release.installation.version). Update to \(release.latest) first (recommended)."
                             : "\(agent.displayName) \(release.latest) is available."))
                             .scaledFont(.callout).fixedSize(horizontal: false, vertical: true)
                         Spacer()
-                        if !mayBeRefused { Button("Later") { updates.postpone(release) }.buttonStyle(.plain) }
-                        ProviderUpdateButton(release: release)
+                        if !mayBeRefused { Button("Later") { updates.postpone(.provider(release)) }.buttonStyle(.plain) }
+                        ToolUpdateButton(update: .provider(release))
                     }
                 }
             }

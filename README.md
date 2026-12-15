@@ -42,11 +42,10 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 - **Reply composer**: attach local files with **+**, paste screenshots with **⌘V**, and see how much context the agent has used.
 - **Shortcuts for any setup**: **Settings → Shortcuts** gives a key combination a project, a preset, an agent, a
   model and thinking effort. Each project remembers its last preset.
-- **All updates in one place**: **Settings → Updates** checks Agenticious, Claude Code and Codex, and the globe in the
-  top right shows how many are available.
-- **Claude Code and Codex updates, like the app's**: Agenticious checks them every 6 hours, also in the background. A
-  new version shows a card in the sidebar with **Update** and **Later**, and a notification that opens
-  **Settings → Updates**.
+- **Settings → Updates** checks Agenticious, Claude Code, Codex and Oh My Zsh (when your shell loads it).
+  The globe in the top right shows how many updates are available.
+- **Background checks** run every 6 hours. When a tool has an update, a sidebar card offers **Update** and **Later**.
+  The notification opens **Settings → Updates**.
 - **Models your Codex can't run yet**: when Codex refuses a model, Activity says so instead of only the terminal, with
   **Update** for Codex. The Summon window warns first when the model list came from a newer Codex than yours (another
   app, such as an editor, can refresh it).
@@ -137,7 +136,7 @@ A native macOS dashboard for running many coding agents (Claude Code and Codex) 
   **Send** gives the agent your next message. **Cancel** keeps your draft and leaves the task complete.
   To archive the task, choose **Mark as finished** on the right of its sidebar card.
 - **Images in replies**: paste a screenshot or copied image into Activity, then send it on its own or with a question.
-- **Software updates**: check Agenticious, Claude Code and Codex in Settings → Updates. The globe shows how many updates are available.
+- **Software updates** for Agenticious, Claude Code, Codex and Oh My Zsh appear in Settings → Updates. The globe shows how many updates are available.
 - **The real terminal** is one click away. Each agent runs in an embedded terminal (SwiftTerm) that keeps running when you close its window.
 - **Usage**: session and weekly limits for each agent you use. Codex's come from its session logs. Claude's come from the status line
   of agents started here (until one has replied, you see an estimate of today's tokens instead). Usage and provider
@@ -393,12 +392,17 @@ The top bar shows Codex model-specific quota availability (such as **GPT-6 Astra
 Below the Agenticious name at the top of the sidebar, **Agents** counts tasks outside history, **Working** counts starting or actively working agents, and **Needs you** counts agents blocked on your input or approval, including those showing **Permission required**. Waiting and idle processes do not count as working.
 
 **Settings → Updates** checks Agenticious through Sparkle and the enabled coding agents through their release feeds. The globe in the top right shows the number of updates available and opens a shortcut to the list. Provider checks use the login shell for the last Summon workspace. Choose **Update** to run the provider’s updater or Homebrew for a cask, then Agenticious checks the installed version again. Provider updates take effect for new processes.
-With **Check for updates automatically** on, Claude Code and Codex are checked as often as Agenticious itself: every 6
-hours, also while Agenticious is in the background, and at launch. A new version shows a card in the sidebar, under the
-app's own, with **Update** and **Later**, and a notification once per version when notifications are on. Clicking the
-notification opens **Settings → Updates**, as the one for an Agenticious update now does. Updating Claude Code or Codex
-always waits for you to choose **Update**. **Later**, in the sidebar or in Summon, hides that version until a newer one
-comes out; Settings → Updates and the globe still list it.
+
+Agenticious starts agents in zsh. If your login shell loads Oh My Zsh in your home folder, **Settings → Updates** also
+shows its installed and available revisions. **Update** runs Oh My Zsh’s own updater and verifies the result. New shells
+use the update. Agenticious doesn’t install Oh My Zsh or change your shell settings.
+
+With **Check for updates automatically** on, Agenticious checks Claude Code, Codex and Oh My Zsh at launch and every
+6 hours, even in the background. For each new version, a sidebar card offers **Update** and **Later**. If notifications
+are on, you also get one notification per version that opens **Settings → Updates**. Agenticious waits for you to choose
+**Update** before updating these tools. **Later** hides the card until a newer version comes out. You can also choose
+**Later** for coding agents in Summon. Settings → Updates and the globe still list the update.
+
 Codex's model list is shared with any other app that runs Codex, and it records which Codex version fetched it. When that
 version is newer than the Codex your agents run, picking a model other than **Default** in Summon says the model may need
 the newer Codex, with **Update** and no **Later**: OpenAI refuses new models to older Codex versions, with a message about

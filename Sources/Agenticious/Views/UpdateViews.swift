@@ -49,24 +49,32 @@ struct UpdateReadyCard: View {
     }
 }
 
-/// In the sidebar, under the app's own update card: a new Claude Code or Codex, with Update and Later.
-struct ProviderUpdateCards: View {
+struct ToolUpdateCards: View {
     @EnvironmentObject private var updates: UpdateCenter
 
     var body: some View {
-        ForEach(updates.pending, id: \.installation.agent) { release in
-            let agent = release.installation.agent
+        if !updates.pending.isEmpty {
+            ViewThatFits(in: .vertical) {
+                VStack(spacing: 8) { cards }
+                ScrollView { VStack(spacing: 8) { cards } }
+            }
+            .frame(maxHeight: 200)
+        }
+    }
+
+    private var cards: some View {
+        ForEach(updates.pending) { update in
             VStack(alignment: .leading, spacing: 10) {
-                Label("\(agent.displayName) \(release.latest) is available", systemImage: "arrow.down.circle.fill")
+                Label("\(update.name) \(update.latest) is available", systemImage: "arrow.down.circle.fill")
                     .scaledFont(.callout.weight(.semibold))
                     .foregroundStyle(AgenticiousStyle.lime)
-                Text(updates.errors[agent] ?? "You have \(release.installation.version). Agents you start after updating use the new version.")
+                Text(updates.error(for: update) ?? "You have \(update.installed). Agents you start after updating use the new version.")
                     .scaledFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
-                    ProviderUpdateButton(release: release)
-                    Button("Later") { updates.postpone(release) }
+                    ToolUpdateButton(update: update)
+                    Button("Later") { updates.postpone(update) }
                         .buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
-                        .disabled(updates.installing == agent)
+                        .disabled(updates.installing == update)
                         .help("Hide this until a newer version comes out. Settings → Updates still lists it.")
                 }
             }
@@ -115,7 +123,18 @@ struct UpdatesView: View {
                             latest: release?.available == true ? release?.latest : nil,
                             status: updates.providerStatus(agent), icon: { ProviderIcon(agent: agent, size: 24) }) {
                             if let release, release.available {
-                                ProviderUpdateButton(release: release)
+                                ToolUpdateButton(update: .provider(release))
+                            }
+                        }
+                    }
+                    if updates.ohMyZsh != nil || updates.shellError != nil {
+                        Divider()
+                        let update = updates.ohMyZsh.map(ToolUpdate.ohMyZsh)
+                        row("Oh My Zsh", version: update?.installed,
+                            latest: updates.ohMyZsh?.available == true ? update?.latest : nil,
+                            status: updates.shellStatus, icon: { Image(systemName: "terminal").font(.title2) }) {
+                            if let update, updates.ohMyZsh?.available == true {
+                                ToolUpdateButton(update: update)
                             }
                         }
                     }
@@ -129,7 +148,7 @@ struct UpdatesView: View {
                         updater.automaticallyChecks = $0
                         if $0 { Task { await updates.checkIfDue(announcing: false) } }
                     })
-                    Text("Checks Agenticious, Claude Code and Codex \(BackgroundCheck.label(for: updates.interval).lowercased()), also while Agenticious is in the background, and tells you when there's a new version. Claude Code and Codex update only when you choose Update; agents you start afterwards use the new version.")
+                    Text("Checks for updates \(BackgroundCheck.label(for: updates.interval).lowercased()), even in the background. Agenticious updates your coding agents and Oh My Zsh only when you choose Update. New sessions use the new version.")
                         .scaledFont(.caption).foregroundStyle(.secondary)
                     if updater.isAvailable {
                         Divider()
@@ -163,17 +182,17 @@ struct UpdatesView: View {
     }
 }
 
-struct ProviderUpdateButton: View {
+struct ToolUpdateButton: View {
     @EnvironmentObject private var updates: UpdateCenter
-    let release: ProviderRelease
+    let update: ToolUpdate
 
     var body: some View {
-        Button(updates.installing == release.installation.agent ? "Updating…" : "Update", systemImage: "arrow.down.circle") {
+        Button(updates.installing == update ? "Updating…" : "Update", systemImage: "arrow.down.circle") {
             let folder = updates.directory
-            Task { await updates.install(release, in: folder) }
+            Task { await updates.install(update, in: folder) }
         }
         .buttonStyle(AgenticiousButtonStyle(isCompact: true))
         .disabled(updates.checking || updates.installing != nil)
-        .accessibilityLabel("Update \(release.installation.agent.displayName) to \(release.latest)")
+        .accessibilityLabel("Update \(update.name) to \(update.latest)")
     }
 }
