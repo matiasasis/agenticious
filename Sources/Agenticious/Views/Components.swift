@@ -589,10 +589,14 @@ struct TaskHeading: View {
                     .foregroundStyle(.primary)
                     .lineLimit(2)
                 if !details.isEmpty {
-                    Text(details)
-                        .scaledFont(detailsFont)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(size == .large ? 4 : size == .compact ? 2 : 3)
+                    if size == .large {
+                        SessionTaskDetails(details: details)
+                    } else {
+                        Text(details)
+                            .scaledFont(size == .compact ? .system(size: 11) : .callout)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(size == .compact ? 2 : 3)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -616,13 +620,41 @@ struct TaskHeading: View {
         case .large: .system(size: 26, weight: .bold)
         }
     }
+}
 
-    private var detailsFont: ScaledFont {
-        switch size {
-        case .compact: .system(size: 11)
-        case .regular: .callout
-        case .large: .title3
+private struct SessionTaskDetails: View {
+    let details: String
+    @State private var isExpanded = false
+    @State private var previewHeight: CGFloat = 0
+    @State private var contentHeight: CGFloat = 0
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(details)
+                .foregroundStyle(.secondary)
+                .lineLimit(isExpanded ? nil : 2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if contentHeight > previewHeight {
+                Button(isExpanded ? "Show less" : "Show more") { isExpanded.toggle() }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(AgenticiousStyle.violet)
+                    .fixedSize()
+                    .linkCursor()
+            }
         }
+        .background {
+            // Measure at the full width so the button never causes its own overflow.
+            ZStack {
+                Text(details).lineLimit(2)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { previewHeight = $0 }
+                Text(details).lineLimit(3)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .hidden()
+        }
+        .scaledFont(.callout)
     }
 }
 
