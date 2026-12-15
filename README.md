@@ -56,6 +56,11 @@ These changes are in the [source](https://github.com/matiasasis/agenticious/comp
   "Adding a new directory" for its images folder, showing **Starting** until you answered in the terminal.
 - **A folder question shows as Needs you.** If Claude Code still asks about a folder, the agent says so instead of
   sitting at **Starting**.
+- **Install an update once your agents finish.** When **Settings → Updates** finds a new Agenticious, choose
+  **Install when agents finish**. It downloads in the background, then restarts to install and opens again
+  by itself once no agent is working. **Install now…** keeps the previous behavior and restarts right away.
+  A sidebar card shows the download, and a downloaded update offers **When agents finish** even with
+  **Restart to update once no agent is working** off. In 1.7.0, **Update…** always restarts right away.
 
 ## Features
 
@@ -379,6 +384,8 @@ Below the Agenticious name at the top of the sidebar, **Agents** counts tasks ou
 
 Open **Settings → Updates** and choose **Check for updates** to check Agenticious and your enabled
 coding agents. For Agenticious, choose **Update…** when offered or **Restart now** when the update is ready.
+[On main](#unreleased-on-main), **Update…** becomes **Install when agents finish** (download now, install once no
+agent is working) and **Install now…** (install right away).
 The **Agenticious → Check for Updates…** menu item opens the same screen and runs the same checks.
 
 Agenticious uses Sparkle for app updates and the coding agents’ release feeds for their updates. The globe in the top right shows the number of updates available and opens a shortcut to the list. Provider checks use the login shell for the last Summon workspace. Choose **Update** to run the provider’s updater or Homebrew for a cask, then Agenticious checks the installed version again. Provider updates take effect for new processes.
@@ -406,6 +413,9 @@ note with **Update**, or says Codex is already up to date, so you can resume the
 
 Background downloads and automatic restarts apply to Agenticious itself. With **Restart to update once no agent is working**
 enabled, the app waits for two idle minutes and gives you a minute to postpone the restart.
+An agent counts as working while it starts, works, or waits on background work; agents waiting for your reply don't.
+**Install when agents finish** ([on main](#unreleased-on-main)) uses the same wait for that one update, even with the setting off,
+and Agenticious opens again by itself after installing.
 
 ### Settings and the menu bar
 
