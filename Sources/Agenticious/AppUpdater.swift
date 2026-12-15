@@ -11,6 +11,12 @@ struct UpdateRestartPolicy: Equatable {
     /// How long the "Restarting to update" notice shows before the restart, with Not now beside it.
     var warning: TimeInterval = 60
 
+    /// Whether `version` restarts on its own once idle: the setting is on, or Install when agents finish chose this
+    /// version, and Not now hasn't put it off until the next quit.
+    static func waitsForAgents(_ version: String, setting: Bool, requested: String?, postponed: String?) -> Bool {
+        version != postponed && (setting || version == requested)
+    }
+
     enum Step: Equatable {
         case wait
         case warn(until: Date)
@@ -28,10 +34,13 @@ struct UpdateRestartPolicy: Equatable {
 
 /// Sparkle checks the release feed, downloads a new version in the background and installs it when the app quits.
 /// Agenticious holds the restart that installs it: Restart now, or, by default, once no agent is working.
+/// An update found by a check you started downloads the same way when you choose Install when agents finish.
 @MainActor
 final class AppUpdater: NSObject, ObservableObject {
     enum State: Equatable {
         case idle
+        /// Downloading in the background after Install when agents finish; then `ready`.
+        case downloading(version: String)
         /// Downloaded and verified; installs at the next restart or quit.
         case ready(version: String)
         /// Restarting at `at` to install, unless something starts working first or Not now is pressed.
@@ -58,14 +67,19 @@ final class AppUpdater: NSObject, ObservableObject {
     let isAvailable: Bool
     /// Asked before every restart: true while restarting would cut off an agent or something being typed.
     var isBusy: () -> Bool = { true }
-    /// Hears that an update is ready, to tell the human.
-    var onReady: (String) -> Void = { _ in }
+    /// Hears that an update is ready, to tell the human, and whether it installs once no agent is working.
+    var onReady: (_ version: String, _ waitsForAgents: Bool) -> Void = { _, _ in }
 
     var policy = UpdateRestartPolicy()
     private var controller: SPUStandardUpdaterController?
     private var installNow: (() -> Void)?
     private var idleSince: Date?
     private var postponedVersion: String?
+    /// Chosen with Install when agents finish: waits for the agents even with the setting off.
+    private var requestedVersion: String?
+    /// Background downloads were off and are on only for the download asked for.
+    private var restoresAutomaticDownloads = false
+    private var napActivity: NSObjectProtocol?
     private var timer: Timer?
     private var inputMonitor: Any?
     private var lastInput = Date.distantPast
@@ -132,6 +146,42 @@ final class AppUpdater: NSObject, ObservableObject {
         updater?.checkForUpdateInformation()
     }
 
+    /// Downloads the update if needed, then restarts to install it and opens again once no agent is working.
+    func installWhenAgentsFinish() {
+        postponedVersion = nil
+        switch state {
+        case let .ready(version), let .restartingSoon(version, _):
+            requestedVersion = version
+            evaluate()
+        case .idle:
+            guard let updater, let version = availableVersion, !updater.sessionInProgress else { return }
+            requestedVersion = version
+            // Sparkle downloads silently only from a background check with background downloads on.
+            if !updater.automaticallyDownloadsUpdates {
+                updater.automaticallyDownloadsUpdates = true
+                restoresAutomaticDownloads = true
+            }
+            state = .downloading(version: version)
+            checkStatus = "Downloading…"
+            log.info("Downloading \(version, privacy: .public) to install when no agent is working")
+            updater.checkForUpdatesInBackground()
+        case .downloading:
+            break
+        }
+    }
+
+    /// Whether the update restarts on its own once no agent is working, rather than at the next quit.
+    var installsWhenAgentsFinish: Bool {
+        switch state {
+        case .idle: false
+        case let .downloading(version), let .ready(version), let .restartingSoon(version, _): installsWhenIdle(version)
+        }
+    }
+
+    private func installsWhenIdle(_ version: String) -> Bool {
+        UpdateRestartPolicy.waitsForAgents(version, setting: installWhenIdle, requested: requestedVersion, postponed: postponedVersion)
+    }
+
     func restartNow() {
         guard let installNow else { return }
         self.installNow = nil
@@ -147,12 +197,21 @@ final class AppUpdater: NSObject, ObservableObject {
     }
 
     private func evaluate() {
-        guard case .ready = state, installNow != nil, installWhenIdle else {
-            if case let .restartingSoon(version, _) = state, !installWhenIdle { state = .ready(version: version) }
+        switch state {
+        case let .ready(version) where installNow != nil && installsWhenIdle(version):
+            break
+        case let .restartingSoon(version, _) where installsWhenIdle(version):
+            break
+        case let .restartingSoon(version, _):
+            state = .ready(version: version)
+            return stopTimer()
+        default:
             return stopTimer()
         }
-        if case let .ready(version) = state, version == postponedVersion { return stopTimer() }
         if timer == nil {
+            // Keeps the five-second check on time while the window is hidden; App Nap would stretch it to minutes.
+            napActivity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep,
+                                                                reason: "Waiting for agents to finish before installing an update")
             timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
                 Task { @MainActor in self?.tick() }
             }
@@ -186,6 +245,31 @@ final class AppUpdater: NSObject, ObservableObject {
         timer?.invalidate()
         timer = nil
         idleSince = nil
+        if let napActivity { ProcessInfo.processInfo.endActivity(napActivity) }
+        napActivity = nil
+    }
+
+    private func restoreAutomaticDownloads() {
+        guard restoresAutomaticDownloads else { return }
+        restoresAutomaticDownloads = false
+        updater?.automaticallyDownloadsUpdates = false
+    }
+
+    /// Sparkle's check or download ended. A download asked for that ends here has nothing to install: it failed, or
+    /// the update is one Sparkle shows in its own window.
+    fileprivate func updateCycleFinished(error: NSError?) {
+        restoreAutomaticDownloads()
+        if let error, error.code != SUError.noUpdateError.rawValue {
+            checkStatus = "Couldn’t complete the update check."
+        }
+        guard case .downloading = state else { return }
+        state = .idle
+        requestedVersion = nil
+        if let error, error.code != SUError.noUpdateError.rawValue {
+            checkStatus = "Couldn’t download the update. Try Install now…"
+        } else if availableVersion != nil {
+            checkStatus = "Update available"
+        }
     }
 
     func recordAvailable(_ version: String) {
@@ -197,11 +281,14 @@ final class AppUpdater: NSObject, ObservableObject {
         availableVersion = version
         checkStatus = "Ready to install"
         installNow = install
+        restoreAutomaticDownloads()
+        // A newer version than the one shown may have come out meanwhile: it's still the one asked for.
+        if case .downloading = state { requestedVersion = version }
         switch state {
         case .ready(version), .restartingSoon(version, _): break
         default:
             state = .ready(version: version)
-            onReady(version)
+            onReady(version, installsWhenIdle(version))
         }
         evaluate()
     }
@@ -220,6 +307,10 @@ extension AppUpdater: SPUUpdaterDelegate {
 
     nonisolated func updaterDidNotFindUpdate(_ updater: SPUUpdater) {
         Task { @MainActor in
+            if case .downloading = state {
+                state = .idle
+                requestedVersion = nil
+            }
             if state == .idle { availableVersion = nil }
             checkStatus = state == .idle ? "Up to date" : "Ready to install"
         }
@@ -248,9 +339,8 @@ extension AppUpdater: SPUUpdaterDelegate {
     }
 
     nonisolated func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: Error?) {
-        if let error, (error as NSError).code != SUError.noUpdateError.rawValue {
-            Task { @MainActor in checkStatus = "Couldn’t complete the update check." }
-        }
+        let error = error as NSError?
+        Task { @MainActor in updateCycleFinished(error: error) }
         if let error { log.error("Update check ended: \(error.localizedDescription, privacy: .public)") }
     }
 

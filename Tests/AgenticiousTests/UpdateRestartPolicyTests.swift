@@ -14,4 +14,12 @@ final class UpdateRestartPolicyTests: XCTestCase {
         XCTAssertEqual(policy.step(at: restart, idleSince: start, warningUntil: restart), .restart)
         XCTAssertEqual(policy.step(at: restart, idleSince: nil, warningUntil: restart), .wait)
     }
+
+    func testInstallWhenAgentsFinishWaitsEvenWithTheSettingOff() {
+        XCTAssertTrue(UpdateRestartPolicy.waitsForAgents("1.8.0", setting: true, requested: nil, postponed: nil))
+        XCTAssertFalse(UpdateRestartPolicy.waitsForAgents("1.8.0", setting: false, requested: nil, postponed: nil))
+        XCTAssertTrue(UpdateRestartPolicy.waitsForAgents("1.8.0", setting: false, requested: "1.8.0", postponed: nil))
+        XCTAssertFalse(UpdateRestartPolicy.waitsForAgents("1.8.1", setting: false, requested: "1.8.0", postponed: nil))
+        XCTAssertFalse(UpdateRestartPolicy.waitsForAgents("1.8.0", setting: true, requested: "1.8.0", postponed: "1.8.0"))
+    }
 }

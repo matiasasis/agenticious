@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// In the sidebar, above History, while a downloaded update waits for a restart.
+/// In the sidebar, above History, while an update downloads or waits for a restart.
 struct UpdateReadyCard: View {
     @EnvironmentObject private var updater: AppUpdater
     @EnvironmentObject private var updates: UpdateCenter
@@ -9,12 +9,21 @@ struct UpdateReadyCard: View {
         switch updater.state {
         case .idle:
             EmptyView()
+        case let .downloading(version):
+            card(title: "Downloading Agenticious \(version)", restarts: false) {
+                Text("Installs and reopens once no agent is working.")
+            }
         case let .ready(version):
-            card(version: version) {
-                Text(updater.installWhenIdle ? "Installs when no agent is working, or when you quit." : "Installs when you quit.")
+            card(title: "Agenticious \(version) is ready") {
+                Text(updater.installsWhenAgentsFinish ? "Installs and reopens once no agent is working, or when you quit."
+                     : "Installs when you quit.")
+            } secondary: {
+                if !updater.installsWhenAgentsFinish {
+                    WhenAgentsFinishButton(isPrimary: false)
+                }
             }
         case let .restartingSoon(version, at):
-            card(version: version) {
+            card(title: "Agenticious \(version) is ready") {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     Text("Restarting to update in \(max(0, Int(at.timeIntervalSince(context.date).rounded(.up))))s.")
                         .monospacedDigit()
@@ -27,25 +36,51 @@ struct UpdateReadyCard: View {
         }
     }
 
-    private func card(version: String, @ViewBuilder detail: () -> some View,
+    private func card(title: String, restarts: Bool = true, @ViewBuilder detail: () -> some View,
                       @ViewBuilder secondary: () -> some View = { EmptyView() }) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("Agenticious \(version) is ready", systemImage: "arrow.down.circle.fill")
+            Label(title, systemImage: "arrow.down.circle.fill")
                 .scaledFont(.callout.weight(.semibold))
                 .foregroundStyle(AgenticiousStyle.lime)
             detail().scaledFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 8) {
-                Button("Restart now", systemImage: "arrow.clockwise", action: updater.restartNow)
-                    .buttonStyle(AgenticiousButtonStyle(isCompact: true))
-                    .disabled(updates.installing != nil)
-                    .help("Quit, install the update and open Agenticious again. Running agents stop; Resume continues them.")
-                secondary()
+            if restarts {
+                HStack(spacing: 8) {
+                    RestartNowButton()
+                    secondary()
+                }
             }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(AgenticiousStyle.lime.opacity(0.35)))
+    }
+}
+
+/// Downloads the update if needed, then installs it and opens Agenticious again once no agent is working.
+struct WhenAgentsFinishButton: View {
+    @EnvironmentObject private var updater: AppUpdater
+    @EnvironmentObject private var updates: UpdateCenter
+    var isPrimary = true
+
+    var body: some View {
+        Button(updater.state == .idle ? "Install when agents finish" : "When agents finish", systemImage: "hourglass",
+               action: updater.installWhenAgentsFinish)
+            .buttonStyle(AgenticiousButtonStyle(isPrimary: isPrimary, isCompact: true))
+            .disabled(updates.installing != nil || (updater.state == .idle && !updater.canCheck))
+            .help("Download the update now, then restart to install it once no agent is working. Agenticious opens again by itself, and running agents aren't interrupted.")
+    }
+}
+
+struct RestartNowButton: View {
+    @EnvironmentObject private var updater: AppUpdater
+    @EnvironmentObject private var updates: UpdateCenter
+
+    var body: some View {
+        Button("Restart now", systemImage: "arrow.clockwise", action: updater.restartNow)
+            .buttonStyle(AgenticiousButtonStyle(isCompact: true))
+            .disabled(updates.installing != nil)
+            .help("Quit, install the update and open Agenticious again. Running agents stop; Resume continues them.")
     }
 }
 
@@ -109,11 +144,23 @@ struct UpdatesView: View {
                         }
                     }) {
                         if updater.availableVersion != nil {
-                            Button(updater.state == .idle ? "Update…" : "Restart now") {
-                                if updater.state == .idle { updater.checkForUpdates() } else { updater.restartNow() }
+                            HStack(spacing: 8) {
+                                switch updater.state {
+                                case .idle:
+                                    Button("Install now…") { updater.checkForUpdates() }
+                                        .buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
+                                        .disabled(updates.installing != nil || !updater.canCheck)
+                                        .help("Open the update window to download and install now. Running agents stop; Resume continues them.")
+                                    WhenAgentsFinishButton()
+                                case .downloading:
+                                    Button("Downloading…") {}
+                                        .buttonStyle(AgenticiousButtonStyle(isCompact: true))
+                                        .disabled(true)
+                                case .ready, .restartingSoon:
+                                    if !updater.installsWhenAgentsFinish { WhenAgentsFinishButton(isPrimary: false) }
+                                    RestartNowButton()
+                                }
                             }
-                            .buttonStyle(AgenticiousButtonStyle(isCompact: true))
-                            .disabled(updates.installing != nil || (updater.state == .idle && !updater.canCheck))
                         }
                     }
                     ForEach(clients.enabled) { agent in

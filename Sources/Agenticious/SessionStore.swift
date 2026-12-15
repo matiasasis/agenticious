@@ -148,9 +148,10 @@ final class SessionStore: ObservableObject {
             summon.start(self)
             watchTerminalKeys()
             updater.isBusy = { [weak self] in self?.blocksUpdateRestart ?? true }
-            updater.onReady = { [notifications] version in
-                notifications.announce("Agenticious \(version) is ready. It installs when no agent is working, or on Restart now.",
-                                       id: "update.\(version)", opensUpdates: true)
+            updater.onReady = { [notifications] version, waitsForAgents in
+                let when = waitsForAgents ? "It installs and reopens once no agent is working, or on Restart now."
+                    : "It installs when you quit, or on Restart now."
+                notifications.announce("Agenticious \(version) is ready. " + when, id: "update.\(version)", opensUpdates: true)
             }
             updater.start()
             updates.onAvailable = { [notifications] release in
