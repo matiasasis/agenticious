@@ -13,6 +13,7 @@ struct AddWorkspaceSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.textScale) private var textScale
     @AppStorage("newWorkspaceLocation") private var locationPath = NewWorkspace.defaultLocation.path
+    @AppStorage(FolderTrust.defaultsKey) private var trustsWorkspaces = true
     @State private var isCreating: Bool
     @State private var name = ""
     @State private var about = ""
@@ -103,6 +104,13 @@ struct AddWorkspaceSheet: View {
     // MARK: - Choose
 
     private var choices: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            choiceCards
+            if trustsWorkspaces { trustNote }
+        }
+    }
+
+    private var choiceCards: some View {
         HStack(alignment: .top, spacing: 14) {
             WorkspaceChoice(symbol: "folder", title: "Open a folder",
                             detail: "Use a folder you already have, like a code project.",
@@ -118,6 +126,16 @@ struct AddWorkspaceSheet: View {
             }
         }
         .frame(maxHeight: .infinity)
+    }
+
+    private var trustNote: some View {
+        Label {
+            Text("Adding a folder means you trust it. Agents can read, edit and run files in it without first asking whether you trust the folder. You can change this in Settings.")
+                .fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "checkmark.shield").foregroundStyle(AgenticiousStyle.lime)
+        }
+        .scaledFont(.caption).foregroundStyle(.secondary)
     }
 
     private func open() {

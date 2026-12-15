@@ -153,6 +153,8 @@ private struct GeneralPreferencesView: View {
             Text("A worktree is a private copy of your project for one agent, so agents working at the same time don't overwrite each other's changes. It applies to projects that use Git, and you can turn it off for a single task when you start it.")
                 .scaledFont(.caption).foregroundStyle(.secondary)
             Divider()
+            WorkspaceTrustToggle()
+            Divider()
             PreferencesMenuRow(title: "Summon window opens", picker: Picker("Summon window opens", selection: $summonPosition) {
                 ForEach(SummonPosition.allCases) { position in
                     Text(position.title + (position == .mainDisplay ? " (default)" : "")).scaledFont(.body, textScale).tag(position)

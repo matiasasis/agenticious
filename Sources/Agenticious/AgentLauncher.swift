@@ -43,7 +43,6 @@ struct AgentLauncher {
         switch session.agent {
         case .claude:
             let files = try writeClaudeFiles(for: session)
-            variables["AD_IMAGES"] = files.images
             variables["AD_SETTINGS"] = files.settings
             variables["AD_MCP"] = files.mcp
             variables["AD_SYSPROMPT"] = session.isOngoing ? ChunkingPrompt.ongoingText : ChunkingPrompt.text
@@ -51,7 +50,7 @@ struct AgentLauncher {
             // A fixed session id makes the conversation resumable even if the app quits before Claude reports anything.
             let conversation = resuming ? #" --resume "$AD_CONVERSATION" --"# + resumePrompt : #" --session-id "$AD_CONVERSATION" -- "$AD_PROMPT""#
             command = #"exec claude --settings "$AD_SETTINGS" --mcp-config "$AD_MCP" --append-system-prompt "$AD_SYSPROMPT""#
-                + #" --add-dir "$AD_IMAGES""# + modelFlags(for: session, into: &variables) + conversation
+                + modelFlags(for: session, into: &variables) + conversation
         case .codex:
             variables["AD_MCP_CMD"] = #"mcp_servers.agenticious.command="\#(tomlEscaped(mcpBinary))""#
             variables["AD_MCP_ENV"] = "mcp_servers.agenticious.env={" + mcpEnvironment(for: session)
@@ -114,20 +113,19 @@ struct AgentLauncher {
 
     // MARK: - Claude Code
 
-    private func writeClaudeFiles(for session: AgentSession) throws -> (settings: String, mcp: String, images: String) {
+    private func writeClaudeFiles(for session: AgentSession) throws -> (settings: String, mcp: String) {
         let directory = try Self.sessionDirectory(for: session.id, supportDirectory: supportDirectory)
         let settingsURL = directory.appendingPathComponent("settings.json")
         let mcpURL = directory.appendingPathComponent("mcp.json")
-
-        try json(claudeSettings(for: session)).write(to: settingsURL)
-        try json(mcpConfig(for: session)).write(to: mcpURL)
-
         let images = directory.appendingPathComponent("images")
         try FileManager.default.createDirectory(at: images, withIntermediateDirectories: true)
-        return (settingsURL.path, mcpURL.path, images.path)
+
+        try json(claudeSettings(for: session, images: images.path)).write(to: settingsURL)
+        try json(mcpConfig(for: session)).write(to: mcpURL)
+        return (settingsURL.path, mcpURL.path)
     }
 
-    private func claudeSettings(for session: AgentSession) -> [String: Any] {
+    private func claudeSettings(for session: AgentSession, images: String) -> [String: Any] {
         [
             "hooks": [
                 "UserPromptSubmit": [hookEntry(session, "UserPromptSubmit")],
@@ -147,8 +145,8 @@ struct AgentLauncher {
                 "SubagentStart": [hookEntry(session, "SubagentStart")],
                 "SubagentStop": [hookEntry(session, "SubagentStop")],
             ],
-            // Reporting progress must never cost the human a permission prompt.
-            "permissions": ["allow": ["mcp__agenticious"]],
+            // No permission prompt for reporting, and no trust question for the images folder, as `--add-dir` would ask.
+            "permissions": ["allow": ["mcp__agenticious"], "additionalDirectories": [images]],
             // Claude Code hands the status line its plan limits; the app records them and answers with the line to show.
             "statusLine": ["type": "command", "command": Self.shellCommand(Self.curl(socket: socket, timeout: 2) + ["--data-binary", "@-", hookURL(session, "StatusLine")]) + " 2>/dev/null || true"],
         ]
