@@ -40,6 +40,21 @@ final class StartupPromptTests: XCTestCase {
         XCTAssertNil(StartupPrompt.detect(in: host.terminal, agent: .claude))
     }
 
+    func testDetectsCodexTrustWithCommandCenterChoice() {
+        let host = terminal()
+        feed("""
+        Folder access
+        /tmp/project/.claude/worktrees/task
+        Note: You’re in a subdirectory of a Git project. Trusting will apply to the repository root:
+        /tmp/project
+        Trust this folder? Codex can read, edit, and run files here.
+        › 1. Trust and continue
+        """, to: host)
+        XCTAssertNil(StartupPrompt.detect(in: host.terminal, agent: .codex))
+        feed("\n  2. Back to Agent Command Center\nenter continue · esc back", to: host)
+        XCTAssertEqual(StartupPrompt.detect(in: host.terminal, agent: .codex), .folderTrust(.codex))
+    }
+
     func testIgnoresPartialAndClearedPrompts() {
         let host = terminal()
         feed("Trust this folder?", to: host)

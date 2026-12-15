@@ -33,7 +33,8 @@ enum StartupPrompt: Equatable {
         let asksForTrust = switch agent {
         case .codex:
             text.contains("Folder access") && text.contains("Trust this folder?")
-                && text.contains("1. Trust and continue") && text.contains("2. Quit")
+                && text.contains("1. Trust and continue")
+                && (text.contains("2. Quit") || text.contains("2. Back to Agent Command Center"))
         case .claude:
             text.contains("Accessing workspace:") && text.contains("Quick safety check:")
                 && text.contains("Yes, I trust this folder")
