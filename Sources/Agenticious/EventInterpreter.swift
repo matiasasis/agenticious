@@ -78,6 +78,12 @@ enum EventInterpreter {
 
     // MARK: - Hook events
 
+    // The finish tool can arrive before the agent writes its final reply.
+    static func shouldAutoFinalize(_ event: String, _ payload: [String: Any], in session: AgentSession) -> Bool {
+        (event == "Stop" || event == "codex-notify") && !isSubagent(payload) && !hasBackgroundWork(payload)
+            && session.canAutoFinalize
+    }
+
     private static func hasBackgroundWork(_ payload: [String: Any]) -> Bool {
         let tasks = payload["background_tasks"] as? [[String: Any]] ?? []
         let wakeups = payload["session_crons"] as? [[String: Any]] ?? []

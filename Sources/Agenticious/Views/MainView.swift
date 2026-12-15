@@ -305,17 +305,18 @@ struct SessionRow: View {
     @EnvironmentObject private var store: SessionStore
     @ObservedObject var session: AgentSession
     let isSelected: Bool
-    @AppStorage("sidebarShowBranches") private var showBranches = true
+    var preferences = TaskCardPreferences(.sidebar)
     @State private var isHovered = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: preferences.isCompact ? 4 : 7) {
             Button { store.selection = .session(session.id) } label: {
-                details.contentShape(Rectangle())
+                TaskCardContent(session: session, fields: preferences.fields, compact: preferences.isCompact, sidebar: true)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
-            if hasActions || branch != nil {
+            if preferences.fields[.actions], session.hasCardActions {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) {
                         branchButton.frame(idealWidth: 80, maxWidth: .infinity, alignment: .leading)
@@ -329,7 +330,8 @@ struct SessionRow: View {
                 }
             }
         }
-        .padding(10)
+        .padding(.horizontal, 10)
+        .padding(.vertical, preferences.isCompact ? 6 : 10)
         .background(session.presentedStatus.color.opacity(isSelected ? 0.22 : 0.1), in: RoundedRectangle(cornerRadius: 12))
         .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12)
@@ -342,7 +344,7 @@ struct SessionRow: View {
 
     @ViewBuilder
     private var branchButton: some View {
-        if let branch {
+        if preferences.fields[.branch], let branch = session.worktree {
             Button { store.selection = .session(session.id) } label: {
                 BranchLabel(worktree: branch, isRemoved: session.worktreeRemoved).truncationMode(.middle)
             }
@@ -372,51 +374,10 @@ struct SessionRow: View {
             .help("Keep history and clean up resources. Worktrees with uncommitted changes are preserved.")
         }
     }
+}
 
-    private var hasActions: Bool { session.showsResumeAction || session.isMarkedFinished || session.canMarkFinished }
-    private var branch: Worktree? { showBranches ? session.worktree : nil }
-
-    private var details: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            header
-            TaskHeading(type: session.displayedTaskType, task: session.task, size: .compact)
-            if !session.startupSteps.isEmpty {
-                StartupProgressView(steps: session.startupSteps, isCompact: true)
-            }
-            if !session.isOngoing, !session.chunks.isEmpty {
-                HStack(spacing: 8) {
-                    ChunkStrip(chunks: session.chunks, style: .compact, isRunning: session.isRunning)
-                    Text("\(session.completedChunks)/\(session.chunks.count)")
-                        .scaledFont(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
-                }
-            }
-            if let attention = session.presentedStatus.attention {
-                Text(attention.reason).scaledFont(.caption).foregroundStyle(.orange).lineLimit(2)
-            } else if let summary = session.launchFailureSummary {
-                Text(summary).scaledFont(.caption).foregroundStyle(.red).lineLimit(2)
-            }
-        }
-    }
-
-    private var header: some View {
-        let badge = AgentBadge(agent: session.agent, detail: session.modelSummary)
-        let status = HStack(spacing: 6) {
-            StatusDot(status: session.presentedStatus)
-            Text(session.presentedStatus.label).foregroundStyle(session.presentedStatus.color)
-        }.scaledFont(.system(size: 10, weight: .semibold))
-
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
-                badge.fixedSize()
-                Spacer(minLength: 4)
-                status.fixedSize()
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                badge
-                status
-            }
-        }
-    }
+private extension AgentSession {
+    var hasCardActions: Bool { showsResumeAction || isMarkedFinished || canMarkFinished }
 }
 
 struct SessionMenu: View {
@@ -459,7 +420,7 @@ private struct OverviewView: View {
     @Environment(\.textScale) private var textScale
 
     /// Cards widen with the text, so the provider badge and the status still fit on one line.
-    private var columns: [GridItem] { [GridItem(.adaptive(minimum: 320 * textScale), spacing: 16)] }
+    private var columns: [GridItem] { [GridItem(.adaptive(minimum: 320 * textScale), spacing: 16, alignment: .top)] }
 
     var body: some View {
         ScrollView {
@@ -499,96 +460,158 @@ private struct OverviewView: View {
 
 struct SessionCard: View {
     @ObservedObject var session: AgentSession
+    var preferences = TaskCardPreferences(.home)
     @State private var isHovered = false
 
-    private static let stepRows = 5
-    private let titleFont = ScaledFont.title3.weight(.semibold)
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: preferences.isCompact ? 12 : 18)
+        TaskCardContent(session: session, fields: preferences.fields, compact: preferences.isCompact, sidebar: false)
+            .padding(preferences.isCompact ? 10 : 20)
+            .background(session.presentedStatus.color.opacity(isHovered ? 0.16 : 0.1), in: shape)
+            .background(AgenticiousStyle.panel, in: shape)
+            .overlay(shape.stroke(session.presentedStatus.color.opacity(isHovered ? 0.8 : 0.45), lineWidth: 1))
+            .shadow(color: session.presentedStatus.color.opacity(isHovered ? 0.14 : 0), radius: 16)
+            .backgroundTask(session.backgroundTask, isCompact: preferences.isCompact)
+            .contentShape(shape)
+            .onHover { isHovered = $0 }
+            .help(session.task)
+    }
+}
+
+private struct TaskCardContent: View {
+    @ObservedObject var session: AgentSession
+    let fields: TaskCardFields
+    let compact: Bool
+    let sidebar: Bool
+
+    private var small: Bool { sidebar || compact }
+    private var spacing: CGFloat { compact ? 4 : sidebar ? 7 : 12 }
+    private var status: SessionStatus { session.presentedStatus }
+    private var model: String? { fields[.model] ? session.modelSummary : nil }
+    private var showsHeader: Bool { fields[.agent] || model != nil || fields[.status] }
+    private var showsCount: Bool { fields[.stepCount] && !session.chunks.isEmpty && !session.isOngoing }
+    private var showsProgress: Bool { fields[.progress] && (!small || !session.chunks.isEmpty) }
 
     var body: some View {
-        // Drawn over an invisible worst-case card, so every card has the same height and long content is cut, not grown.
-        sizingCard.hidden()
-            .overlay(alignment: .top) { content }
-            .padding(20)
-            .background(session.presentedStatus.color.opacity(isHovered ? 0.16 : 0.1), in: RoundedRectangle(cornerRadius: 18))
-            .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 18))
-            .overlay(
-                RoundedRectangle(cornerRadius: 18)
-                    .stroke(session.presentedStatus.color.opacity(isHovered ? 0.8 : 0.45), lineWidth: 1)
-            )
-            .shadow(color: session.presentedStatus.color.opacity(isHovered ? 0.14 : 0), radius: 16)
-            .backgroundTask(session.backgroundTask)
-            .contentShape(RoundedRectangle(cornerRadius: 18))
-            .onHover { isHovered = $0 }
+        VStack(alignment: .leading, spacing: spacing) {
+            if showsHeader { header }
+            heading
+            progress
+            if let attention = status.attention {
+                notice(attention.reason, symbol: attention.symbol, color: .orange)
+            } else if let summary = session.launchFailureSummary {
+                notice(summary, symbol: "exclamationmark.triangle.fill", color: .red)
+            }
+            if let tree = session.worktree { location(tree) }
+            if fields[.elapsed] || (!sidebar && showsCount) { footer }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var content: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 12) {
-                header
-                TaskHeading(type: session.displayedTaskType, task: session.task)
-                if !session.startupSteps.isEmpty {
-                    StartupProgressView(steps: session.startupSteps)
-                } else if !session.isOngoing, session.startupPrompt == nil {
-                    ChunkStrip(chunks: session.chunks, style: .compact, isRunning: session.isRunning)
-                    ChunkList(chunks: session.chunks, limit: Self.stepRows)
-                }
-                if let attention = session.presentedStatus.attention {
-                    Label(attention.reason, systemImage: attention.symbol)
-                        .scaledFont(.callout)
-                        .foregroundStyle(.orange)
-                        .lineLimit(2)
-                        .help(attention.reason)
-                } else if let summary = session.launchFailureSummary {
-                    Label(summary, systemImage: "exclamationmark.triangle.fill")
-                        .scaledFont(.callout)
-                        .foregroundStyle(.red)
-                        .lineLimit(2)
-                        .help(summary)
-                }
-            }
-            Spacer(minLength: 12)
-            VStack(alignment: .leading, spacing: 12) {
-                if let worktree = session.worktree { BranchLabel(worktree: worktree, isRemoved: session.worktreeRemoved) }
-                footer
-            }
-        }
-        .frame(maxHeight: .infinity)
-        .clipped()
-    }
-
-    private var sizingCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            header
-            HStack(alignment: .top, spacing: 10) {
-                TaskTypeIcon(type: session.displayedTaskType)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(" ").scaledFont(titleFont).lineLimit(2, reservesSpace: true)
-                    Text(" ").scaledFont(.callout).lineLimit(3, reservesSpace: true)
-                }.frame(maxWidth: .infinity, alignment: .leading)
-            }
-            ChunkStrip(chunks: [], style: .compact)
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(0..<Self.stepRows, id: \.self) { _ in Label(" ", systemImage: "circle").scaledFont(.callout) }
-            }
-            Label(" ", systemImage: "hand.raised.fill").scaledFont(.callout).lineLimit(2, reservesSpace: true)
-            Label(" ", systemImage: "arrow.triangle.branch").scaledFont(.caption)
-            footer
-        }
+    private var dot: some View {
+        StatusDot(status: status).accessibilityLabel(status.label)
     }
 
     private var header: some View {
-        HStack {
-            AgentBadge(agent: session.agent, detail: session.modelSummary)
-            Spacer()
-            StatusPill(status: session.presentedStatus)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) {
+                agentLabel.fixedSize()
+                Spacer(minLength: 0)
+                statusLabel.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                agentLabel
+                statusLabel
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var agentLabel: some View {
+        if fields[.agent] {
+            AgentBadge(agent: session.agent, detail: model)
+        } else if let model {
+            Text(model).scaledFont(.caption).foregroundStyle(.secondary).lineLimit(1)
+        }
+    }
+
+    @ViewBuilder
+    private var statusLabel: some View {
+        if !fields[.status] {
+            dot
+        } else if small {
+            HStack(spacing: 6) {
+                StatusDot(status: status)
+                Text(status.label).foregroundStyle(status.color)
+            }
+            .scaledFont(.system(size: 10, weight: .semibold))
+        } else {
+            StatusPill(status: status)
+        }
+    }
+
+    private var heading: some View {
+        HStack(spacing: 7) {
+            if !showsHeader { dot }
+            if fields[.preset] {
+                TaskHeading(type: session.displayedTaskType, task: session.task, size: small ? .compact : .regular)
+            } else {
+                Text(session.task)
+                    .scaledFont(small ? .system(size: 13, weight: .semibold) : .title3.weight(.semibold))
+                    .lineLimit(compact ? 1 : small ? 2 : 3)
+                    .multilineTextAlignment(.leading)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var progress: some View {
+        if !session.startupSteps.isEmpty {
+            if fields[.startup] { StartupProgressView(steps: session.startupSteps, isCompact: small) }
+        } else if !session.isOngoing, session.startupPrompt == nil {
+            if showsProgress || (sidebar && showsCount) {
+                HStack(spacing: 8) {
+                    if showsProgress {
+                        ChunkStrip(chunks: session.chunks, style: .compact, isRunning: session.isRunning)
+                    }
+                    if sidebar && showsCount {
+                        Text("\(session.completedChunks)/\(session.chunks.count)")
+                            .scaledFont(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            if fields[.steps], !session.chunks.isEmpty {
+                ChunkList(chunks: session.chunks, limit: compact ? 2 : 5)
+            }
+        }
+    }
+
+    private func notice(_ text: String, symbol: String, color: Color) -> some View {
+        Label(text, systemImage: symbol)
+            .scaledFont(small ? .caption : .callout)
+            .foregroundStyle(color)
+            .lineLimit(2)
+            .help(text)
+    }
+
+    @ViewBuilder
+    private func location(_ tree: Worktree) -> some View {
+        if fields[.worktree] {
+            Label(URL(fileURLWithPath: tree.path).lastPathComponent, systemImage: "folder")
+                .scaledFont(.caption).foregroundStyle(.secondary)
+                .strikethrough(session.worktreeRemoved)
+                .lineLimit(1).truncationMode(.middle).help(tree.path)
+        }
+        if fields[.branch], !(sidebar && fields[.actions] && session.hasCardActions) {
+            BranchLabel(worktree: tree, isRemoved: session.worktreeRemoved).truncationMode(.middle)
         }
     }
 
     private var footer: some View {
         HStack {
-            Text(session.startedAt, style: .relative)
+            if fields[.elapsed] { Text(session.startedAt, style: .relative) }
             Spacer()
-            if !session.chunks.isEmpty { Text("\(session.completedChunks)/\(session.chunks.count) steps") }
+            if !sidebar && showsCount { Text("\(session.completedChunks)/\(session.chunks.count) steps") }
         }
         .scaledFont(.caption)
         .foregroundStyle(.secondary)

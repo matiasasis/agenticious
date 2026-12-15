@@ -50,6 +50,7 @@ struct TaskSettingsView: View {
                                 .foregroundStyle(.secondary).lineLimit(3).scaledFrame(minHeight: 40, alignment: .topLeading)
                             HStack {
                                 Text(preset.isOngoing ? "Ongoing" : "Task").fontWeight(.semibold)
+                                if preset.shouldAutoFinalize { Text("· Auto-finalize") }
                                 if !preset.skillPaths.isEmpty {
                                     Text("·  \(preset.skillPaths.count) attached skills")
                                 }
@@ -244,6 +245,13 @@ private struct PresetEditorSheet: View {
                            detail: "Talk through an idea, try a prototype or refine a feature together. After each reply, the agent waits for your next message. You decide when to end the session.")
             }
             .fixedSize(horizontal: false, vertical: true)
+            if !draft.isOngoing {
+                Toggle("Auto-finalize", isOn: $draft.shouldAutoFinalize)
+                    .toggleStyle(.switch)
+                Text("Move completed tasks to History after the final reply. Cleanup runs automatically and may remove the worktree. Leave this off to ask follow-up questions first.")
+                    .scaledFont(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 

@@ -326,10 +326,11 @@ final class HookConnectionTests: XCTestCase {
         var session: AgentSession { sessions[0] }
 
         /// Agents are saved oldest first, and all run.
-        init(agents: Int = 1) throws {
+        init(agents: Int = 1, taskType: TaskType? = nil) throws {
             let folder = folder, url = folder.appendingPathComponent("test.sqlite")
             let saved = (0..<agents).map {
-                AgentSession(task: "Tidy the build", agent: .claude, project: .none, directory: folder, startedAt: Date(timeIntervalSince1970: Double($0 + 1)))
+                AgentSession(task: "Tidy the build", agent: .claude, project: .none, directory: folder,
+                             startedAt: Date(timeIntervalSince1970: Double($0 + 1)), taskType: taskType)
             }
             let database = try SessionDatabase(url: url)
             try saved.forEach { try database.save($0) }
@@ -356,6 +357,49 @@ final class HookConnectionTests: XCTestCase {
         func post(_ event: String, _ payload: [String: Any]) async throws -> HookClient {
             try await eventually("the socket") { UnixSocket.answers(store.socketPath) }
             return try HookClient(socket: store.socketPath, path: "/hook/\(session.id.uuidString)/\(event)", payload: payload)
+        }
+    }
+
+    @MainActor
+    func testAutoFinalizeArchivesOnlyAfterTheFinalReplyAndRunsCleanup() async throws {
+        let bench = try Bench(taskType: TaskType(template: TaskTemplate(name: "Tidy", autoFinalize: true)))
+        defer { bench.close() }
+        let session = bench.session
+        session.addCleanup(CleanupTask(command: "touch cleaned", title: "Record cleanup", isApproved: true))
+        _ = try await bench.post("mcp", ["tool": "finish", "args": ["summary": "All tidy"]])
+        try await eventually("the agent's summary") { session.status == .done("All tidy") }
+        XCTAssertFalse(session.isArchiving)
+        let stop = try await bench.post("Stop", ["background_tasks": [["id": "pending"]]])
+        try await eventually("the background wait") { stop.response != nil }
+        XCTAssertFalse(session.isArchiving)
+        XCTAssertFalse(session.isMarkedFinished)
+
+        _ = try await bench.post("Stop", [:])
+        try await eventually("automatic archive") { session.isMarkedFinished }
+        XCTAssertEqual(session.status, .done("All tidy"))
+        XCTAssertTrue(bench.store.visibleSessions.isEmpty)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: bench.folder.appendingPathComponent("cleaned").path))
+    }
+
+    @MainActor
+    func testCodexAutoFinalizeRequiresADoneTask() {
+        for mode in [SessionMode.task, .ongoing] {
+            for enabled in [true, false] {
+                let preset = TaskTemplate(name: "Test", sessionMode: mode, autoFinalize: enabled)
+                let session = AgentSession(task: "Review", agent: .codex, project: .none,
+                                           directory: FileManager.default.temporaryDirectory, taskType: TaskType(template: preset))
+                for status in [SessionStatus.working, .needsYou("Continue?"), .ended("Cancelled"), .exited(1)] {
+                    session.status = status
+                    XCTAssertFalse(EventInterpreter.shouldAutoFinalize("codex-notify", [:], in: session))
+                }
+                session.status = .working
+                session.chunks = [Chunk(id: 1, title: "Review", status: .done)]
+                EventInterpreter.apply("codex-notify", [:], to: session)
+                XCTAssertEqual(EventInterpreter.shouldAutoFinalize("codex-notify", [:], in: session), enabled && mode == .task)
+                XCTAssertFalse(EventInterpreter.shouldAutoFinalize("Stop", ["agent_id": "child"], in: session))
+                session.isComposingFollowUp = true
+                XCTAssertFalse(EventInterpreter.shouldAutoFinalize("codex-notify", [:], in: session))
+            }
         }
     }
 

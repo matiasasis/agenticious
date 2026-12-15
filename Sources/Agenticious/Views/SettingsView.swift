@@ -192,7 +192,9 @@ private struct AgentPreferencesView: View {
 }
 
 private struct AppearancePreferencesView: View {
-    @AppStorage("sidebarShowBranches") private var showBranches = true
+    @State private var location = TaskCardPreferences.Location.sidebar
+    private var sidebar = TaskCardPreferences(.sidebar)
+    private var home = TaskCardPreferences(.home)
     @AppStorage(TextScale.key) private var storedTextScale = 1.0
     @Environment(\.textScale) private var textScale
 
@@ -210,9 +212,77 @@ private struct AppearancePreferencesView: View {
             })
             Text("Scales all text in Agenticious, the terminal included. ⌘+ and ⌘− change it too; ⌘0 puts it back.")
                 .scaledFont(.caption).foregroundStyle(.secondary)
-            Divider()
-            Toggle("Show branch names in the agent sidebar", isOn: $showBranches)
         }
+        PreferencesPanel {
+            HStack {
+                Text("Task cards").scaledFont(.headline)
+                Spacer()
+                Picker("Customize cards in", selection: $location) {
+                    Text("Sidebar").tag(TaskCardPreferences.Location.sidebar)
+                    Text("Home").tag(TaskCardPreferences.Location.home)
+                }
+                .pickerStyle(.segmented).labelsHidden()
+            }
+            let cards = location == .sidebar ? sidebar : home
+            HStack {
+                Text("Card size")
+                Spacer()
+                Picker("Card size", selection: cards.$isCompact) {
+                    Text("Regular").tag(false)
+                    Text("Compact").tag(true)
+                }
+                .pickerStyle(.segmented).labelsHidden()
+            }
+            Text("Each size remembers its own details. The task, status dot and requests for your attention always stay visible.")
+                .scaledFont(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            cardFields(cards.selection)
+            Divider()
+            Text("Preview").scaledFont(.headline)
+            Group {
+                if location == .sidebar {
+                    SessionRow(session: Self.example, isSelected: false).frame(maxWidth: 276 * textScale)
+                } else {
+                    SessionCard(session: Self.example).frame(maxWidth: 340 * textScale)
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private static let example: AgentSession = {
+        let session = AgentSession(task: "Add a search box", agent: .codex, project: .none,
+                                   directory: URL(fileURLWithPath: "/example"),
+                                   startedAt: Date().addingTimeInterval(-180),
+                                   worktree: Worktree(repositoryRoot: "/example", path: "/example/search", branch: "feature/search"),
+                                   effort: "high", taskType: TaskType(template: .custom))
+        session.status = .working
+        session.isRunning = true
+        session.chunks = [Chunk(id: 1, title: "Search by title", status: .done),
+                          Chunk(id: 2, title: "Show results", status: .inProgress),
+                          Chunk(id: 3, title: "Test search", status: .pending)]
+        return session
+    }()
+
+    private func cardFields(_ fields: Binding<TaskCardFields>) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 195 * textScale), alignment: .leading)], spacing: 14) {
+            Toggle("Agent", isOn: fields[.agent])
+            Toggle("Model and effort", isOn: fields[.model])
+            Toggle("Status text", isOn: fields[.status])
+            Toggle("Preset name and icon", isOn: fields[.preset])
+            Toggle("Startup activity", isOn: fields[.startup])
+            Toggle("Progress bar", isOn: fields[.progress])
+            Toggle("Step count", isOn: fields[.stepCount])
+            Toggle("Step list", isOn: fields[.steps])
+            Toggle("Branch name", isOn: fields[.branch])
+            Toggle("Worktree folder", isOn: fields[.worktree])
+            Toggle("Elapsed time", isOn: fields[.elapsed])
+            if location == .sidebar {
+                Toggle("Action buttons", isOn: fields[.actions])
+            }
+        }
+        .toggleStyle(.checkbox)
     }
 }
 

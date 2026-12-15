@@ -244,6 +244,11 @@ final class AgentSession: ObservableObject, Identifiable {
         return false
     }
 
+    var canAutoFinalize: Bool {
+        taskType?.autoFinalize == true && !isOngoing && canMarkFinished
+            && pendingPermissions.isEmpty && pendingQuestion == nil && !isAwaitingPermission && terminalMenus.isEmpty
+    }
+
     var canContinue: Bool {
         guard canMarkFinished, !isOngoing, hasWorkingDirectory else { return false }
         if isRunning { return hasReplyTarget && !isAwaitingPermission }

@@ -581,6 +581,10 @@ private struct TaskTemplatePicker: View {
                     Label("Ongoing", systemImage: "infinity")
                         .scaledFont(.callout.weight(.semibold)).foregroundStyle(AgenticiousStyle.violet)
                         .help("The agent waits for your next message until you end the session.")
+                } else if selection.shouldAutoFinalize {
+                    Label("Auto-finalize", systemImage: "archivebox")
+                        .scaledFont(.callout.weight(.semibold)).foregroundStyle(AgenticiousStyle.violet)
+                        .help("When done, this task moves to History and runs cleanup automatically.")
                 }
                 Text(selection.summary)
                     .scaledFont(.callout).foregroundStyle(.secondary)
