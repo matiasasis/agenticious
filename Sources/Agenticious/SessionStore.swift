@@ -104,6 +104,9 @@ final class SessionStore: ObservableObject {
         return app.keyWindow?.firstResponder === terminal
     }
 
+    /// Off for a store built in a test, which must never write the CLIs' own config files.
+    private let recordsFolderTrust: Bool
+
     /// Only the app registers shortcuts and watches keys: a store built in a test reads the same presets file.
     /// A test may also name its own port, 0 for any free one. A test's database folder also holds its socket.
     init(databaseURL: URL? = nil, registersHotkeys: Bool = false, port: UInt16? = nil, presets: TaskPresetStore? = nil) {
@@ -114,6 +117,7 @@ final class SessionStore: ObservableObject {
         // A test's own folder wins over an inherited AGENTICIOUS_SOCKET, so tests run inside an agent never touch the app's.
         socketPath = databaseURL == nil ? ProcessInfo.processInfo.environment["AGENTICIOUS_SOCKET"] ?? EventEndpoint.socketPath(in: support)
             : EventEndpoint.socketPath(in: support)
+        recordsFolderTrust = databaseURL == nil
         favorites = (UserDefaults.standard.stringArray(forKey: Self.favoritesKey) ?? []).map(Project.init(path:))
         promptHistory = PromptHistory { [presets = self.presets] in presets.loadError == nil ? Set(presets.presets.map(\.id)) : nil }
         openDatabase(url: databaseURL)
@@ -504,7 +508,13 @@ final class SessionStore: ObservableObject {
         return scratch
     }
 
+    private func recordFolderTrust(for session: AgentSession) {
+        guard recordsFolderTrust, FolderTrust.isOn, let folder = FolderTrust.folder(for: session) else { return }
+        FolderTrust.record(folder, for: session.agent)
+    }
+
     private func attachTerminal(to session: AgentSession, running spec: LaunchSpec, resuming: Bool) {
+        recordFolderTrust(for: session)
         let terminal = AgentTerminalView(frame: NSRect(x: 0, y: 0, width: 900, height: 500))
         // Before the process exists, so the CLI starts on the grid it will keep.
         terminal.setFontSize(NSFont.systemFontSize * TextScale.clamped(UserDefaults.standard.double(forKey: TextScale.key)))

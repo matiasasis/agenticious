@@ -45,6 +45,18 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 
 See [all releases](https://github.com/matiasasis/agenticious/releases) for downloads, checksums and earlier changes.
 
+## Unreleased on main
+
+These changes are in the [source](https://github.com/matiasasis/agenticious/compare/v1.7.0...main) and are absent from the 1.7.0 download.
+
+- **Workspaces you add are trusted.** Agents start straight away instead of stopping to ask whether you trust
+  the folder. Add workspace says so, and **Settings → Preferences → General → Trust the workspaces you add
+  (recommended)** turns it off. See [folder trust](#folder-trust).
+- **Pasted images no longer stop Claude Code at start-up.** In 1.7.0, a new Claude Code could stop a new agent at
+  "Adding a new directory" for its images folder, showing **Starting** until you answered in the terminal.
+- **A folder question shows as Needs you.** If Claude Code still asks about a folder, the agent says so instead of
+  sitting at **Starting**.
+
 ## Features
 
 - **Your agents, your pick**: a welcome guide on first launch finds which of `claude` and `codex` your login shell can
@@ -161,7 +173,7 @@ kept aside as `agenticious.sqlite.damaged-<date>` and replaced.
 
 The built-in instructions are in `Sources/Agenticious/ChunkingPrompt.swift`. Claude receives them through `--append-system-prompt`. Agenticious prepends them to the task for Codex.
 
-Nothing in your global config changes. Per-session Claude settings and MCP config are written to
+Apart from [folder trust](#folder-trust) (unreleased on main), nothing in your global config changes. Per-session Claude settings and MCP config are written to
 `~/Library/Application Support/Agenticious/sessions/<id>/` and passed with `--settings` / `--mcp-config`. Codex uses `-c` overrides.
 Note: those Codex overrides replace your own `notify` setting for sessions started from Agenticious, and the Claude
 settings replace your own `statusLine` there (it shows the model and both limits instead).
@@ -181,6 +193,19 @@ you and never switches to another copy of the CLI on its own.
 
 A start-up file that leaves the cursor after text ending in a colon, question mark or bracket and then works quietly for
 a while can show as **Needs you** until it moves on.
+
+### Folder trust
+
+Unreleased on main. Claude Code and Codex ask whether you trust a folder the first time they work in it. Adding a
+workspace to Agenticious already says you trust it, so with **Trust the workspaces you add (recommended)** on in
+**Settings → Preferences → General**, Agenticious answers Yes for you before an agent starts there. It records the
+answer where the agent keeps its own: `projects.<folder>.hasTrustDialogAccepted` in `~/.claude.json` for Claude Code,
+and a `[projects."<folder>"]` table with `trust_level = "trusted"` in `~/.codex/config.toml` for Codex. An agent in a
+worktree trusts its repository's main folder, which covers every worktree in it. Agenticious never changes a Codex
+folder you already answered, trusted or not, and doesn't touch **No project** agents' scratch folder.
+
+Turn the setting off to answer each folder's question yourself. Whenever Claude Code or Codex asks about a folder, the
+agent shows **Needs you**; open its terminal to answer.
 
 ## Layout
 
@@ -388,7 +413,7 @@ Open **Settings** for **Task presets**, **Shortcuts**, **Skills**, **Preferences
 The sidebar stays visible. Choose **Back to queue** to return to the overview. The macOS menu bar
 shows an “A” with a spark and a count when agents need your attention.
 
-In **Preferences**, use **General** for worktree defaults and Summon window placement, **Coding agents**
+In **Preferences**, use **General** for worktree defaults, [workspace trust](#folder-trust) (unreleased on main) and Summon window placement, **Coding agents**
 to choose providers, and **Appearance** for text size and task cards. **Notifications** controls alerts. **Background refresh** sets how often the app checks
 provider connections, usage limits and new models while active.
 
@@ -476,7 +501,8 @@ takes priority. Model and thinking effort are remembered separately for each pro
 - `NOTES.md`: where agents keep what they learned. It's plain text; you can read and edit it too.
 - `.agenticious/history.md`: Agenticious adds a line for each task finished in the workspace, with the agent's summary. It only adds to this file where it is already there, so other folders are never written to.
 
-A new folder isn't a git repository, so agents there work in the folder itself (no worktree). The first agent in it asks once whether to trust the folder; open its terminal to answer.
+A new folder isn't a git repository, so agents there work in the folder itself (no worktree). The first agent in it asks once whether to trust the folder; open its terminal to answer. On main, agents don't ask
+while [Trust the workspaces you add](#folder-trust) is on.
 
 ### Model selection
 

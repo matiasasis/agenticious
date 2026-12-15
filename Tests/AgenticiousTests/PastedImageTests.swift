@@ -145,8 +145,12 @@ final class PastedImageTests: XCTestCase {
         let images = try AgentLauncher.sessionDirectory(for: session.id, supportDirectory: directory).appendingPathComponent("images")
         for resuming in [false, true] {
             let spec = try launcher.spec(for: session, resuming: resuming)
-            XCTAssertTrue(spec.arguments[1].contains(#"--add-dir "$AD_IMAGES""#))
-            XCTAssertTrue(spec.environment.contains("AD_IMAGES=" + images.path))
+            // `--add-dir` would stop at Claude's "Adding a new directory" trust question.
+            XCTAssertFalse(spec.arguments[1].contains("--add-dir"))
+            let settings = try XCTUnwrap(spec.environment.first { $0.hasPrefix("AD_SETTINGS=") }?.dropFirst("AD_SETTINGS=".count))
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: String(settings)))) as? [String: Any])
+            let permissions = try XCTUnwrap(json["permissions"] as? [String: Any])
+            XCTAssertEqual(permissions["additionalDirectories"] as? [String], [images.path])
             XCTAssertTrue(FileManager.default.fileExists(atPath: images.path))
         }
     }

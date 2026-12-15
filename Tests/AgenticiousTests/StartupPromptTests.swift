@@ -101,8 +101,25 @@ final class StartupPromptTests: XCTestCase {
         XCTAssertEqual(StartupPrompt.detect(in: host.terminal, agent: .claude), .folderTrust(.claude))
     }
 
+    func testDetectsClaudeAddingANewDirectory() {
+        let host = terminal()
+        feed("""
+        Adding a new directory:
+        /tmp/agenticious-sessions/images
+        This session hasn't worked here before. Is this a directory you created or one you trust?
+        Claude Code'll be able to read, edit, and execute files here.
+        Security guide
+        ❯ No, exit
+          Yes, add it
+        enter to confirm · esc to exit
+        """, to: host)
+        XCTAssertEqual(StartupPrompt.detect(in: host.terminal, agent: .claude), .folderTrust(.claude))
+        XCTAssertNil(StartupPrompt.detect(in: host.terminal, agent: .codex))
+    }
+
     func testDoesNotMistakeOtherClaudePromptsForFolderTrust() {
         for text in ["Accessing workspace:\nQuick safety check:", "Yes, I trust this folder\nNo, exit",
+                     "This session hasn't worked here before.\nYes, add it",
                      "Managed settings require approval\nYes, I trust these settings\nNo, exit Claude Code"] {
             let host = terminal()
             feed(text, to: host)

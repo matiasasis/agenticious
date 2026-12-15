@@ -144,6 +144,7 @@ private struct PreferencesView: View {
 
 private struct GeneralPreferencesView: View {
     @AppStorage("useWorktree") private var useWorktree = true
+    @AppStorage(FolderTrust.defaultsKey) private var trustsWorkspaces = true
     @AppStorage(SummonPosition.defaultsKey) private var summonPosition = SummonPosition.mainDisplay
     @Environment(\.textScale) private var textScale
 
@@ -151,6 +152,10 @@ private struct GeneralPreferencesView: View {
         PreferencesPanel {
             Toggle("Give each new agent its own worktree (recommended)", isOn: $useWorktree)
             Text("A worktree is a private copy of your project for one agent, so agents working at the same time don't overwrite each other's changes. It applies to projects that use Git, and you can turn it off for a single task when you start it.")
+                .scaledFont(.caption).foregroundStyle(.secondary)
+            Divider()
+            Toggle("Trust the workspaces you add (recommended)", isOn: $trustsWorkspaces)
+            Text("Agents start straight away instead of stopping to ask whether you trust the folder. Agenticious answers Yes for you in Claude Code's and Codex's own settings. Turn this off to answer that question yourself the first time an agent works in a folder.")
                 .scaledFont(.caption).foregroundStyle(.secondary)
             Divider()
             PreferencesMenuRow(title: "Summon window opens", picker: Picker("Summon window opens", selection: $summonPosition) {
