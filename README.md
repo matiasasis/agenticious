@@ -484,6 +484,9 @@ reveals the agent’s actions. Use **Follow latest** to keep new entries in view
 can be expanded, errors open automatically and command blocks include copy controls and working folders.
 Web and email links open in their usual apps. File links reveal the selected file in Finder.
 
+On main (unreleased), questions above the reply box are larger. In ongoing sessions, **Conversation**
+shows the question from the agent’s log above your answer even when tool calls are hidden.
+
 Use the [reply box](#replies-and-attachments) for messages and files. Choose **Terminal** or
 **Respond in terminal** for startup prompts, Codex approvals and raw output. Switching tabs keeps
 the agent running.

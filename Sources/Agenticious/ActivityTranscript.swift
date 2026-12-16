@@ -7,6 +7,7 @@ struct ActivityEntry: Identifiable, Equatable {
     let kind: Kind
     var title: String
     var body: String
+    var inReplyTo: String?
     var output = ""
     var directory: String?
     var file: String?
@@ -201,18 +202,35 @@ enum ActivityTranscript {
                       onContextUsage: (ContextUsage) -> Void = { _ in }) -> [ActivityEntry] {
         var entries: [ActivityEntry] = []
         var positions: [String: Int] = [:]
+        var question: (id: String, text: String)?
         func append(_ entry: ActivityEntry) {
             if let index = positions[entry.id] {
                 var replacement = entry
+                replacement.inReplyTo = entries[index].inReplyTo
                 if entry.kind == .tool, !entries[index].output.isEmpty {
                     replacement.output = entries[index].output
                     replacement.state = entries[index].state
                 }
                 entries[index] = replacement
-            } else { positions[entry.id] = entries.count; entries.append(entry) }
+                return
+            }
+            var entry = entry
+            if entry.kind == .userMessage {
+                entry.inReplyTo = question?.text
+                question = nil
+            }
+            positions[entry.id] = entries.count
+            entries.append(entry)
+        }
+        func appendTool(id: String, name: String, input: [String: Any], directory: String?) {
+            if chatPrompt != nil, positions[id] == nil, let reason = humanQuestion(name: name, input: input) {
+                question = (id, bounded(reason))
+            }
+            append(tool(id: id, name: name, input: input, directory: directory))
         }
         func complete(_ id: String, output: String, failed: Bool?) {
             guard let index = positions[id] else { return }
+            if failed == true, question?.id == id { question = nil }
             entries[index].output = bounded(output)
             entries[index].state = failed.map { $0 ? .failed : .completed } ?? .unknown
         }
@@ -234,7 +252,8 @@ enum ActivityTranscript {
                         append(ActivityEntry(id: id, kind: .message, title: "Claude", body: bounded(block["text"] as? String ?? "")))
                     case "tool_use":
                         guard let id = block["id"] as? String else { continue }
-                        append(tool(id: id, name: block["name"] as? String ?? "Tool", input: block["input"] as? [String: Any] ?? [:], directory: object["cwd"] as? String))
+                        appendTool(id: id, name: block["name"] as? String ?? "Tool",
+                                   input: block["input"] as? [String: Any] ?? [:], directory: object["cwd"] as? String)
                     case "tool_result":
                         complete(block["tool_use_id"] as? String ?? "", output: text(block["content"]), failed: block["is_error"] as? Bool ?? false)
                     default: break
@@ -258,7 +277,7 @@ enum ActivityTranscript {
                     let arguments = item["arguments"] as? String ?? ""
                     var input = json(arguments) ?? [:]
                     if let custom = item["input"] as? String { input["input"] = custom }
-                    append(tool(id: id, name: item["name"] as? String ?? "Tool", input: input, directory: nil))
+                    appendTool(id: id, name: item["name"] as? String ?? "Tool", input: input, directory: nil)
                 case "function_call_output", "custom_tool_call_output":
                     let output = text(item["output"])
                     let parsed = json(output)
@@ -270,6 +289,23 @@ enum ActivityTranscript {
             }
         }
         return entries
+    }
+
+    private static func humanQuestion(name: String, input: [String: Any]) -> String? {
+        let reason: String?
+        if name == "mcp__agenticious__need_human" || name == "need_human" {
+            reason = input["reason"] as? String
+        } else {
+            // Codex can log the wrapper script instead of a standalone MCP call.
+            guard name == "exec", let script = input["input"] as? String,
+                  script.contains("mcp__agenticious__need_human"),
+                  let match = script.firstMatch(of: #/(?m)^[\w \t=(.]*\bawait\s+tools\.mcp__agenticious__need_human\(\s*(\{[\s\S]*?\})\s*\)/#),
+                  let arguments = try? JSONSerialization.jsonObject(with: Data(match.1.utf8), options: .json5Allowed) as? [String: Any]
+            else { return nil }
+            reason = arguments["reason"] as? String
+        }
+        guard let text = reason?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        return text
     }
 
     private static func userMessage(id: String, content: Any?, chatPrompt: String?) -> ActivityEntry? {
