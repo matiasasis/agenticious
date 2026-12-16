@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ReplyComposer: View {
+    @Environment(\.statusPalette) private var palette
     @EnvironmentObject private var store: SessionStore
     @ObservedObject var session: AgentSession
 
@@ -13,7 +14,7 @@ struct ReplyComposer: View {
         VStack(alignment: .leading, spacing: 6) {
             if let attention = session.presentedStatus.attention {
                 Label(attention.reason, systemImage: attention.symbol)
-                    .scaledFont(.caption.weight(.semibold)).foregroundStyle(.orange).lineLimit(3)
+                    .scaledFont(.caption.weight(.semibold)).foregroundStyle(palette.foreground(session.statusKind)).lineLimit(3)
             }
             VStack(spacing: 0) {
                 SnippetEditor(text: $draft.text, placeholder: placeholder, font: .systemFont(ofSize: 14),

@@ -4,6 +4,7 @@ import SwiftUI
 /// Why an agent isn't running its CLI yet: the login shell waits for an answer, or the CLI ended before it started.
 /// The app never answers for the human; the terminal is where they type.
 struct StartupProblemCard: View {
+    @Environment(\.statusPalette) private var palette
     @EnvironmentObject private var store: SessionStore
     @ObservedObject var session: AgentSession
     let openTerminal: () -> Void
@@ -13,7 +14,7 @@ struct StartupProblemCard: View {
     }
 
     var body: some View {
-        let color: Color = session.status.launchFailure == nil ? .orange : .red
+        let color = palette.color(session.statusKind)
         VStack(alignment: .leading, spacing: 14) {
             if let failure = session.status.launchFailure {
                 notStarted(failure)
@@ -29,7 +30,8 @@ struct StartupProblemCard: View {
 
     @ViewBuilder
     private func waiting(_ wait: ShellWait, reason: String) -> some View {
-        Label("Waiting for your shell start-up", systemImage: "hand.raised.fill").scaledFont(.headline).foregroundStyle(.orange)
+        Label("Waiting for your shell start-up", systemImage: "hand.raised.fill")
+            .scaledFont(.headline).foregroundStyle(palette.foreground(session.statusKind))
         Text(reason).scaledFont(.callout).fixedSize(horizontal: false, vertical: true)
         if !wait.text.isEmpty { terminalText(wait.text) }
         if let program = wait.program {
@@ -45,7 +47,7 @@ struct StartupProblemCard: View {
     private func notStarted(_ failure: LaunchFailure) -> some View {
         let diagnosis = failure.diagnosis(for: session.agent)
         Label("\(session.agent.displayName) didn't start · \(failure.codeDescription)", systemImage: "exclamationmark.triangle.fill")
-            .scaledFont(.headline).foregroundStyle(.red)
+            .scaledFont(.headline).foregroundStyle(palette.foreground(session.statusKind))
         if !failure.output.isEmpty { terminalText(failure.output.joined(separator: "\n")) }
         if let diagnosis {
             Text(diagnosis.cause).scaledFont(.callout).fixedSize(horizontal: false, vertical: true)
