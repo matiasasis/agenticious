@@ -4,6 +4,38 @@ import XCTest
 
 @MainActor
 final class UsageBarLayoutTests: XCTestCase {
+    func testSettingsOpensFromWideAndNarrowControlRoomBars() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = SessionStore(databaseURL: folder.appendingPathComponent("test.sqlite"), port: 0)
+        let quota = CodexModelQuota(id: "gpt-6-astra", available: true, availableAt: nil)
+        store.usage.recordCodexModelQuotas(CodexModelQuotaReading(quotas: [quota], checkedAt: Date()))
+
+        for width: CGFloat in [1100, 330] {
+            store.selection = .history
+            let bar = ControlRoomBar().frame(width: width)
+                .environment(\.textScale, 1.5)
+                .environment(\.accessibilityEnabled, true)
+                .agenticiousEnvironment(store)
+            let host = NSHostingView(rootView: bar)
+            let window = NSWindow(contentRect: CGRect(origin: .zero, size: host.fittingSize),
+                                  styleMask: .borderless, backing: .buffered, defer: false)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+
+            let controls = host.accessibilityChildren() as? [AnyObject] ?? []
+            let providers = try XCTUnwrap(controls.first { $0.accessibilityLabel?() == "Providers" })
+            let gear = try XCTUnwrap(controls.first { $0.accessibilityLabel?() == "Settings" })
+            let frame = try XCTUnwrap(gear.accessibilityFrame?())
+            let providersFrame = try XCTUnwrap(providers.accessibilityFrame?())
+            XCTAssertLessThanOrEqual(providersFrame.maxX, frame.minX)
+            XCTAssertGreaterThan(frame.width, 0)
+            XCTAssertTrue(host.accessibilityFrame().contains(frame))
+            XCTAssertEqual(gear.accessibilityPerformPress?(), true)
+            XCTAssertEqual(store.selection, .settings)
+        }
+    }
+
     /// Codex's model quota takes two lines; Claude's badge still matches its height, side by side.
     func testProviderBadgesShareOneHeight() throws {
         defer { UserDefaults.standard.removeObject(forKey: "claudeRateLimits") }

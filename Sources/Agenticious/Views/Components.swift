@@ -508,17 +508,26 @@ private struct PullRequestFlowLayout: Layout {
 }
 
 struct ControlRoomBar: View {
+    @EnvironmentObject private var store: SessionStore
+
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            content(showsTitle: true)
-            content(showsTitle: false)
-            content(showsTitle: false, stacksUsage: true)
-            // Nothing above fits (large text in a narrow window, a Codex model with its own limits): the usage
-            // scrolls, so the Providers button stays inside the window.
-            HStack(spacing: 12) {
+        HStack(spacing: 12) {
+            ViewThatFits(in: .horizontal) {
+                content(showsTitle: true)
+                content(showsTitle: false)
+                content(showsTitle: false, stacksUsage: true)
                 ScrollView(.horizontal) { UsageBar(isStacked: true) }.scrollIndicators(.never)
-                providersButton
             }
+            HStack(spacing: 10) {
+                ProviderStatusButton()
+                Button { store.selection = .settings } label: {
+                    Label("Settings", systemImage: "gearshape").foregroundStyle(AgenticiousStyle.violet)
+                }
+                .help("Settings (⌘,)")
+            }
+            .buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
+            .labelStyle(.iconOnly)
+            .fixedSize()
         }
         .padding(.horizontal, 18).padding(.vertical, 12)
         .background(AgenticiousStyle.ink)
@@ -533,12 +542,7 @@ struct ControlRoomBar: View {
             }
             Spacer(minLength: showsTitle ? 8 : 0)
             UsageBar(isStacked: stacksUsage)
-            providersButton
         }
-    }
-
-    private var providersButton: some View {
-        ProviderStatusButton().buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true)).labelStyle(.iconOnly)
     }
 }
 
