@@ -42,7 +42,7 @@
             ><a class="text-link" href="#install">How to install ↗</a>
           </div>
           <p class="caption">
-            Version 1.10.0 · Free · Apple silicon · macOS 14+
+            Version 1.11.0 · Free · Apple silicon · macOS 14+
           </p>
           <p class="signing">
             This build is not notarized. macOS may ask you to approve the first launch.
@@ -205,15 +205,18 @@
           <span class="feature-number">11 / CLEANUP</span>
           <h2>Review cleanup commands.</h2>
           <p>
-            Review commands before approval. They run outside the agent’s sandbox. Defer individual
-            commands or choose <strong>Approve all</strong> in Cleanup to return to your previous page.
-            The orange fill and count track archived commands as they run. Retry or discard failures.
+            Review every command before choosing <strong>Approve and run</strong> across workspaces.
+            Commands run outside the agent’s sandbox. Archived commands and retries run in the
+            background. Other commands wait until their agents finish.
           </p>
           <p>
-            <strong>Unreleased</strong> — <strong>Approve all</strong> is now <strong>Approve and run</strong>.
-            Commands for active agents wait until those agents finish.
-            A spinner shows when cleanup is running. Ask an agent
-            to explain changes in a retained worktree or schedule checks for unfinished work in
+            A spinner shows when cleanup is running. The orange fill and count track progress.
+            Cleanup identifies stopped Docker containers and checks whether temporary Git worktrees
+            are already gone. The controls stay visible as you scroll.
+          </p>
+          <p>
+            If Git keeps a worktree with changes, choose <strong>Investigate…</strong> to inspect it.
+            You can also schedule checks for unfinished work in
             <a href="https://github.com/matiasasis/agenticious#work-to-review">Background refresh</a>.
           </p>
           <a href="https://github.com/matiasasis/agenticious#cleanup-tasks">Check retries and missing worktrees ↗</a>
@@ -329,10 +332,6 @@
           <a href="https://github.com/matiasasis/agenticious/releases"
             >Release notes &amp; checksums ↗</a
           >
-          <br />
-          <strong>Unreleased</strong> — <a href="https://github.com/matiasasis/agenticious#cleanup-tasks">Cleanup</a>
-          keeps navigation visible as you scroll, identifies stopped Docker containers
-          and checks whether temporary Git worktrees are already gone.
         </p>
       </section>
     </main>

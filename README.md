@@ -30,15 +30,16 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 4. Open the agent’s card. Follow a task in **Activity** or an ongoing session in **Conversation**.
    When the agent is ready, [send a reply](#replies-and-attachments) or open **Terminal** to answer a startup prompt.
 
-## What's new in 1.10.0
+## What's new in 1.11.0
 
-- **Approve cleanup across workspaces.** Review the commands in **Cleanup** and choose **Approve all**
-  to return to the previous page. Archived commands run in the background, including retries.
-  Other agents’ commands run when they finish.
-- **Track progress in the sidebar.** The orange fill shrinks as the count drops to zero. The button
-  disappears when the list is clear. Failed commands stay available to retry or discard.
-- **Retry after a worktree is gone.** Cleanup warns you and runs each retry in an empty temporary
-  folder. Commands that need the original files can still fail.
+- **Find unfinished work.** Use [Work to review](#work-to-review) in Background refresh to check idle Git
+  worktrees for changed files and local commits. Checks are manual by default. If cleanup leaves a
+  worktree behind, choose **Investigate…** to inspect it or ask an agent what to keep.
+- **Follow cleanup as it runs.** A spinner shows when cleanup is active. **Back** and
+  **Approve and run** stay visible as you scroll. Review every command before approving across workspaces.
+- **Resolve stuck retries.** [Cleanup](#cleanup-tasks) identifies stopped Docker containers and
+  checks whether certain older worktree cleanup commands have already finished.
+- **Preview pasted images.** Screenshots in Task input and replies now line up with the message text.
 
 See [all releases](https://github.com/matiasasis/agenticious/releases) for downloads, checksums and earlier changes.
 
@@ -50,7 +51,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 | Reuse a workflow | [Task presets](#task-presets-and-skills) · [Skills](#skills) · [Shortcuts](#shortcuts) · [Stream Deck](#stream-deck) |
 | Run agents in parallel | [Worktrees](#worktrees) · [Folder trust](#folder-trust) · [Subagents](#subagents) |
 | Follow progress and respond | [Activity and terminal](#activity-and-terminal) · [Replies and attachments](#replies-and-attachments) · [Permission requests](#permission-requests) · [Pull request links](#pull-request-links) |
-| Find, resume or finish work | [Queue and History](#navigation-and-menu-bar) · [Archiving](#archiving) · [Cleanup](#cleanup-tasks) · [Ended tasks](#ended-tasks) |
+| Find, resume or finish work | [Queue and History](#navigation-and-menu-bar) · [Archiving](#archiving) · [Cleanup](#cleanup-tasks) · [Work to review](#work-to-review) · [Ended tasks](#ended-tasks) |
 | Customize the app | [Cards and status colors](#settings-and-the-menu-bar) · [Text size](#text-size) · [Notifications](#notifications-and-sounds) |
 | Check connections and usage | [Coding agents](#coding-agents-and-the-welcome-guide) · [Providers](#provider-diagnostics) · [Usage and refresh intervals](#usage-and-background-refresh) |
 | Fix a startup issue or update | [Startup problems](#when-an-agent-doesnt-start) · [Updates](#updates) |
@@ -70,7 +71,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
   To archive the task, choose **Mark as finished** on the right of its sidebar card.
 - **[Replies and attachments](#replies-and-attachments)** let you send screenshots, attach files and check context usage.
 - **[Cleanup tasks](#cleanup-tasks)** let you review commands when you finish a task or approve them together in the sidebar.
-- **Unreleased** — [Work to review](#work-to-review) finds changes in idle Git worktrees. Ask an agent what’s worth keeping after cleanup or run an optional project check.
+- **[Work to review](#work-to-review)** finds changes in idle Git worktrees. Ask an agent what’s worth keeping after cleanup or run an optional project check.
 - **Software updates**: check Agenticious, Claude Code, Codex and Oh My Zsh in Settings → Updates. The globe shows how many updates are available.
   Install an Agenticious update once no agent is working.
 - **The real terminal** is one click away. Each agent runs in an embedded terminal (SwiftTerm) that keeps running when you close its window.
@@ -432,7 +433,7 @@ is in front. **Use recommended for all** restores six hours for provider connect
 usage limits and one hour for new models. An overdue check runs when you return. Provider connections
 can also be set to **Only when I press Refresh**. [Automatic update checks](#updates) have a separate schedule.
 
-**Unreleased** — [Work to review](#work-to-review) adds an optional check for changes in Git worktrees.
+[Work to review](#work-to-review) adds an optional check for changes in Git worktrees.
 **Use recommended for all** returns it to manual checks.
 
 ### Notifications and sounds
@@ -659,14 +660,13 @@ Select it to see them by workspace and task. **Approve** schedules a command for
 For an archived task, **Approve & run** or **Retry** runs just that item. **Discard** forgets it without
 running it. Resolving the last item releases a clean, unshared worktree.
 
-Review every command before choosing **Approve all**. You return to the previous page
+Review every command before choosing **Approve and run** across workspaces. You return to the previous page
 while archived commands run in the background, including retries. Other agents’ commands wait until
 they finish. The orange fill and count show how many items remain in this batch. At zero, the button
 disappears unless a command failed or more items need review. Busy sessions and commands added
 after approval stay out of the batch. Choose **Back** to leave Cleanup without approving anything.
 
-**Unreleased** — **Approve all** is now **Approve and run**. It stays visible alongside **Back**
-as you scroll or discard items in a long list.
+**Back** and **Approve and run** stay visible as you scroll or discard items in a long list.
 A spinner beside **Cleanup** appears during cleanup and disappears when the work finishes.
 If Git keeps a worktree with changes, choose **Investigate…** to [review the work](#work-to-review).
 
@@ -678,11 +678,11 @@ If Docker says a container is stopped, the command inside it couldn’t run. Sta
 container in Docker, wait for the service to be ready, then review the command and choose
 **Retry**. A stopped container can still hold a database you meant to remove.
 
-**Unreleased** — For a simple `docker exec <container> …` command, Cleanup names the stopped
+For a simple `docker exec <container> …` command, Cleanup names the stopped
 container beside the command. If that’s the only problem when you retry from Cleanup, the item
 stays pending without another dialog. Agenticious doesn’t start the container for you.
 
-**Unreleased** — For older commands that loop over temporary worktrees in `scratchpad/wt`
+For older commands that loop over temporary worktrees in `scratchpad/wt`
 and then run `git worktree prune`, **Retry** and **Approve and run** can check whether cleanup is
 already complete. When the original worktree is gone, Agenticious checks the folder and the
 original repository’s worktree list. If both are clear, the item disappears without running
@@ -711,7 +711,7 @@ commands again, so make them safe to repeat.
 
 ### Work to review
 
-**Unreleased** — When Git refuses to remove a worktree with changed or untracked files,
+When Git refuses to remove a worktree with changed or untracked files,
 Agenticious keeps the folder. Choose **Investigate…** in the warning to see the branch,
 folder and counts. **Show in Finder** lets you look through the files yourself.
 
@@ -774,7 +774,17 @@ plugin links on the [download page](https://matiasasis.github.io/agenticious/) a
 ## Earlier releases
 
 <details>
-<summary>Highlights from 1.1.0 through 1.9.0</summary>
+<summary>Highlights from 1.1.0 through 1.10.0</summary>
+
+### What's new in 1.10.0
+
+- **Approve cleanup across workspaces.** Review the commands in **Cleanup** and choose **Approve all**
+  to return to the previous page. Archived commands run in the background, including retries.
+  Other agents’ commands run when they finish.
+- **Track progress in the sidebar.** The orange fill shrinks as the count drops to zero. The button
+  disappears when the list is clear. Failed commands stay available to retry or discard.
+- **Retry after a worktree is gone.** Cleanup warns you and runs each retry in an empty temporary
+  folder. Commands that need the original files can still fail.
 
 ### What's new in 1.9.0
 
