@@ -231,6 +231,7 @@ final class SessionStore: ObservableObject {
         prepareArchive(session)
         Task {
             let result = await performArchive(session, approved: approved, includeWorkspace: includeWorkspace)
+            if selection == .cleanup, let retryOnly, result.onlyWarningIsStoppedContainer(for: retryOnly) { return }
             if !result.warnings.isEmpty {
                 alert = AppMessage(result.processesStopped ? "Archived, but some things were left behind" : "Couldn't archive the agent",
                                    details: result.warnings)

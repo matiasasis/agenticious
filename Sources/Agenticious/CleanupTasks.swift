@@ -10,6 +10,19 @@ struct CleanupTask: Codable, Equatable, Identifiable {
 
     var failure: String?
 
+    var failureMessage: String? {
+        guard let failure else { return nil }
+        return stoppedContainerMessage(for: failure) ?? failure
+    }
+
+    func stoppedContainerMessage(for reason: String) -> String? {
+        // Older retries saved the missing-worktree explanation ahead of the Docker error.
+        let error = #/(?:Original worktree removed\. Retried in an empty folder\. )?exit [0-9]+: Error response from daemon: [Cc]ontainer [a-zA-Z0-9_.-]+ is not running\.?/#
+        guard reason.wholeMatch(of: error) != nil,
+              let exec = command.wholeMatch(of: #/docker[ \t]+exec[ \t]+([a-zA-Z0-9][a-zA-Z0-9_.-]*)[ \t]+[a-zA-Z0-9_./:= \t-]+/#) else { return nil }
+        return "Docker container “\(exec.1)” was stopped. Start it in Docker and wait for it to be ready before retrying."
+    }
+
     // Shell paths can differ byte-for-byte even when Swift considers their Unicode strings equal.
     var id: Data { Data(command.utf8) }
 

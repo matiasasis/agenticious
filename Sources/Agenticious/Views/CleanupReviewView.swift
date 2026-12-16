@@ -236,7 +236,7 @@ struct CleanupCommand: View {
                 .foregroundStyle(AgenticiousStyle.lime)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
-            if let failure = task.failure {
+            if let failure = task.failureMessage {
                 Text(verbatim: failure).scaledFont(.caption).foregroundStyle(AgenticiousStyle.coral)
             }
         }

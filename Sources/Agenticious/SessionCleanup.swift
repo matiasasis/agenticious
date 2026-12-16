@@ -8,6 +8,20 @@ struct CleanupResult {
     var completedCleanup: [CleanupTask.ID] = []
     var failures: [CleanupTask.ID: String] = [:]
     var warnings: [String] = []
+
+    mutating func recordFailure(_ reason: String, for task: CleanupTask) {
+        failures[task.id] = reason
+        if let message = task.stoppedContainerMessage(for: reason) {
+            warnings.append("Cleanup task “\(task.title)” is pending. \(message)")
+        } else {
+            warnings.append("Cleanup task “\(task.title)” failed (\(reason)). It runs again on retry.")
+        }
+    }
+
+    func onlyWarningIsStoppedContainer(for task: CleanupTask) -> Bool {
+        guard warnings.count == 1, let reason = failures[task.id] else { return false }
+        return task.stoppedContainerMessage(for: reason) != nil
+    }
 }
 
 enum SessionCleanup {
@@ -35,8 +49,7 @@ enum SessionCleanup {
             switch outcome {
             case .succeeded: result.completedCleanup.append(task.id)
             case let .failed(reason):
-                result.failures[task.id] = reason
-                result.warnings.append("Cleanup task “\(task.title)” failed (\(reason)). It runs again on retry.")
+                result.recordFailure(reason, for: task)
             }
         }
         if let worktree, !retryRemovedWorktree, !awaitingApproval, result.failures.isEmpty {
