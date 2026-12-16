@@ -32,6 +32,27 @@ final class TaskCardPreferencesTests: XCTestCase {
     }
 
     @MainActor
+    func testAgentShowsAsBadgeTextOrNothingAndSavedChoicesKeepTheirBadge() throws {
+        let domain = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
+        defer { defaults.removePersistentDomain(forName: domain) }
+        defaults.set(TaskCardFields([.agent, .model]).rawValue, forKey: "taskCards.home.regular")
+        let home = TaskCardPreferences(.home, defaults: defaults)
+        XCTAssertEqual(home.fields.agentStyle, .badge)
+        home.selection.wrappedValue.agentStyle = .text
+        XCTAssertTrue(home.fields[.agent])
+
+        let restored = TaskCardPreferences(.home, defaults: defaults)
+        XCTAssertEqual(restored.fields.agentStyle, .text)
+        restored.selection.wrappedValue.agentStyle = .hidden
+        XCTAssertEqual(restored.fields, [.model])
+        restored.selection.wrappedValue.agentStyle = .badge
+        XCTAssertEqual(restored.fields, [.agent, .model])
+        restored.isCompact = true
+        XCTAssertEqual(restored.fields.agentStyle, .hidden)
+    }
+
+    @MainActor
     func testExistingCardUpdatesAsPreferencesAndSessionChange() throws {
         let domain = UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
@@ -89,6 +110,11 @@ final class TaskCardPreferencesTests: XCTestCase {
                 preferences.selection.wrappedValue = field
                 XCTAssertGreaterThan(height(), minimal, "Field \(field) in \(location)")
             }
+            preferences.selection.wrappedValue = .agent
+            let badge = height()
+            preferences.selection.wrappedValue.agentStyle = .text
+            XCTAssertGreaterThan(height(), minimal, "Agent as text in \(location)")
+            XCTAssertLessThan(height(), badge, "Agent as text in \(location)")
             preferences.selection.wrappedValue = []
             session.status = .needsYou("Continue?")
             XCTAssertGreaterThan(height(), minimal)

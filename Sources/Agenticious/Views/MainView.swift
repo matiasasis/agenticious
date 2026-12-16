@@ -526,12 +526,18 @@ private struct TaskCardContent: View {
         }
     }
 
+    private var agentText: String? {
+        let agent = fields.agentStyle == .text ? session.agent.displayName : nil
+        let parts = [agent, model].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     @ViewBuilder
     private var agentLabel: some View {
-        if fields[.agent] {
+        if fields.agentStyle == .badge {
             AgentBadge(agent: session.agent, detail: model)
-        } else if let model {
-            Text(model).scaledFont(.caption).foregroundStyle(.secondary).lineLimit(1)
+        } else if let agentText {
+            Text(agentText).scaledFont(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
     }
 

@@ -15,6 +15,30 @@ struct TaskCardFields: OptionSet, Hashable {
     static let elapsed = Self(rawValue: 1 << 9)
     static let actions = Self(rawValue: 1 << 10)
     static let startup = Self(rawValue: 1 << 11)
+    /// Only read with `.agent`: the agent's name as text instead of its badge.
+    static let agentAsText = Self(rawValue: 1 << 12)
+
+    enum AgentStyle: String, CaseIterable, Identifiable {
+        case badge, text, hidden
+
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .badge: "Badge with logo"
+            case .text: "Plain text"
+            case .hidden: "Hidden"
+            }
+        }
+    }
+
+    var agentStyle: AgentStyle {
+        get { !contains(.agent) ? .hidden : contains(.agentAsText) ? .text : .badge }
+        set {
+            self[.agent] = newValue != .hidden
+            self[.agentAsText] = newValue == .text
+        }
+    }
 
     subscript(field: Self) -> Bool {
         get { contains(field) }

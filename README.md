@@ -61,6 +61,9 @@ These changes are in the [source](https://github.com/matiasasis/agenticious/comp
   by itself once no agent is working. **Install now…** keeps the previous behavior and restarts right away.
   A sidebar card shows the download, and a downloaded update offers **When agents finish** even with
   **Restart to update once no agent is working** off. In 1.7.0, **Update…** always restarts right away.
+- **Show the agent on a card as plain text.** In **Settings → Preferences → Appearance**, **Agent** now offers
+  **Badge with logo**, **Plain text** or **Hidden**. The card details are a list with a switch or a menu
+  for each one, and in a wide window the preview sits beside it. In 1.7.0, the agent is a badge you can show or hide.
 
 ## Features
 
@@ -431,6 +434,10 @@ In **Appearance → Task cards**, select **Sidebar** or **Home**. Choose **Regul
 and preview the result. Each size and location remembers its own settings. For example, keep the
 step count, hide the progress bar or show the worktree folder beside the branch. Questions and
 errors stay visible. If you hide sidebar actions, open the agent to use them.
+
+[On main](#unreleased-on-main), the details are a list. Most have a switch. **Agent** has a menu:
+**Badge with logo** shows the agent as today, **Plain text** shows its name without the logo or the
+rounded background, and **Hidden** leaves it off the card. Cards you already customized keep their badge.
 
 ### Archiving
 
