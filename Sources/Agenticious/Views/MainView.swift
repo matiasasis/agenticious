@@ -552,13 +552,11 @@ private struct TaskCardContent: View {
         if !fields[.status] {
             dot
         } else if small {
-            HStack(spacing: 6) {
-                StatusDot(status: status)
-                Text(status.label).foregroundStyle(palette.foreground(status))
-            }
-            .scaledFont(.system(size: 10, weight: .semibold))
+            StatusLabel(status: status, showsWorkingDots: true)
+                .foregroundStyle(palette.foreground(status))
+                .scaledFont(.system(size: 10, weight: .semibold))
         } else {
-            StatusPill(status: status)
+            StatusPill(status: status, showsWorkingDots: true)
         }
     }
 

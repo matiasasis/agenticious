@@ -12,6 +12,22 @@ final class SessionRowLayoutTests: XCTestCase {
         }
     }
 
+    func testWorkingDotsAppearOneAtATimeAndRepeat() {
+        let frames = [0, 0.5, 1, 1.5, 2].map(WorkingDots.dots(after:))
+        XCTAssertEqual(frames, ["", ".", "..", "...", ""])
+    }
+
+    func testOnlyWorkingCardsReserveSpaceForThreeDots() {
+        func width(_ status: StatusKind, card: Bool) -> CGFloat {
+            let label = StatusLabel(status: status, showsWorkingDots: card)
+            return NSHostingView(rootView: label).fittingSize.width
+        }
+
+        let dots = NSHostingView(rootView: Text(verbatim: "...")).fittingSize.width
+        XCTAssertEqual(width(.working, card: true), width(.working, card: false) + dots, accuracy: 1)
+        XCTAssertEqual(width(.waiting, card: true), width(.waiting, card: false))
+    }
+
     func testDoneCardKeepsItsActionsAtOppositeEdges() throws {
         for width: CGFloat in [260, 390] {
             let row = layout(status: .done(nil), width: width)

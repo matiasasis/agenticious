@@ -439,6 +439,8 @@ errors stay visible. If you hide sidebar actions, open the agent to use them.
 On main (unreleased), **Agent** has three choices. **Badge with logo** keeps the 1.8.0 badge,
 **Plain text** shows the name alone and **Hidden** leaves it off the card. Existing choices are preserved.
 The preview sits beside the list of details in wide windows and below it in narrow ones.
+On Home and sidebar cards, three dots appear one at a time after **Working**. With Reduce Motion
+turned on in macOS, all three dots stay visible.
 
 ### Archiving
 

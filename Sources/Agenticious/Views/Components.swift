@@ -57,16 +57,55 @@ struct BranchLabel: View {
 struct StatusPill: View {
     @Environment(\.statusPalette) private var palette
     let status: StatusKind
+    var showsWorkingDots = false
+
+    var body: some View {
+        StatusLabel(status: status, showsWorkingDots: showsWorkingDots)
+            .scaledFont(.caption.weight(.semibold))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(palette.color(status).opacity(0.15), in: Capsule())
+    }
+}
+
+struct StatusLabel: View {
+    let status: StatusKind
+    let showsWorkingDots: Bool
 
     var body: some View {
         HStack(spacing: 6) {
             StatusDot(status: status)
-            Text(status.label)
+            HStack(spacing: 0) {
+                Text(status.label)
+                if showsWorkingDots && status == .working {
+                    WorkingDots().accessibilityHidden(true)
+                }
+            }
         }
-        .scaledFont(.caption.weight(.semibold))
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
-        .background(palette.color(status).opacity(0.15), in: Capsule())
+    }
+}
+
+struct WorkingDots: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var start = Date()
+    private static let interval: TimeInterval = 0.5
+
+    var body: some View {
+        let dots = Text(verbatim: "...")
+        if reduceMotion {
+            dots
+        } else {
+            dots.hidden().overlay(alignment: .leading) {
+                TimelineView(.periodic(from: start, by: Self.interval)) { context in
+                    Text(verbatim: Self.dots(after: context.date.timeIntervalSince(start)))
+                }
+            }
+        }
+    }
+
+    static func dots(after elapsed: TimeInterval) -> String {
+        let tick = Int(max(0, elapsed) / interval)
+        return String(repeating: ".", count: tick % 4)
     }
 }
 
