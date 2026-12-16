@@ -26,17 +26,17 @@ See [Cleanup tasks](README.md#cleanup-tasks) for how to remove or retry a comman
 Review pending commands from **Cleanup** or when finishing. Trusting a workspace
 does not authorize the agent’s cleanup commands. You can defer them and review them after archiving.
 
-**Approve all** (**Approve and run** in unreleased builds) includes retries across workspaces.
+**Approve and run** includes retries across workspaces.
 Check every command first.
 For a removed worktree, Cleanup uses an empty temporary folder. Commands still have access to your
 Mac, including files outside that folder.
 
-**Unreleased** — For recognized cleanup loops over temporary Git worktrees, a retry after the
+For recognized cleanup loops over temporary Git worktrees, a retry after the
 original worktree is removed checks the target folder and reads the repository’s worktree list.
 This check neither removes files nor prunes Git registrations. It clears the item only when
 both checks confirm the targets are gone.
 
-**Unreleased** — [Work to review](README.md#work-to-review) runs local Git checks across known
+[Work to review](README.md#work-to-review) runs local Git checks across known
 projects and their registered worktrees. Enable scheduled checks only for trusted repositories.
 **Investigate…** opens the findings. **Start investigation** runs your selected provider in that
 folder, where it can read files, including untracked ones, and send content to its service.
