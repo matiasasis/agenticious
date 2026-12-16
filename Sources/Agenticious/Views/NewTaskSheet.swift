@@ -35,6 +35,8 @@ struct NewTaskSheet: View {
     @State private var draft = MessageDraft()
     @State private var taskReplacements = PassthroughSubject<String, Never>()
     @State private var launchError: String?
+    /// The window is still there for a moment after starting; a second Return must not start the agent again.
+    @State private var hasStarted = false
     @State private var pasteMonitor: Any?
     @State private var catalog: [AgentKind: ModelMenu]
     @State private var showingAllVersions = false
@@ -228,7 +230,7 @@ struct NewTaskSheet: View {
 
     /// Task input takes whatever room the sheet has left below its fields, so there's no empty band at the bottom.
     /// It gives the room back when something else needs it (an image, a longer task, a larger text size).
-    /// Grown from the box's real height, which long text can push past its minimum.
+    /// Grown from the text area's real height, which long text can push past its minimum.
     private func growTaskInput() {
         let spare = visibleHeight - contentHeight
         guard visibleHeight > 0, taskInputHeight > 0, abs(spare) > 1 else { return }
@@ -510,9 +512,9 @@ struct NewTaskSheet: View {
     }
 
     private func start() {
-        guard canStart else { return }
+        guard canStart, !hasStarted else { return }
         do {
-            let prompt = try TaskPrompt(template: template, input: draft.text, notes: "", skillPaths: skillPaths, fileList: draft.fileList)
+            let prompt = try TaskPrompt(template: template, draft: draft, skillPaths: skillPaths)
             try store.launch(
                 task: prompt.title,
                 prompt: prompt.instructions,
@@ -527,6 +529,7 @@ struct NewTaskSheet: View {
             )
             presets.recordUse(of: template)
             history.record(draft.text, for: template.id, in: project)
+            hasStarted = true
             close()
         } catch {
             launchError = error.localizedDescription
@@ -687,13 +690,7 @@ private struct DropdownList<Rows: View>: View {
                 rows()
             }
             .padding(8)
-            .background {
-                GeometryReader { proxy in
-                    Color.clear
-                        .onAppear { contentHeight = proxy.size.height }
-                        .onChange(of: proxy.size.height) { _, height in contentHeight = height }
-                }
-            }
+            .onHeightChange { contentHeight = $0 }
         }
         .scrollBounceBehavior(.basedOnSize)
         .frame(width: width, height: min(contentHeight ?? maxHeight, maxHeight))

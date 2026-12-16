@@ -17,7 +17,7 @@ struct SummonWindowHost {
 /// Shows the floating Summon window over the app in front, and gives the keyboard back when it closes.
 @MainActor
 final class SummonPanelController {
-    /// The app the window took activation from for the folder picker; nil while it has borrowed nothing, so an
+    /// The app the window took activation from for a file or folder picker; nil while it has borrowed nothing, so an
     /// activation the user made (⌘Tab, a click on the main window) is left alone when the window closes.
     fileprivate static var borrowedFrom: NSRunningApplication?
 
@@ -82,7 +82,7 @@ final class SummonPanelController {
         // Usually the app in front never stopped being active, and has the keyboard again once the window is gone.
         // Not `NSApp.isActive`: that is also true while the window merely has the keyboard.
         guard NSRunningApplication.current.isActive, let borrowedFrom, !borrowedFrom.isTerminated else { return panel.orderOut(nil) }
-        // The folder picker made Agenticious active. Ordering the key window out now would make the main window key
+        // A file or folder picker made Agenticious active. Ordering the key window out now would make the main window key
         // and bring it forward, so hand activation back first and order out once it has gone.
         panel.alphaValue = 0
         let resigned = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in
@@ -106,7 +106,7 @@ final class SummonPanelController {
 }
 
 extension NSApplication {
-    /// The folder picker is an ordinary window: opened from the floating Summon window while another app is in
+    /// A file or folder picker is an ordinary window: opened from the floating Summon window while another app is in
     /// front, it would sit behind that app with no keyboard. Activating without `.activateAllWindows` brings only
     /// the key and main windows forward, and the Summon window is both, so the main window stays behind.
     func activateForChildWindow() {

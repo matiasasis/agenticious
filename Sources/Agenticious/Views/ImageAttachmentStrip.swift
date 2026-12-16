@@ -2,7 +2,7 @@ import SwiftUI
 
 struct ImageAttachmentStrip: View {
     @Binding var images: [PastedImage]
-    var thumbnailSize: CGFloat = 88
+    let thumbnailSize: CGFloat
 
     var body: some View {
         ScrollView(.horizontal) {

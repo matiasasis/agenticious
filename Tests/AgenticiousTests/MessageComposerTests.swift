@@ -18,14 +18,15 @@ final class MessageComposerTests: XCTestCase {
         let preset = TaskTemplate(name: "Review", titlePattern: "Review {{input}}", prompt: "Inspect {{input}}")
         let draft = MessageDraft()
         draft.text = "the login page"
-        XCTAssertEqual(try TaskPrompt(template: preset, input: draft.text, notes: "", skillPaths: [], fileList: draft.fileList).instructions,
-                       "Inspect the login page")
+        XCTAssertEqual(try TaskPrompt(template: preset, draft: draft, skillPaths: []).instructions, "Inspect the login page")
 
         draft.attach([file])
-        let prompt = try TaskPrompt(template: preset, input: draft.text, notes: "", skillPaths: [], fileList: draft.fileList)
+        let prompt = try TaskPrompt(template: preset, draft: draft, skillPaths: [])
 
         XCTAssertEqual(prompt.title, "Review the login page")
         XCTAssertEqual(prompt.instructions, "Inspect the login page\n\nAttached files (open these local paths):\n- \"/tmp/Login error.png\"")
+        draft.text = " "
+        XCTAssertThrowsError(try TaskPrompt(template: preset, draft: draft, skillPaths: []), "Files alone don't start an agent")
     }
 
     /// The box as Summon's Task input sets it up: taller than a reply, and Return starts the agent.

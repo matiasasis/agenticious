@@ -26,7 +26,7 @@ final class SummonPanel: NSPanel {
     }
 
     override var canBecomeKey: Bool { true }
-    /// The folder picker and the skills sheet need Agenticious active, and activating brings its key and main
+    /// The file and folder pickers and the skills sheet need Agenticious active, and activating brings its key and main
     /// windows forward. Being both keeps the real main window where it was.
     override var canBecomeMain: Bool { true }
 

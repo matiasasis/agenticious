@@ -4,7 +4,11 @@ struct TaskPrompt {
     let title: String
     let instructions: String
 
-    /// `fileList` names the files attached in Task input. It stays out of the title, which comes from what was typed.
+    /// What Task input holds. Attached files are listed for the agent and stay out of the title.
+    init(template: TaskTemplate, draft: MessageDraft, skillPaths: [String]) throws {
+        try self.init(template: template, input: draft.text, notes: "", skillPaths: skillPaths, fileList: draft.fileList)
+    }
+
     init(template: TaskTemplate, input: String, notes: String, skillPaths: [String], fileList: String? = nil) throws {
         let input = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !input.isEmpty else { throw ConfigurationError("Add the task input before starting.") }
