@@ -3,7 +3,7 @@
 Run Claude Code and Codex side by side on your Mac. Give each agent a task or keep a conversation
 open for follow-ups. The dashboard shows progress, questions and requests for approval.
 
-[Download](#download) · [First steps](#first-steps) · [Replies and attachments](#replies-and-attachments) ·
+[Download](#download) · [First steps](#first-steps) · [Features](#features) · [Replies and attachments](#replies-and-attachments) ·
 [Presets and skills](#task-presets-and-skills) · [Updates](#updates) · [Release notes](https://github.com/matiasasis/agenticious/releases)
 
 ## Download
@@ -43,6 +43,17 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 See [all releases](https://github.com/matiasasis/agenticious/releases) for downloads, checksums and earlier changes.
 
 ## Features
+
+| I want to… | Start here |
+| --- | --- |
+| Start a task or a conversation | [Summon and workspaces](#summon-and-workspaces) · [Model selection](#model-selection) · [Ongoing sessions](#ongoing-sessions) |
+| Reuse a workflow | [Task presets](#task-presets-and-skills) · [Skills](#skills) · [Shortcuts](#shortcuts) · [Stream Deck](#stream-deck) |
+| Run agents in parallel | [Worktrees](#worktrees) · [Folder trust](#folder-trust) · [Subagents](#subagents) |
+| Follow progress and respond | [Activity and terminal](#activity-and-terminal) · [Replies and attachments](#replies-and-attachments) · [Permission requests](#permission-requests) · [Pull request links](#pull-request-links) |
+| Find, resume or finish work | [Queue and History](#navigation-and-menu-bar) · [Archiving](#archiving) · [Cleanup](#cleanup-tasks) · [Ended tasks](#ended-tasks) |
+| Customize the app | [Cards and status colors](#settings-and-the-menu-bar) · [Text size](#text-size) · [Notifications](#notifications-and-sounds) |
+| Check connections and usage | [Coding agents](#coding-agents-and-the-welcome-guide) · [Providers](#provider-diagnostics) · [Usage and refresh intervals](#usage-and-background-refresh) |
+| Fix a startup issue or update | [Startup problems](#when-an-agent-doesnt-start) · [Updates](#updates) |
 
 - **Your agents, your pick**: a welcome guide on first launch finds which of `claude` and `codex` your login shell can
   run. Agenticious then offers, checks and tracks usage only for the agents you use.
@@ -93,7 +104,10 @@ works. Send it when the agent is ready.
 | Attach one or more local files, including images | Click **+**, select files and choose **Attach**. The agent receives their paths on your Mac. |
 | Remove an attachment | Click **×** on the preview or file name before sending. |
 | Check context usage | Hover over the ring beside Send for the percentage used. **?** means no reading is available. |
-| Send a message or start a new line | Press **Return** to send or **Shift + Return** for a new line. |
+| Send a message or start a new line | Press **Return** or **⌘Return** to send. Use **Shift + Return** for a new line. |
+| Include code | Type three backticks on an empty line. Agenticious inserts the closing line. Optionally type a language name, then press **Shift + Return** and paste your code. |
+
+The same code shortcut works in Summon’s **Task input**. Plain **Return** submits even inside a code block.
 
 Each session keeps its own draft and attachments when you switch agents or answer a card.
 Agenticious saves pasted images in the session folder when you send them and removes those copies
@@ -117,6 +131,16 @@ Notifications open the relevant agent; sounds and notifications can be toggled s
 settings from the bare executable are imported on first bundled launch.
 
 See [Building](CONTRIBUTING.md#building) for the development requirements and test commands.
+
+To launch a task directly from a fresh app process, supply `--task`. From a local build, try the following command.
+
+```sh
+.build/Agenticious.app/Contents/MacOS/Agenticious --task "Explain the test suite" --agent codex --dir "$PWD"
+```
+
+This starts the agent immediately. Supplying a directory adds it to favorites and runs the agent
+in that folder without creating a worktree. Omit `--dir` for **No project** or `--agent` for Claude Code.
+Use `--model` and `--effort` to override the provider defaults.
 
 For UI inspection, combine `--snapshot-dir /tmp/agenticious-shots` with a screen option such as
 `--settings`, `--skills`, `--preferences`, `--updates`, `--providers`, `--onboarding`, `--add-workspace [create]`,
@@ -162,9 +186,9 @@ kept aside as `agenticious.sqlite.damaged-<date>` and replaced.
 
 The built-in instructions are in `Sources/Agenticious/ChunkingPrompt.swift`. Claude receives them through `--append-system-prompt`. Agenticious prepends them to the task for Codex.
 
-Apart from [folder trust](#folder-trust), nothing in your global config changes. Per-session Claude settings and MCP config are written to
+Agent launch uses per-session settings apart from [folder trust](#folder-trust). Claude settings and MCP config are written to
 `~/Library/Application Support/Agenticious/sessions/<id>/` and passed with `--settings` / `--mcp-config`. Codex uses `-c` overrides.
-Note: those Codex overrides replace your own `notify` setting for sessions started from Agenticious, and the Claude
+The Codex overrides replace your own `notify` setting for sessions started from Agenticious, and the Claude
 settings replace your own `statusLine` there (it shows the model and both limits instead).
 
 ### When an agent doesn't start
@@ -236,8 +260,9 @@ same checkout. Agenticious creates `<repo>/.claude/worktrees/<task-slug>` on a n
 from the current `HEAD`. It adds that folder to `.git/info/exclude` (local only, nothing committed), so it stays
 out of `git status`. Because the folder sits inside the repo, Claude doesn't ask to trust each new worktree.
 
-**Delete worktree** (right-click the agent) is enabled once the agent has exited. Git refuses if the worktree has
-uncommitted changes, and the branch is always kept.
+Right-click an agent and choose **Delete worktree** once it has stopped, background work has finished
+and its [cleanup list](#cleanup-tasks) is clear. Git keeps the branch and refuses to remove a worktree
+with uncommitted changes. Deleting the folder prevents resuming the agent there.
 
 ## Task presets and skills
 
@@ -248,6 +273,15 @@ own installed skills, and the project's, when they fit the task. **How presets w
 
 Click the gear beside **Providers** in the top bar or press `⌘,` to open **Settings**.
 Choose **Task presets** to create, edit or delete presets.
+
+- Start with **Custom task**, **Implement**, **Review PR**, **Resolve & merge**, **Fix CI**,
+  **Ask for review** or **Technical discovery**. For a conversation, try
+  [Chat, Iterate or Prototype](#ongoing-sessions). Check the prompt before starting a preset that posts feedback or merges work.
+- Choose **New preset** or **Edit preset**. Pick an icon and session mode, set the card title and prompt,
+  then expand **Preview the full prompt** to check a sample before choosing **Save preset**.
+  If you omit `{{input}}` from the prompt, Agenticious appends your input.
+- Under **Order in the Summon sheet**, **Most used** puts Custom task first and sorts the others by use.
+  Choose **As arranged** to drag cards into your own order. Stream Deck follows that saved order.
 
 Each preset has a name, description, session mode, title, prompt, and optional skills. Use `{{input}}` in the title
 or prompt for the task's input. Every task uses one required text area for the request and context.
@@ -295,9 +329,10 @@ and must be unique.
 
 Press the keys in any app while Agenticious is running. The floating Summon window opens with your choices.
 You can change them before starting. Press another shortcut to switch the setup while keeping the text and
-images in the window. Choose **Start agent** or **Start session** (⌘Return) to launch the agent.
+images in the window. Choose **Start agent** or **Start session**, press **Return** in Task input or use **⌘Return**.
 Choose **Cancel** or press Esc to close the window. When working in another app, the agent starts in the background. From Agenticious, the main window turns to the new agent.
-**Settings → Preferences → General → Summon window opens** controls where the window appears.
+In **Settings → Preferences → General → Summon window opens**, choose the main display,
+the display in use or the window in use.
 Shortcuts need no Accessibility permission.
 
 Existing preset shortcuts move automatically to `~/Library/Application Support/Agenticious/shortcuts.json`
@@ -338,8 +373,11 @@ when a browser sends them for a web page. It needs Stream Deck 6.5 or later.
 caches. Add other locations with **Search folders**. Symlinked folders are followed and identical files are
 shown once. Cached plugins are labeled as such: a cached skill does not mean its plugin or tools are enabled.
 
-Select a skill to inspect its instructions or reveal its file. Create personal or project skills for Codex or
-Claude Code, and edit personal/project skill files in the app. Plugin-cache and system skills are read-only.
+Select a skill to inspect its instructions or reveal its file. Choose **New skill** to create a personal or
+project skill for Codex or Claude Code. For a project, select its folder first, then turn on
+**Only this project** in the editor. Project skills live in
+`.agents/skills/` for Codex and `.claude/skills/` for Claude Code. Use **Refresh** after adding one outside
+the app. You can edit personal and project skills here. Plugin-cache and system skills are read-only.
 Edits preserve the complete Markdown file and reject a save if another editor changed it in the meantime.
 
 Use **Choose skills** in a task or preset to attach skills. Agenticious asks the agent to read the selected
@@ -354,8 +392,12 @@ When a task shows **Done**, choose **Continue** on its card or at the bottom of 
 If the agent has stopped, Agenticious reopens the saved conversation when its ID and working folder are still available.
 The original task stays complete until you send a message.
 
-The sidebar groups active agents by workspace. Use the folder button beside **Workspaces** to open
-a folder or create one. Select a card to see its messages, or right-click for session actions.
+The sidebar groups active agents by workspace. Use **Add workspace…** beside **Workspaces** to open
+a folder or create one. Click the arrow next to a workspace to collapse its cards. Right-click its name
+to **Add to favorites**, **Remove from favorites** or set **Cleanup commands…**. Favorites stay visible
+even when empty. Removing a favorite leaves its files and agents in place.
+
+Select a card to see its messages, or right-click for session actions.
 
 - **Pause** stops a task’s process and keeps its conversation and worktree. **Resume** reopens it.
   After a restart, work that was running appears as **Interrupted**. Resume requires the working folder.
@@ -363,11 +405,46 @@ a folder or create one. Select a card to see its messages, or right-click for se
   Choose **End session** for an ongoing conversation. For automatic archiving of completed tasks,
   see [Auto-finalize](#task-presets-and-skills).
 - **History** lists archived agents newest first, 20 per page. Search by task, workspace, branch or provider.
-  **Move to Queue** restores the card. A deleted worktree stays deleted.
+  Combine words across fields, such as a project name and `Codex`. Open a result and choose
+  **Move to Queue** to restore the card. A deleted worktree stays deleted.
+- **Mark all as finished** moves eligible Done tasks across workspaces to History. You get one review if commands need approval.
+- Right-clicking a card and choosing **Remove** deletes its saved entry and stops a running agent.
+  Use **Archive agent** instead to keep History and run cleanup.
 
-The top bar shows Codex model-specific quota availability (such as **GPT-6 Astra: Available** or **Limit reached**) separately from its account percentages. Provider limits stay side by side, in badges of one height, while there is room, hiding the Control Room label before stacking in a narrow window. Summon agents with **+ Agent** beside each workspace, with **⌘N**, or from any app with a preset's shortcut. The live usage response reports availability and an optional reset time rather than a percentage. It refreshes at the usage-check interval in Preferences using your existing Codex sign-in. If a refresh fails, the last result is explicitly labeled as last reported; account percentages continue to come from local logs.
+Below the Agenticious name at the top of the sidebar, **Agents** counts tasks outside history,
+**Working** counts starting or actively working agents, and **Needs you** counts agents blocked
+on your input or approval, including **Permission required**. Waiting and idle processes do not count as working.
 
-Below the Agenticious name at the top of the sidebar, **Agents** counts tasks outside history, **Working** counts starting or actively working agents, and **Needs you** counts agents blocked on your input or approval, including those showing **Permission required**. Waiting and idle processes do not count as working.
+### Usage and background refresh
+
+Click the Agenticious icon in the macOS menu bar to open **Usage & limits**. Check the reported
+usage and reset time for each window, choose **Refresh usage** for a new reading, or **Open Agenticious**
+to return to the dashboard. If Claude has yet to report limits, its token count for today is an estimate.
+
+The top bar shows account usage and Codex model availability separately. Codex account percentages
+come from local logs. With your existing Codex sign-in, Agenticious also checks whether each
+reported model is available or has reached its limit and shows a reset time when provided.
+If a refresh fails, the last result is labeled as previously reported.
+
+In **Settings → Preferences → Background refresh**, choose how often each check runs while the app
+is in front. **Use recommended for all** restores six hours for provider connections, five minutes for
+usage limits and one hour for new models. An overdue check runs when you return. Provider connections
+can also be set to **Only when I press Refresh**. [Automatic update checks](#updates) have a separate schedule.
+
+### Notifications and sounds
+
+In **Settings → Preferences → Notifications**, choose **Enable macOS notifications** and accept the prompt.
+If macOS has blocked alerts, choose **Open System Settings**. Use **Send test notification** to check delivery.
+**Play sounds** works independently of banners. Choose **Preview sound** to hear an example.
+
+Click a notification to open the agent. The available actions depend on the event.
+
+| Notification | Action |
+| --- | --- |
+| Finished its turn | **Reply…** sends a message from the banner. |
+| Mission complete or Ended | **Archive** starts archiving and opens the review if cleanup needs approval. |
+| Stopped unexpectedly | **Resume** tries to reopen the conversation. |
+| Needs you, Permission required or Didn’t start | **Open** shows the agent. Review commands in the app or terminal. |
 
 ### Updates
 
@@ -419,12 +496,16 @@ In **Appearance → Task cards**, select **Sidebar** or **Home**. Choose **Regul
 and preview the result. Each size and location remembers its own settings. For example, keep the
 step count, hide the progress bar or show the worktree folder beside the branch. Questions and
 errors stay visible. If you hide sidebar actions, open the agent to use them.
+Messages and confirmations appear in the app and let you copy their text.
 
 Under **Agent**, **Badge with logo** shows the name and logo,
 **Plain text** shows the name alone and **Hidden** leaves it off the card. Existing choices are preserved.
 The preview sits beside the list of details in wide windows and below it in narrow ones.
 On Home and sidebar cards, three dots appear one at a time after **Working**. With Reduce Motion
 turned on in macOS, all three dots stay visible.
+
+In **Appearance → Status colors**, select a status and choose a swatch or **Custom** color.
+The preview shows the result on a card. **Restore defaults** resets all status colors.
 
 ### Archiving
 
@@ -459,9 +540,23 @@ the agents turned on there; at least one stays on. Until you choose, both are on
 
 ### Provider diagnostics
 
-Open the connection-status button beside the usage meters, then **Manage providers**, to check Claude Code and Codex account access and MCP status in your home folder or a selected project. The toolbar warning icon opens a compact provider summary. Checks run while Agenticious is the active app, at the interval set in **Preferences → Background refresh** (every 6 hours by default); **Refresh** and changing the folder run a fresh check. Authentication and connection failures include recovery instructions.
+Open **Providers** beside the usage meters. The globe can show a warning count. Choose
+**Manage providers** to check account access and MCP servers in your home folder or a project.
+Select **Refresh** or switch folders to check again. You can also
+[change the refresh interval](#usage-and-background-refresh).
 
-Claude checks MCP connections; Codex reports configured authentication without claiming the server is reachable. Session-only MCP overrides and worktree configuration can differ from these folder checks. Raw command output, server URLs, and credentials are not shown. Run the displayed provider commands in that folder for full details, then refresh after fixing an issue.
+Claude checks MCP connections. Codex reports configured authentication, which doesn’t establish
+whether a server is reachable. Session overrides and worktree settings can differ from the selected
+folder. Agenticious omits raw output, server URLs and credentials. Run the displayed provider
+commands in that folder for details, then refresh after fixing an issue.
+
+Choose the folder under **Check in** before changing a connection. **Choose folder…** also adds
+the folder to favorites. For Claude Code, open `/mcp` to approve or reconnect servers. In Codex,
+use `/mcp` to inspect live connections and `codex mcp login <server-name>` in your shell for OAuth.
+
+**Disconnect** removes the server’s saved configuration after confirmation. Shared or user-level
+settings can affect other projects. To reconnect, add the server again and restart existing sessions
+if needed. For Claude account connectors, choose **Manage in Claude**.
 
 ### Pull request links
 
@@ -483,8 +578,8 @@ Use the [reply box](#replies-and-attachments) for messages and files. Choose **T
 **Respond in terminal** for startup prompts, Codex approvals and raw output. Switching tabs keeps
 the agent running.
 
-When Claude asks a question, pick the options on its card or use **Other**. **Send answers** returns
-them through the held `PreToolUse` hook. **Answer in terminal instead** releases the hook and opens
+When Claude asks a question, pick the options on its card or use **Other**. Choose **Send answer**
+or **Send answers** to respond through the held `PreToolUse` hook. **Answer in terminal instead** releases the hook and opens
 Claude’s own menu. A question falls back to the terminal after a day. Claude’s
 [permission requests](#permission-requests) have their own cards.
 
@@ -497,9 +592,10 @@ The view reads up to the latest 4 MiB, shows at most 200 entries, and labels con
 In **Task input**, press **Return** or **⌘Return** to start and
 **Shift + Return** for a new line. Use **+** to attach local files by path or paste images into the box.
 
-**+ Agent** opens the selected workspace with its last preset. **No project** has its own choice too.
-**⌘N** uses the selected agent's project or the last workspace. Click the project name in the title to
-switch workspaces and restore that project's preset. An explicit preset from a shortcut or `--new-agent`
+**+ Agent** beside a workspace opens Summon for that workspace only, with its last preset.
+**No project** has its own choice too. To switch projects in Summon, press **⌘N** or use a global shortcut.
+**⌘N** starts with the selected agent’s project or the last workspace. Click the project name in the title
+to switch workspaces and restore that project’s preset. An explicit preset from a shortcut or `--new-agent`
 takes priority. Model and thinking effort are remembered separately for each provider.
 **Task input** grows to take whatever room is left at the bottom of the window, and gives it back when an image, an attached file or a larger text size needs it. Removed favorites are not restored as the default workspace. The sheet adapts to the available display size (up to 1080 × 920 points). Provider, **Model** and **Thinking effort** share one row, the last two as drop-downs; a model without a choice of effort shows **Not adjustable**. Below them, **Own worktree** (all presets in Git projects) and **Skills** sit side by side, and Skills takes the whole row when there's no worktree to offer.
 
@@ -551,7 +647,7 @@ Agenticious asks the agent to register a removal command for each resource with 
 Expand the cleanup list on the agent’s page to see the commands.
 
 Review the full command under **From the agent** before you choose **Approve**. Cleanup runs on your Mac
-outside the agent’s sandbox. Select **×** to remove a command. Commands saved before 1.6.0 keep their
+outside the agent’s sandbox. Choose **Don't run this** to remove a command from the agent’s list. Commands saved before 1.6.0 keep their
 previous behavior.
 
 The **Cleanup** count in the sidebar includes commands awaiting approval and archived items that need a retry.
@@ -565,11 +661,12 @@ Choose **Back** to return to your previous page without approving anything else.
 Review every command before choosing **Approve all**. You return to the previous page
 while archived commands run in the background, including retries. Other agents’ commands wait until
 they finish. The orange fill and count show how many items remain in this batch. At zero, the button
-disappears unless a command failed or more items need review.
+disappears unless a command failed or more items need review. Busy sessions and commands added
+after approval stay out of the batch. Choose **Back** to leave Cleanup without approving anything.
 
-**Delete worktree** stays disabled while cleanup is pending. If an archived worktree
-is already gone, Cleanup shows a warning and runs each retry in an empty temporary folder. Commands
-that need the original files can still fail. Check the resource before discarding the command.
+If an archived worktree is already gone, Cleanup shows a warning and runs each retry in an empty
+temporary folder. Commands that need the original files can still fail. Check the resource before
+discarding the command.
 
 When you finish, end or archive a task with pending commands, review the full commands in the dialog.
 **Mark all as finished** shows one review for the whole group.
@@ -791,7 +888,10 @@ plugin links on the [download page](https://matiasasis.github.io/agenticious/) a
 
 ## Contributing and license
 
-Bug reports, ideas, and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for bug reports, ideas and pull requests.
+When changing a feature, follow the [documentation checklist](CONTRIBUTING.md#documentation-checklist).
+This repository includes the [update-agenticious-docs skill](.agents/skills/update-agenticious-docs/SKILL.md)
+for feature changes, documentation audits and releases.
 Report security problems privately as described in [SECURITY.md](SECURITY.md).
 Agenticious is released under the [MIT License](LICENSE).
 

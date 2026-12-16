@@ -31,14 +31,21 @@ The [Stream Deck plugin](README.md#stream-deck) has its own tests. Run
 
 ## Documentation checklist
 
+Keep every feature discoverable in both the README and the site. Include the documentation in
+the same PR as the feature, fix, rename or removal. Agents working in this repository follow
+[update-agenticious-docs](.agents/skills/update-agenticious-docs/SKILL.md). You can also invoke
+it with `$update-agenticious-docs` in Codex for a full audit.
+
 GitHub Pages publishes `docs/` from `main` as soon as changes merge. The download buttons point
 to the [latest published release](https://github.com/matiasasis/agenticious/releases/latest).
 
-1. Update the relevant instructions in [README.md](README.md) and the [download page](docs/index.html).
+1. Update the [feature index](README.md#features), the relevant instructions in [README.md](README.md)
+   and the [download page](docs/index.html). Link each site summary to the detailed guide.
    Label new behavior as unreleased until a published build includes it. Keep instructions for the
    current download when the same action has a different effect in the new version.
-2. Check the names of buttons, shortcuts and Settings tabs in the app. Update the issue forms
-   and [security guidance](SECURITY.md) if the change affects them.
+2. Check button names, shortcuts, defaults and Settings tabs against the app and its tests.
+   Search for obsolete instructions. Update affected in-app help, presets, Stream Deck guidance,
+   [issue forms](.github/ISSUE_TEMPLATE) and [security guidance](SECURITY.md).
 3. Preview `docs/index.html` at desktop and mobile widths. Check links, downloads and README headings.
    Attach screenshots to the pull request for visible changes.
 4. When [publishing a release](README.md#publishing-a-release), check the tag against the release

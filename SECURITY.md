@@ -6,6 +6,16 @@ Only the [latest release](https://github.com/matiasasis/agenticious/releases/lat
 Open **Settings → Updates** and choose **Check for updates**. The installed version appears
 beside Agenticious at the top of the sidebar.
 
+## Workspace and provider settings
+
+With [workspace trust](README.md#folder-trust) enabled, Agenticious records trust for added
+folders in the coding agent’s settings. Only add folders you trust. Turn this off in
+**Settings → Preferences → General** to handle new trust prompts yourself.
+
+In [Manage providers](README.md#provider-diagnostics), check the selected folder and server
+before confirming **Disconnect**. This removes saved configuration. Shared or user-level
+settings can affect several projects.
+
 ## Reviewing commands and attachments
 
 Review each new cleanup command under **From the agent** before choosing **Approve**.
@@ -23,6 +33,11 @@ Mac, including files outside that folder.
 The **+** button shares local file paths with the agent. Pasted images are saved in the session
 folder when sent. Check attachments for sensitive information before sending them or including
 them in a report.
+
+Recent task inputs are saved locally by project and preset. Use **Remove from recent** to
+forget an input in Summon. The provider’s own conversation logs are separate. Screenshots
+from `--snapshot-dir` can include visible task text, file paths and terminal output. Inspect
+captures before sharing them.
 
 ## Reporting a vulnerability
 

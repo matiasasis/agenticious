@@ -1,0 +1,4 @@
+interface:
+  display_name: "Update Agenticious Docs"
+  short_description: "Keep the Agenticious guides and release page in sync"
+  default_prompt: "Use $update-agenticious-docs to check the current feature set and update the Agenticious documentation."
