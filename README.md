@@ -434,6 +434,10 @@ and preview the result. Each size and location remembers its own settings. For e
 step count, hide the progress bar or show the worktree folder beside the branch. Questions and
 errors stay visible. If you hide sidebar actions, open the agent to use them.
 
+On main (unreleased), **Agent** has three choices. **Badge with logo** keeps the 1.8.0 badge,
+**Plain text** shows the name alone and **Hidden** leaves it off the card. Existing choices are preserved.
+The preview sits beside the list of details in wide windows and below it in narrow ones.
+
 ### Archiving
 
 Choose **Archive** for a task or **End session** for an ongoing conversation. You can also right-click
