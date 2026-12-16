@@ -26,34 +26,24 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
    or **Chat** for an [ongoing conversation](#ongoing-sessions). In a Git project, **Own worktree**
    gives the agent a separate checkout.
 3. Describe what you need in **Task input**. You can paste a screenshot with **⌘V** or drop images
-   into Summon. Include some text even when you attach an image. Press **⌘Return** to start.
+   into Summon. Include some text even when you attach an image. Press **Return** to start or **Shift + Return** for a new line.
 4. Open the agent’s card. Follow a task in **Activity** or an ongoing session in **Conversation**.
    When the agent is ready, [send a reply](#replies-and-attachments) or open **Terminal** to answer a startup prompt.
 
-## What's new in 1.8.0
+## What's new in 1.9.0
 
-- **Ready** means an ongoing session has replied and you can follow up whenever you like.
-  Before 1.8.0 this said **Your turn**, which still appears on one-off tasks. **Needs you** and
-  **Permission required** still mean the agent is blocked. Working defaults to purple and Ready to soft gray.
-- **Status colors** in **Settings → Preferences → Appearance** lets you select a status and
-  preview a swatch or a custom color on a task card. Changes apply across the app and persist on this Mac.
-  **Restore defaults** resets all status colors without changing card layouts, sorting or notifications.
-- **Workspaces you add are trusted.** Agents start straight away instead of stopping to ask whether you trust
-  the folder. Add workspace says so. Turn it off with **Trust the workspaces you add (recommended)** in the
-  welcome guide or **Settings → Preferences → General**. See [folder trust](#folder-trust).
-- **Pasted images no longer stop Claude Code at start-up.** A new agent could wait at **Starting** until you
-  allowed its images folder in the terminal.
-- **A folder question shows as Needs you.** If Claude Code or Codex still asks about a folder, the agent says so
-  instead of sitting at **Starting**.
-- **Install an update once your agents finish.** When **Settings → Updates** finds a new Agenticious, choose
-  **Install when agents finish**. It downloads in the background, then restarts to install and opens again
-  by itself once no agent is working. **Install now…** restarts right away. This applies to updates after 1.8.0;
-  updating from 1.7.0 still restarts right away.
-- **Messages open in Agenticious's own window.** When the app has something to tell you, such as an archive that
-  left cleanup behind or an agent that couldn't start, the message has a short title and one paragraph for each
-  point. You can select and copy the text, and a long error scrolls instead of growing past the screen. The
-  questions before deleting a preset or shortcut, or disconnecting a server, look the same. All of them follow
-  your [text size](#text-size). Before 1.8.0 these were macOS alerts.
+- **Review cleanup when you finish a task.** Choose which pending commands to run. Find deferred commands
+  and failed attempts in **Cleanup** in the sidebar, where you can approve, retry or discard them individually.
+  Previously approved commands and workspace commands still run when you finish.
+- **Return now starts the agent in Summon.** Use **Shift + Return** for a new line. The **+** button
+  attaches files by path, just like in replies. **⌘Return** still works.
+- **Questions are easier to follow.** They appear in larger text above the reply box. In ongoing sessions,
+  **Conversation** keeps each question above your answer even when tool calls are hidden.
+- **Customize the agent name on cards.** Choose **Badge with logo**, **Plain text** or **Hidden** in
+  **Settings → Preferences → Appearance → Task cards**.
+- **Working** dots animate on Home and sidebar cards. With Reduce Motion on, the dots stay still.
+  **Resume** stays on the right of sidebar cards even when there’s no branch to show.
+- **Settings** moved to the gear beside **Providers** in the top bar. You can still press **⌘,**.
 
 See [all releases](https://github.com/matiasasis/agenticious/releases) for downloads, checksums and earlier changes.
 
@@ -61,7 +51,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 
 - **Your agents, your pick**: a welcome guide on first launch finds which of `claude` and `codex` your login shell can
   run. Agenticious then offers, checks and tracks usage only for the agents you use.
-- **One card per agent** shows its status. Choose which details to show on Home and in the sidebar, and a color for each status. Open a card to see the full description, linked pull requests and cleanup commands.
+- **One card per agent** shows its status. Show the agent as a badge or plain text, or hide its name. Choose a color for each status. Open a card to see the full description, linked pull requests and cleanup commands.
 - **Session mode** lets you choose between a task the agent finishes and an ongoing conversation you end yourself.
 - **Step cards** show the plan and progress of agents in Task mode.
 - **"Needs you" and "Permission required" float to the top** with the reason. You also get a dock badge, a sound and a menu-bar counter.
@@ -73,7 +63,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
   **Send** gives the agent your next message. **Cancel** keeps your draft and leaves the task complete.
   To archive the task, choose **Mark as finished** on the right of its sidebar card.
 - **[Replies and attachments](#replies-and-attachments)** let you send screenshots, attach files and check context usage.
-- **[Cleanup tasks](#cleanup-tasks)** let you review commands an agent registers before they run at archive time.
+- **[Cleanup tasks](#cleanup-tasks)** let you review commands when you finish a task or return to them later in the sidebar.
 - **Software updates**: check Agenticious, Claude Code, Codex and Oh My Zsh in Settings → Updates. The globe shows how many updates are available.
   Install an Agenticious update once no agent is working.
 - **The real terminal** is one click away. Each agent runs in an embedded terminal (SwiftTerm) that keeps running when you close its window.
@@ -114,8 +104,7 @@ Each session keeps its own draft and attachments when you switch agents or answe
 Agenticious saves pasted images in the session folder when you send them and removes those copies
 on archive. Files selected with **+** stay in their original location.
 
-**Missing the + button?** In 1.8.0 the file picker appears only in replies.
-[On main (unreleased)](#summon-and-workspaces), Summon's **Task input** is the same box, with **+** and Return to start.
+**Missing the + button?** [Summon](#summon-and-workspaces) gained the file picker in 1.9.0.
 Image paste in replies shipped in [1.5.0](https://github.com/matiasasis/agenticious/releases/tag/v1.5.0).
 The reply box gained the file picker and context ring in 1.6.0. Check your version next to **Agenticious**
 at the top of the sidebar and open [Settings → Updates](#updates).
@@ -262,8 +251,8 @@ A task preset is a mission you run often, saved once. Pick it at the top of the 
 and the preset's skills. Skills are optional in the Summon sheet: without any, Claude Code and Codex still use their
 own installed skills, and the project's, when they fit the task. **How presets work** at the top of **Task presets** walks through the same steps.
 
-In 1.8.0, open **Settings** at the bottom of the sidebar. On main (unreleased), click the gear beside **Providers**
-in the top bar. Either way, `⌘,` opens **Settings → Task presets**, where you can create, edit, or delete presets.
+Click the gear beside **Providers** in the top bar or press `⌘,` to open **Settings**.
+Choose **Task presets** to create, edit or delete presets.
 
 Each preset has a name, description, session mode, title, prompt, and optional skills. Use `{{input}}` in the title
 or prompt for the task's input. Every task uses one required text area for the request and context.
@@ -311,8 +300,8 @@ and must be unique.
 
 Press the keys in any app while Agenticious is running. The floating Summon window opens with your choices.
 You can change them before starting. Press another shortcut to switch the setup while keeping the text and
-images in the window. **Start agent** or **Start session** (⌘Return, and [on main](#summon-and-workspaces) Return in **Task input**), **Cancel** or Esc closes the window. When working in another
-app, the agent starts in the background. From Agenticious, the main window turns to the new agent.
+images in the window. Choose **Start agent** or **Start session** (⌘Return) to launch the agent.
+Choose **Cancel** or press Esc to close the window. When working in another app, the agent starts in the background. From Agenticious, the main window turns to the new agent.
 **Settings → Preferences → General → Summon window opens** controls where the window appears.
 Shortcuts need no Accessibility permission.
 
@@ -436,7 +425,7 @@ and preview the result. Each size and location remembers its own settings. For e
 step count, hide the progress bar or show the worktree folder beside the branch. Questions and
 errors stay visible. If you hide sidebar actions, open the agent to use them.
 
-On main (unreleased), **Agent** has three choices. **Badge with logo** keeps the 1.8.0 badge,
+Under **Agent**, **Badge with logo** shows the name and logo,
 **Plain text** shows the name alone and **Hidden** leaves it off the card. Existing choices are preserved.
 The preview sits beside the list of details in wide windows and below it in narrow ones.
 On Home and sidebar cards, three dots appear one at a time after **Working**. With Reduce Motion
@@ -492,7 +481,7 @@ reveals the agent’s actions. Use **Follow latest** to keep new entries in view
 can be expanded, errors open automatically and command blocks include copy controls and working folders.
 Web and email links open in their usual apps. File links reveal the selected file in Finder.
 
-On main (unreleased), questions above the reply box are larger. In ongoing sessions, **Conversation**
+Questions appear in large text above the reply box. In ongoing sessions, **Conversation**
 shows the question from the agent’s log above your answer even when tool calls are hidden.
 
 Use the [reply box](#replies-and-attachments) for messages and files. Choose **Terminal** or
@@ -510,9 +499,8 @@ The view reads up to the latest 4 MiB, shows at most 200 entries, and labels con
 
 ### Summon and workspaces
 
-**On main (unreleased)**, Summon’s **Task input** works like a reply. Press **Return** to start and
+In **Task input**, press **Return** or **⌘Return** to start and
 **Shift + Return** for a new line. Use **+** to attach local files by path or paste images into the box.
-In 1.8.0, Return adds a line and only replies have a file picker. **⌘Return** starts the agent in both versions.
 
 **+ Agent** opens the selected workspace with its last preset. **No project** has its own choice too.
 **⌘N** uses the selected agent's project or the last workspace. Click the project name in the title to
@@ -563,7 +551,13 @@ When a Claude agent starts subagents with its Agent tool, they are not listed in
 
 ### Cleanup tasks
 
-**Unreleased · Review cleanup when finishing**
+An agent may create a test database, another worktree, a development server or a container.
+Agenticious asks the agent to register a removal command for each resource with `add_cleanup`.
+Expand the cleanup list on the agent’s page to see the commands.
+
+Review the full command under **From the agent** before you choose **Approve**. Cleanup runs on your Mac
+outside the agent’s sandbox. Select **×** to remove a command. Commands saved before 1.6.0 keep their
+previous behavior.
 
 The **Cleanup** count in the sidebar includes commands awaiting approval and archived items that need a retry.
 Select it to see them by workspace and task. **Approve** schedules a command for when the agent stops.
@@ -577,19 +571,6 @@ When you finish, end or archive a task with pending commands, review the full co
 - **Finish without cleanup** defers all pending commands. Previously approved commands and workspace
   commands still run. The worktree stays available for a retry.
 - **Cancel** leaves the tasks open. Auto-finalize sends pending commands to Cleanup without opening a dialog.
-
-**In the current download**
-
-An agent may create a test database, another worktree, a development server or a container.
-Agenticious asks the agent to register a removal command for each resource with `add_cleanup`.
-Expand the cleanup list on the agent’s page to see the commands.
-
-Review the full command under **From the agent** before you choose **Approve**. Cleanup runs on your Mac
-outside the agent’s sandbox. Select **×** to remove a command. Commands saved before 1.6.0 keep their
-previous behavior.
-
-On archive, Agenticious skips unapproved commands and keeps the worktree for a retry. Open the archived
-agent in History, review the skipped commands, then right-click the card and choose **Retry archive cleanup**.
 
 For commands every agent in a workspace needs, right-click the workspace in the sidebar and choose **Cleanup commands…**. Enter one per line; lines starting with `#` are skipped. For example:
 
@@ -644,7 +625,32 @@ plugin links on the [download page](https://matiasasis.github.io/agenticious/) a
 ## Earlier releases
 
 <details>
-<summary>Highlights from 1.1.0 through 1.7.0</summary>
+<summary>Highlights from 1.1.0 through 1.8.0</summary>
+
+### What's new in 1.8.0
+
+- **Ready** means an ongoing session has replied and you can follow up whenever you like.
+  Before 1.8.0 this said **Your turn**, which still appears on one-off tasks. **Needs you** and
+  **Permission required** still mean the agent is blocked. Working defaults to purple and Ready to soft gray.
+- **Status colors** in **Settings → Preferences → Appearance** lets you select a status and
+  preview a swatch or a custom color on a task card. Changes apply across the app and persist on this Mac.
+  **Restore defaults** resets all status colors without changing card layouts, sorting or notifications.
+- **Workspaces you add are trusted.** Agents start straight away instead of stopping to ask whether you trust
+  the folder. Add workspace says so. Turn it off with **Trust the workspaces you add (recommended)** in the
+  welcome guide or **Settings → Preferences → General**. See [folder trust](#folder-trust).
+- **Pasted images no longer stop Claude Code at start-up.** A new agent could wait at **Starting** until you
+  allowed its images folder in the terminal.
+- **A folder question shows as Needs you.** If Claude Code or Codex still asks about a folder, the agent says so
+  instead of sitting at **Starting**.
+- **Install an update once your agents finish.** When **Settings → Updates** finds a new Agenticious, choose
+  **Install when agents finish**. It downloads in the background, then restarts to install and opens again
+  by itself once no agent is working. **Install now…** restarts right away. This applies to updates after 1.8.0;
+  updating from 1.7.0 still restarts right away.
+- **Messages open in Agenticious's own window.** When the app has something to tell you, such as an archive that
+  left cleanup behind or an agent that couldn't start, the message has a short title and one paragraph for each
+  point. You can select and copy the text, and a long error scrolls instead of growing past the screen. The
+  questions before deleting a preset or shortcut, or disconnecting a server, look the same. All of them follow
+  your [text size](#text-size). Before 1.8.0 these were macOS alerts.
 
 ### What's new in 1.7.0
 
