@@ -82,7 +82,7 @@ private struct HistoryRow: View {
             HStack {
                 AgentBadge(agent: session.agent, detail: session.modelSummary)
                 Spacer()
-                StatusPill(status: session.status)
+                StatusPill(status: session.statusKind)
                 Image(systemName: "chevron.right").foregroundStyle(.secondary)
             }
         }

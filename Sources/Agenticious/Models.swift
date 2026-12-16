@@ -34,6 +34,30 @@ struct Project: Codable, Identifiable, Hashable {
     var symbol: String { path == nil ? "lightbulb" : "folder" }
 }
 
+enum StatusKind: String, CaseIterable {
+    case working, ready, needsYou, permissionRequired, waiting, yourTurn
+    case done, ended, starting, paused, interrupted, notStarted, failed, exited
+
+    var label: String {
+        switch self {
+        case .starting: "Starting"
+        case .working: "Working"
+        case .waiting: "Waiting"
+        case .needsYou: "Needs you"
+        case .permissionRequired: "Permission required"
+        case .ready: "Ready"
+        case .yourTurn: "Your turn"
+        case .done: "Done"
+        case .ended: "Ended"
+        case .failed: "Failed"
+        case .exited: "Exited"
+        case .notStarted: "Didn't start"
+        case .paused: "Paused"
+        case .interrupted: "Interrupted"
+        }
+    }
+}
+
 enum SessionStatus: Equatable {
     case starting
     case working
@@ -55,20 +79,22 @@ enum SessionStatus: Equatable {
     /// Agenticious quit while the agent was still going. Resuming reopens its conversation.
     case interrupted
 
-    var label: String {
+    var label: String { kind(ongoing: false).label }
+
+    func kind(ongoing: Bool) -> StatusKind {
         switch self {
-        case .starting: "Starting"
-        case .working: "Working"
-        case .waiting: "Waiting"
-        case .needsYou: "Needs you"
-        case .permissionRequired: "Permission required"
-        case .yourTurn: "Your turn"
-        case .done: "Done"
-        case .ended: "Ended"
-        case .exited: "Exited"
-        case .notStarted: "Didn't start"
-        case .paused: "Paused"
-        case .interrupted: "Interrupted"
+        case .starting: .starting
+        case .working: .working
+        case .waiting: .waiting
+        case .needsYou: .needsYou
+        case .permissionRequired: .permissionRequired
+        case .yourTurn: ongoing ? .ready : .yourTurn
+        case .done: .done
+        case .ended: .ended
+        case let .exited(code): code == 0 ? .exited : .failed
+        case .notStarted: .notStarted
+        case .paused: .paused
+        case .interrupted: .interrupted
         }
     }
 
@@ -236,6 +262,7 @@ final class AgentSession: ObservableObject, Identifiable {
 
     var displayedTaskType: TaskType { taskType ?? TaskType.legacy(title: task) }
     var isOngoing: Bool { displayedTaskType.isOngoing }
+    var statusKind: StatusKind { presentedStatus.kind(ongoing: isOngoing) }
     var canEndSession: Bool { isOngoing && !isMarkedFinished && !isArchiving && backgroundTask == nil }
 
     var canMarkFinished: Bool {

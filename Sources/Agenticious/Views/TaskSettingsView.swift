@@ -6,9 +6,9 @@ struct TaskSettingsView: View {
     @Environment(\.textScale) private var textScale
     @AppStorage("presetGuideExpanded") private var showsGuide = true
     @State private var editing: TaskTemplate?
-    @State private var deleting: TaskTemplate?
+    @State private var confirming: AppConfirmation?
     @State private var dropTarget: String?
-    @State private var error: String?
+    @State private var error: AppMessage?
 
     var body: some View {
         ScrollView {
@@ -66,7 +66,7 @@ struct TaskSettingsView: View {
                                 Spacer()
                                 if !preset.isCustom {
                                     visibilityButton(for: preset)
-                                    Button("Delete preset", systemImage: "trash", role: .destructive) { deleting = preset }
+                                    Button("Delete preset", systemImage: "trash", role: .destructive) { confirmDeleting(preset) }
                                         .labelStyle(.iconOnly).buttonStyle(.borderless).tint(.red)
                                 }
                             }
@@ -93,23 +93,15 @@ struct TaskSettingsView: View {
         .sheet(item: $editing) { preset in
             PresetEditorSheet(preset: preset, isNew: !presets.presets.contains { $0.id == preset.id })
         }
-        .confirmationDialog("Delete this preset?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
-            if let deleting {
-                Button("Delete \(deleting.name)", role: .destructive) {
-                    do { try presets.remove(deleting) }
-                    catch { self.error = error.localizedDescription }
-                    self.deleting = nil
-                }
-            }
-        } message: { Text("Existing agent sessions will be kept.") }
-        .alert(error ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) { Button("OK") {} }
+        .appConfirmation($confirming)
+        .appMessage($error)
     }
 
     private func visibilityButton(for preset: TaskTemplate) -> some View {
         let action = preset.isHidden ? "Show" : "Hide"
         return Button(action, systemImage: preset.isHidden ? "eye" : "eye.slash") {
             do { try presets.toggleVisibility(of: preset) }
-            catch { self.error = error.localizedDescription }
+            catch { self.error = AppMessage("Couldn't \(action.lowercased()) the preset", error.localizedDescription) }
         }
         .buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
         .accessibilityLabel("\(action) \(preset.name)")
@@ -145,7 +137,15 @@ struct TaskSettingsView: View {
 
     private func move(_ id: String, to index: Int) {
         do { try presets.move(id: id, to: index) }
-        catch { self.error = error.localizedDescription }
+        catch { self.error = AppMessage("Couldn't move the preset", error.localizedDescription) }
+    }
+
+    private func confirmDeleting(_ preset: TaskTemplate) {
+        confirming = AppConfirmation(title: "Delete this preset?", detail: "Existing agent sessions will be kept.",
+                                     confirm: "Delete \(preset.name)") {
+            do { try presets.remove(preset) }
+            catch { self.error = AppMessage("Couldn't delete the preset", error.localizedDescription) }
+        }
     }
 }
 

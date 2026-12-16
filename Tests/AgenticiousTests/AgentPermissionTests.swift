@@ -326,7 +326,7 @@ final class AgentPermissionTests: XCTestCase {
         XCTAssertTrue(status.needsAttention)
         XCTAssertFalse(status.isFinished)
         XCTAssertEqual(status.sortRank, SessionStatus.needsYou("x").sortRank)
-        XCTAssertEqual(status.color, SessionStatus.needsYou("x").color)
+        XCTAssertEqual(StatusKind.permissionRequired.defaultRGB, StatusKind.needsYou.defaultRGB)
         let attention = try XCTUnwrap(status.attention)
         XCTAssertEqual(attention.title, "Permission required")
         XCTAssertEqual(attention.reason, "Run command · touch build/ready")

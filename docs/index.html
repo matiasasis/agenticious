@@ -41,7 +41,7 @@
             ><a class="text-link" href="#install">How to install ↗</a>
           </div>
           <p class="caption">
-            Version 1.7.0 · Free · Apple silicon · macOS 14+
+            Version 1.8.0 · Free · Apple silicon · macOS 14+
           </p>
           <p class="signing">
             This build is not notarized. macOS may ask you to approve the first launch.
@@ -127,6 +127,10 @@
             Done, choose Continue to ask a follow-up or Mark as finished to archive it.
             Turn on Auto-finalize for a task preset to archive finished tasks and run cleanup automatically.
           </p>
+          <p>
+            On main (unreleased), Summon’s Task input works like the reply box. Press Return to start,
+            Shift + Return for a new line, and use + to attach local files.
+          </p>
         </article>
         <article>
           <span class="feature-number">04 / WORKSPACES</span>
@@ -134,7 +138,8 @@
           <p>
             Use separate Git worktrees to run agents on the same project in parallel.
             For a new topic, create a workspace with its own icon and turn on shared
-            notes so the next agent can read what the last one learned.
+            notes so the next agent can read what the last one learned. Agents start
+            in the workspaces you add without asking whether to trust the folder.
           </p>
         </article>
         <article>
@@ -175,6 +180,12 @@
             Home and the sidebar separately. Preview details like branch names and step
             counts. Scale text up to 150% across the app, including the terminal.
           </p>
+          <p>
+            Choose a color for each status and preview it on a card. Ongoing sessions
+            show Ready after a reply. You can follow up whenever you like. Needs you
+            and Permission required still mean the agent is blocked. Messages and
+            confirmations open in Agenticious’s own window, with text you can copy.
+          </p>
         </article>
         <article>
           <span class="feature-number">09 / UPDATES</span>
@@ -182,8 +193,13 @@
           <p>
             Settings → Updates checks Agenticious, your enabled coding agents and
             Oh My Zsh if your login shell loads it.
+            Choose Install when agents finish to update Agenticious once no agent is working.
             Turn on automatic checks for background alerts. Agenticious announces new
             models and warns when your version of Codex may need an update.
+          </p>
+          <p>
+            In 1.8.0, Settings is at the bottom of the sidebar. On main (unreleased),
+            use the gear beside Providers in the top bar. Command–Comma opens Settings in both versions.
           </p>
         </article>
       </section>
@@ -195,16 +211,6 @@
             You’ll need an Apple silicon Mac running macOS 14 or later, plus
             Claude Code or Codex installed and signed in. Provider accounts and
             usage are separate from this free app.
-          </p>
-          <p>
-            <strong>Unreleased on main</strong><br />
-            The <a href="https://github.com/matiasasis/agenticious#unreleased-on-main">development version</a>
-            trusts the workspaces you add, so agents start without stopping to ask about the folder.
-            You can turn this off in Settings. Pasted images no longer stop Claude Code at start-up.
-            It also adds Install when agents finish to Settings → Updates: Agenticious downloads the new
-            version now, then installs it and opens again once no agent is working.
-            Summon’s Task input now works like the reply box: press Return to start the agent,
-            Shift + Return for a new line, and use + to attach local files.
           </p>
         </div>
         <ol>

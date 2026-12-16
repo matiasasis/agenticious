@@ -164,7 +164,7 @@ struct SessionDetailView: View {
         AgentBadge(agent: session.agent, detail: session.modelSummary)
             // Larger text fills this row sooner; the branch and the folder give way before the provider's name.
             .layoutPriority(textScale > 1 ? 1 : 0)
-        StatusPill(status: session.presentedStatus)
+        StatusPill(status: session.statusKind)
             .fixedSize()
         if !session.isOngoing, !session.chunks.isEmpty {
             Text("\(session.completedChunks)/\(session.chunks.count) steps")
@@ -218,34 +218,36 @@ struct SessionDetailView: View {
 
     @ViewBuilder
     private var statusBanner: some View {
+        let kind = session.statusKind
         switch session.presentedStatus {
         case .needsYou, .permissionRequired:
             if let attention = session.presentedStatus.attention {
-                Banner(title: attention.title, text: attention.reason, systemImage: attention.symbol, color: .orange)
+                Banner(kind: kind, text: attention.reason, systemImage: attention.symbol)
             }
         case .waiting:
-            Banner(title: "Waiting", text: "\(session.agent.displayName) has background work or a scheduled wakeup. No input needed.",
-                   systemImage: "clock", color: .teal)
+            Banner(kind: kind, text: "\(session.agent.displayName) has background work or a scheduled wakeup. No input needed.",
+                   systemImage: "clock")
         case .yourTurn:
-            Banner(title: "Your turn", text: "\(session.agent.displayName) replied and is waiting for your next message.",
-                   systemImage: "text.bubble", color: .purple)
+            let message = session.isOngoing ? "Continue whenever you like."
+                : "\(session.agent.displayName) replied and is waiting for your next message."
+            Banner(kind: kind, text: message, systemImage: "text.bubble")
         case let .done(summary):
-            Banner(title: "Done", text: summary ?? "The agent marked the task complete.", systemImage: "checkmark.seal.fill", color: .green)
+            Banner(kind: kind, text: summary ?? "The agent marked the task complete.", systemImage: "checkmark.seal.fill")
         case let .ended(reason):
-            Banner(title: "Ended", text: reason, systemImage: "stop.circle.fill", color: .gray)
+            Banner(kind: kind, text: reason, systemImage: "stop.circle.fill")
         case .notStarted:
-            Banner(title: "Didn't start", text: session.launchFailureSummary ?? "", systemImage: "exclamationmark.triangle.fill", color: .red)
+            Banner(kind: kind, text: session.launchFailureSummary ?? "", systemImage: "exclamationmark.triangle.fill")
         case let .exited(code):
-            Banner(title: "Exited", text: "The agent process ended (code \(code.map(String.init) ?? "?")).",
-                   systemImage: "stop.circle", color: .secondary)
+            Banner(kind: kind, text: "The agent process ended (code \(code.map(String.init) ?? "?")).",
+                   systemImage: "stop.circle")
         case .paused:
-            Banner(title: "Paused", text: "You paused this agent. Resume to continue where it left off, or End agent to clean up.",
-                   systemImage: "pause.circle", color: .brown)
+            Banner(kind: kind, text: "You paused this agent. Resume to continue where it left off, or End agent to clean up.",
+                   systemImage: "pause.circle")
         case .interrupted:
-            Banner(title: "Interrupted", text: session.isMarkedFinished
+            Banner(kind: kind, text: session.isMarkedFinished
                    ? "This agent was interrupted. Resume to continue where it left off."
                    : "Agenticious closed while this agent was running. Resume to continue, or Archive to put it away.",
-                   systemImage: "pause.circle", color: .brown)
+                   systemImage: "pause.circle")
         default:
             EmptyView()
         }
@@ -253,22 +255,22 @@ struct SessionDetailView: View {
 }
 
 private struct Banner: View {
-    let title: String
+    @Environment(\.statusPalette) private var palette
+    let kind: StatusKind
     let text: String
     let systemImage: String
-    let color: SwiftUI.Color
 
     var body: some View {
         Label {
-            Text(title).fontWeight(.semibold) + Text(" · ") + Text(text)
+            Text(kind.label).fontWeight(.semibold) + Text(" · ") + Text(text)
         } icon: {
             Image(systemName: systemImage)
         }
         .scaledFont(.callout)
-        .foregroundStyle(color)
+        .foregroundStyle(palette.foreground(kind))
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+        .background(palette.color(kind).opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
     }
 }
 
