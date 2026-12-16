@@ -18,8 +18,9 @@
         >Agenticious</a
       >
       <nav aria-label="Main navigation">
-        <a href="#install">Installation</a
-        ><a href="https://github.com/matiasasis/agenticious">GitHub ↗</a>
+        <a href="#features">Features</a>
+        <a href="#install">Installation</a>
+        <a href="https://github.com/matiasasis/agenticious">GitHub ↗</a>
       </nav>
     </header>
     <main>
@@ -50,7 +51,7 @@
         <div
           class="preview"
           role="img"
-          aria-label="Illustrative dashboard with three agent tasks: a completed bug fix, a running feature implementation, and a review waiting for input."
+          aria-label="Illustrative dashboard with three agent tasks: a review waiting for input, a running feature implementation and a completed bug fix."
         >
           <div class="window-bar">
             <span class="traffic">● ● ●</span><span>Agenticious</span
@@ -64,17 +65,12 @@
               </div>
               <span class="summon">＋ Agent</span>
             </div>
-            <div class="task">
-              <div class="task-top">
-                <span class="provider">✳ Claude Code</span
-                ><span class="status done">Done</span>
+            <div class="task compact">
+              <div>
+                <span class="provider">✳ Claude Code</span>
+                <h3>Review the release</h3>
               </div>
-              <h3>Fix the checkout bug</h3>
-              <p>Tests passed. Ready for a look.</p>
-              <div class="progress"><span style="width: 100%"></span></div>
-              <div class="task-bottom">
-                <span>3 of 3 steps</span><span>↗ Pull request</span>
-              </div>
+              <span class="status waiting">Needs you</span>
             </div>
             <div class="task">
               <div class="task-top">
@@ -88,138 +84,172 @@
                 <span>2 of 3 steps</span><span>⎇ Own worktree</span>
               </div>
             </div>
-            <div class="task compact">
-              <div>
-                <span class="provider">✳ Claude Code</span>
-                <h3>Review the release</h3>
+            <div class="task">
+              <div class="task-top">
+                <span class="provider">✳ Claude Code</span
+                ><span class="status done">Done</span>
               </div>
-              <span class="status waiting">Needs you</span>
+              <h3>Fix the checkout bug</h3>
+              <p>Tests passed. Ready for a look.</p>
+              <div class="progress"><span style="width: 100%"></span></div>
+              <div class="task-bottom">
+                <span>3 of 3 steps</span><span>↗ Pull request</span>
+              </div>
             </div>
             <p class="preview-note">An illustration of a calmer workspace.</p>
           </div>
         </div>
       </section>
-      <section class="features wrap" aria-label="Features">
+      <section id="features" class="features wrap" aria-label="Features">
         <article>
           <span class="feature-number">01 / DASHBOARD</span>
           <h2>See who needs you.</h2>
           <p>
-            Follow each task’s steps and open its pull requests. Expand long descriptions with Show more.
-            Answer Claude’s questions and review permission requests in Activity.
-            Open the built-in terminal for Codex approvals and startup prompts.
+            Follow each agent’s steps, expand the task with Show more and open linked pull requests.
+            Needs you and Permission required move to the top. Ready means an ongoing session
+            has replied and can wait for you.
           </p>
+          <a href="https://github.com/matiasasis/agenticious#navigation-and-menu-bar">Read the dashboard guide ↗</a>
         </article>
         <article>
-          <span class="feature-number">02 / REPLIES</span>
-          <h2>Show the agent what you see.</h2>
-          <p>
-            Paste a screenshot with ⌘V or use + to attach local files by path.
-            Press Return to send or Shift + Return for a new line. Switch agents
-            without losing your draft. Hover over the ring beside Send to check context usage.
-          </p>
-          <p>
-            Questions appear in large text above the reply box. In ongoing sessions,
-            the question stays above your answer in Conversation.
-          </p>
-        </article>
-        <article>
-          <span class="feature-number">03 / SESSIONS</span>
-          <h2>Keep a conversation going.</h2>
-          <p>
-            Talk through an idea with Chat, refine a change with Iterate or try a
-            local Prototype. Choose End session when you’re done. For a task marked
-            Done, choose Continue to ask a follow-up or Mark as finished to archive it.
-            Turn on Auto-finalize for a task preset to archive finished tasks and run cleanup automatically.
-          </p>
-          <p>
-            Summon’s Task input works like the reply box. Press Return to start,
-            Shift + Return for a new line, and use + to attach local files.
-          </p>
-        </article>
-        <article>
-          <span class="feature-number">04 / WORKSPACES</span>
+          <span class="feature-number">02 / WORKSPACES</span>
           <h2>Give each agent room.</h2>
           <p>
-            Use separate Git worktrees to run agents on the same project in parallel.
-            For a new topic, create a workspace with its own icon and turn on shared
-            notes so the next agent can read what the last one learned. Agents start
-            in the workspaces you add without asking whether to trust the folder.
+            Choose Own worktree to run agents in separate copies of a Git project. Add favorites
+            or create a workspace with its own icon and shared notes for future agents.
+            Folder trust is on by default. Change it in Settings → Preferences → General.
           </p>
+          <a href="https://github.com/matiasasis/agenticious#summon-and-workspaces">Set up a workspace ↗</a>
         </article>
         <article>
-          <span class="feature-number">05 / SHORTCUTS</span>
-          <h2>Start from any app.</h2>
+          <span class="feature-number">03 / SUMMON</span>
+          <h2>Start with the right setup.</h2>
           <p>
-            Pair a keyboard shortcut with a project, preset, agent, model and thinking
-            effort. Each project remembers its last preset. Add skills, reuse a recent
-            input or drop images into Summon alongside your instructions.
+            Click <strong>+ Agent</strong> beside a workspace or press ⌘N to choose one. Pick a coding agent,
+            model and thinking effort. Reuse a recent input or drop images into Task input.
+            Press Return to start or Shift + Return for a new line.
           </p>
+          <a href="https://github.com/matiasasis/agenticious#model-selection">Choose a model or version ↗</a>
         </article>
         <article>
-          <span class="feature-number">06 / STREAM DECK</span>
-          <h2>One key for your presets.</h2>
+          <span class="feature-number">04 / PRESETS</span>
+          <h2>Save a workflow.</h2>
           <p>
-            Press the Agenticious key and pick a preset to open Summon.
-            Hide or restore presets in Settings → Task presets to control which ones
-            appear in both Summon and Stream Deck.
-            <a href="https://github.com/matiasasis/agenticious/releases/latest/download/Agenticious.streamDeckPlugin"
-              >Download the plugin ↓</a
-            >
+            Open Settings → Task presets to edit a prompt, preview it with sample input and
+            choose Task or Ongoing. Sort presets by use or drag them into your preferred order.
+            Each workspace remembers its last preset.
           </p>
+          <a href="https://github.com/matiasasis/agenticious#task-presets-and-skills">Create a preset ↗</a>
         </article>
         <article>
-          <span class="feature-number">07 / CLEANUP</span>
+          <span class="feature-number">05 / SKILLS</span>
+          <h2>Reuse project instructions.</h2>
+          <p>
+            Browse installed skills in Settings → Skills. Create a personal skill or save one
+            in a project for the team. Attach skills to one task in Summon or keep them on a
+            preset. A skill can reference tools that you still need to enable separately.
+          </p>
+          <a href="https://github.com/matiasasis/agenticious#skills">Find and attach skills ↗</a>
+        </article>
+        <article>
+          <span class="feature-number">06 / SHORTCUTS</span>
+          <h2>Summon from any app.</h2>
+          <p>
+            Pair a global shortcut with a workspace, preset and model. The floating window can
+            open over your current app or in the middle of a display. Switch shortcuts before
+            starting and keep the text and images you’ve entered.
+          </p>
+          <a href="https://github.com/matiasasis/agenticious#shortcuts">Record a shortcut ↗</a>
+        </article>
+        <article>
+          <span class="feature-number">07 / SESSIONS</span>
+          <h2>Keep a conversation going.</h2>
+          <p>
+            Talk through an idea with Chat, refine a change with Iterate or try a local Prototype.
+            Show tool calls in Conversation to see what the agent did. Choose End session when
+            you’re done. For a task marked Done, use Continue to ask a follow-up.
+          </p>
+          <a href="https://github.com/matiasasis/agenticious#ongoing-sessions">Compare session modes ↗</a>
+        </article>
+        <article>
+          <span class="feature-number">08 / REPLIES</span>
+          <h2>Show the agent what you see.</h2>
+          <p>
+            Paste a screenshot with ⌘V, attach local files by path with + or type three backticks
+            on a blank line for code. Questions appear above your reply. Switch agents without
+            losing drafts. Hover over the ring beside Send to check context usage.
+          </p>
+          <a href="https://github.com/matiasasis/agenticious#replies-and-attachments">Send replies and files ↗</a>
+        </article>
+        <article>
+          <span class="feature-number">09 / PERMISSIONS</span>
+          <h2>Review a request in context.</h2>
+          <p>
+            Answer Claude’s questions and inspect commands, file edits and subagent requests in
+            Activity. Allow a request, deny it with a note or switch to the terminal. Use the
+            built-in terminal for Codex approvals and startup prompts.
+          </p>
+          <a href="https://github.com/matiasasis/agenticious#permission-requests">Review permission options ↗</a>
+        </article>
+        <article>
+          <span class="feature-number">10 / HISTORY</span>
+          <h2>Pick up a task later.</h2>
+          <p>
+            Pause an agent and use Resume to reopen its conversation. Mark finished tasks individually
+            or together, or enable Auto-finalize on a task preset. Search History by task, workspace,
+            branch or provider. Move to Queue restores the card. Deleted worktrees stay deleted.
+          </p>
+          <a href="https://github.com/matiasasis/agenticious#archiving">See what archiving keeps ↗</a>
+        </article>
+        <article>
+          <span class="feature-number">11 / CLEANUP</span>
           <h2>Review cleanup commands.</h2>
           <p>
-            When you finish a task, choose which pending commands to run. Previously approved
-            commands and workspace commands still run. Agenticious keeps worktrees with
-            uncommitted changes or pending cleanup.
+            Review commands before approval. They run outside the agent’s sandbox. Defer individual
+            commands or choose <strong>Approve all</strong> in Cleanup to return to your previous page.
+            The orange fill and count track archived commands as they run. Retry or discard failures.
           </p>
-          <p>
-            Open Cleanup in the sidebar to approve, discard or retry individual commands,
-            even after you archive a task.
-          </p>
-          <p>
-            Review the commands, then choose <strong>Approve all</strong> to return to your
-            previous page. Archived commands run in the background. The orange fill and
-            count in the sidebar show how many are left. Failed commands stay in Cleanup.
-          </p>
+          <a href="https://github.com/matiasasis/agenticious#cleanup-tasks">Check retries and missing worktrees ↗</a>
         </article>
         <article>
-          <span class="feature-number">08 / APPEARANCE</span>
+          <span class="feature-number">12 / ALERTS</span>
+          <h2>Respond from a notification.</h2>
+          <p>
+            The Dock badge and menu bar show how many agents need attention. Depending on the
+            alert, reply, resume or archive from the banner. Open the app for permission requests.
+            Control sounds and notifications separately in Preferences.
+          </p>
+          <a href="https://github.com/matiasasis/agenticious#notifications-and-sounds">Set up notifications ↗</a>
+        </article>
+        <article>
+          <span class="feature-number">13 / PROVIDERS</span>
+          <h2>Check access and usage.</h2>
+          <p>
+            Open the menu bar panel for usage limits, reset times and Codex model availability.
+            Choose Providers → Manage providers to check sign-in and MCP server settings in a
+            project, refresh the report or disconnect a server.
+          </p>
+          <a href="https://github.com/matiasasis/agenticious#provider-diagnostics">Troubleshoot a connection ↗</a>
+        </article>
+        <article>
+          <span class="feature-number">14 / APPEARANCE</span>
           <h2>Choose what each card shows.</h2>
           <p>
-            In Settings → Preferences → Appearance, choose Regular or Compact cards for
-            Home and the sidebar separately. Preview details like branch names and step
-            counts. Scale text up to 150% across the app, including the terminal.
+            In Settings → Preferences → Appearance, preview Regular or Compact cards for Home
+            and the sidebar separately. Show a badge, plain agent name or neither. Choose status
+            colors and scale text up to 150%, including the terminal. Working dots respect Reduce Motion.
           </p>
-          <p>
-            Choose a color for each status and preview it on a card. Ongoing sessions
-            show Ready after a reply. You can follow up whenever you like. Needs you
-            and Permission required still mean the agent is blocked. Messages and
-            confirmations open in Agenticious’s own window, with text you can copy.
-          </p>
-          <p>
-            Show the agent as a badge or plain text, or hide its name.
-            In wide windows, the preview sits beside the list of card details.
-            Three dots appear one at a time after Working on Home and sidebar cards.
-            With Reduce Motion on, all three stay visible. Resume stays on the right of
-            sidebar cards even when there’s no branch to show.
-          </p>
+          <a href="https://github.com/matiasasis/agenticious#settings-and-the-menu-bar">Customize your cards ↗</a>
         </article>
         <article>
-          <span class="feature-number">09 / UPDATES</span>
-          <h2>Check for updates in one place.</h2>
+          <span class="feature-number">15 / STREAM DECK</span>
+          <h2>One key for your presets.</h2>
           <p>
-            Settings → Updates checks Agenticious, your enabled coding agents and
-            Oh My Zsh if your login shell loads it.
-            Choose Install when agents finish to update Agenticious once no agent is working.
-            Turn on automatic checks for background alerts. Agenticious announces new
-            models and warns when your version of Codex may need an update.
+            Install the <a href="https://github.com/matiasasis/agenticious/releases/latest/download/Agenticious.streamDeckPlugin">Stream Deck plugin ↓</a>
+            and drag Agenticious onto a key. Press it to pick a preset and open Summon.
+            Hide or restore presets in Settings → Task presets to control what appears in both places.
           </p>
-          <p>
-            To open Settings, click the gear beside Providers in the top bar or press Command–Comma.
-          </p>
+          <a href="https://github.com/matiasasis/agenticious#stream-deck">Set up Stream Deck ↗</a>
         </article>
       </section>
       <section id="install" class="install wrap">
@@ -263,9 +293,19 @@
             <p>
               The welcome guide looks for Claude Code and Codex in your login shell.
               Choose your agents, add a folder and pick your starter presets.
-              Unchecked presets stay hidden until you restore them. Click + Agent beside
-              a workspace, describe your task and press ⌘Return.
+              Unchecked presets stay hidden until you restore them. Click <strong>+ Agent</strong> beside
+              a workspace, describe your task and press Return.
               <a href="https://github.com/matiasasis/agenticious#first-steps">Read the guide ↗</a>
+            </p>
+          </li>
+          <li>
+            <h3>Keep your tools up to date</h3>
+            <p>
+              Press Command–Comma or click the gear beside Providers. Settings → Updates checks Agenticious,
+              enabled coding agents and Oh My Zsh when detected. Turn on automatic checks or choose
+              Install when agents finish. Agenticious announces new models and warns when Codex
+              may need an update.
+              <a href="https://github.com/matiasasis/agenticious#updates">Manage updates ↗</a>
             </p>
           </li>
         </ol>
