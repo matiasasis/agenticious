@@ -25,10 +25,10 @@ final class CleanupReviewTests: XCTestCase {
         func descendants(_ view: NSView) -> [NSView] {
             view.subviews.flatMap { [$0] + descendants($0) }
         }
-        func backButton(in element: AnyObject) -> AnyObject? {
-            if element.accessibilityLabel?() == "Back" { return element }
+        func button(_ label: String, in element: AnyObject) -> AnyObject? {
+            if element.accessibilityLabel?() == label { return element }
             let children = element.accessibilityChildren?() as? [AnyObject] ?? []
-            return children.lazy.compactMap { backButton(in: $0) }.first
+            return children.lazy.compactMap { button(label, in: $0) }.first
         }
 
         settle()
@@ -49,7 +49,9 @@ final class CleanupReviewTests: XCTestCase {
         settle()
         XCTAssertEqual(store.cleanupCount, 31)
         XCTAssertTrue(host.bounds.contains(host.convert(list.bounds, from: list)))
-        let back = try XCTUnwrap(backButton(in: host))
+        let approve = try XCTUnwrap(button("Approve and run", in: host))
+        XCTAssertTrue(window.frame.contains(try XCTUnwrap(approve.accessibilityFrame?())))
+        let back = try XCTUnwrap(button("Back", in: host))
         XCTAssertTrue(window.frame.contains(try XCTUnwrap(back.accessibilityFrame?())))
         scroll(to: 0)
         XCTAssertEqual(list.contentView.bounds.minY, 0, accuracy: 1)

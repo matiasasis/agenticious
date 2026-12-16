@@ -22,10 +22,13 @@ struct MessageComposer<Actions: View>: View {
                 .onHeightChange { onEditorHeightChange?($0) }
                 .accessibilityLabel(voiceOverLabel)
                 .padding(.horizontal, 4)
-            if !draft.images.isEmpty {
-                ImageAttachmentStrip(images: $draft.images, thumbnailSize: 56)
+            Group {
+                if !draft.images.isEmpty {
+                    ImageAttachmentStrip(images: $draft.images, thumbnailSize: 56)
+                }
+                if !draft.files.isEmpty { attachments }
             }
-            if !draft.files.isEmpty { attachments }
+            .padding(.horizontal, 14).padding(.bottom, 6)
             controls
         }
         .background {
@@ -68,7 +71,6 @@ struct MessageComposer<Actions: View>: View {
                 }
             }
         }
-        .padding(.horizontal, 14).padding(.bottom, 6)
     }
 
     private func attachFiles() {

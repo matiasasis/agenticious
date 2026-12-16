@@ -106,6 +106,17 @@ final class PastedImageTests: XCTestCase {
         XCTAssertTrue(field.readSelection(from: pasteboard))
         XCTAssertEqual(session.replyDraft.images.count, 1)
         XCTAssertEqual(field.string, "How does this icon look?")
+
+        host.layoutSubtreeIfNeeded()
+        func imageStrip(in view: NSView) -> NSScrollView? {
+            if let scroll = view as? NSScrollView, scroll != field.enclosingScrollView { return scroll }
+            return view.subviews.lazy.compactMap { imageStrip(in: $0) }.first
+        }
+        let strip = try XCTUnwrap(imageStrip(in: host))
+        let editor = try XCTUnwrap(field.enclosingScrollView)
+        let frame = editor.convert(strip.bounds, from: strip)
+        XCTAssertGreaterThan(frame.minX, editor.bounds.minX)
+        XCTAssertLessThan(frame.maxX, editor.bounds.maxX)
     }
 
     @MainActor

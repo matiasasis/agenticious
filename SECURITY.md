@@ -26,7 +26,8 @@ See [Cleanup tasks](README.md#cleanup-tasks) for how to remove or retry a comman
 Review pending commands from **Cleanup** or when finishing. Trusting a workspace
 does not authorize the agent’s cleanup commands. You can defer them and review them after archiving.
 
-**Approve all** includes retries across workspaces. Check every command first.
+**Approve all** (**Approve and run** in unreleased builds) includes retries across workspaces.
+Check every command first.
 For a removed worktree, Cleanup uses an empty temporary folder. Commands still have access to your
 Mac, including files outside that folder.
 

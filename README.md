@@ -655,14 +655,14 @@ Select it to see them by workspace and task. **Approve** schedules a command for
 For an archived task, **Approve & run** or **Retry** runs just that item. **Discard** forgets it without
 running it. Resolving the last item releases a clean, unshared worktree.
 
-**Unreleased** — **Back** and **Approve all** stay visible as you scroll or discard items in a long list.
-Choose **Back** to return to your previous page without approving anything else.
-
 Review every command before choosing **Approve all**. You return to the previous page
 while archived commands run in the background, including retries. Other agents’ commands wait until
 they finish. The orange fill and count show how many items remain in this batch. At zero, the button
 disappears unless a command failed or more items need review. Busy sessions and commands added
 after approval stay out of the batch. Choose **Back** to leave Cleanup without approving anything.
+
+**Unreleased** — **Approve all** is now **Approve and run**. It stays visible alongside **Back**
+as you scroll or discard items in a long list.
 
 If an archived worktree is already gone, Cleanup shows a warning and runs each retry in an empty
 temporary folder. Commands that need the original files can still fail. Check the resource before
@@ -677,7 +677,7 @@ container beside the command. If that’s the only problem when you retry from C
 stays pending without another dialog. Agenticious doesn’t start the container for you.
 
 **Unreleased** — For older commands that loop over temporary worktrees in `scratchpad/wt`
-and then run `git worktree prune`, **Retry** and **Approve all** can check whether cleanup is
+and then run `git worktree prune`, **Retry** and **Approve and run** can check whether cleanup is
 already complete. When the original worktree is gone, Agenticious checks the folder and the
 original repository’s worktree list. If both are clear, the item disappears without running
 the command. If files or registrations remain, or the check fails, the item stays in Cleanup.
