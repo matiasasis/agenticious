@@ -559,6 +559,9 @@ Select it to see them by workspace and task. **Approve** schedules a command for
 For an archived task, **Approve & run** or **Retry** runs just that item. **Discard** forgets it without
 running it. Resolving the last item releases a clean, unshared worktree.
 
+**Unreleased** — **Back** and **Approve all** stay visible as you scroll or discard items in a long list.
+Choose **Back** to return to your previous page without approving anything else.
+
 Review every command before choosing **Approve all**. You return to the previous page
 while archived commands run in the background, including retries. Other agents’ commands wait until
 they finish. The orange fill and count show how many items remain in this batch. At zero, the button

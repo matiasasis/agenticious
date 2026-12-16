@@ -131,7 +131,8 @@ struct CleanupInbox: View {
             } else {
                 Text("Review these commands before approving. They run on your Mac outside the agent’s sandbox. **Approve all** runs archived commands and retries in the background. Other commands run when their agents finish.")
                     .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    // A fixed height at the split view’s minimum width can push both columns offscreen.
+                    .layoutPriority(1)
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 16) {
                         ForEach(store.projectGroups) { group in
