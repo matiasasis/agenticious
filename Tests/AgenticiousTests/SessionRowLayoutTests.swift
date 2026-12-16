@@ -2,28 +2,45 @@ import SwiftUI
 import XCTest
 @testable import Agenticious
 
+@MainActor
 final class SessionRowLayoutTests: XCTestCase {
-    @MainActor
+    func testInterruptedCardWithoutBranchKeepsResumeOnTheRight() throws {
+        for width: CGFloat in [260, 390] {
+            let row = layout(status: .interrupted, width: width)
+            let resume = try XCTUnwrap(row.controls["Resume"])
+            XCTAssertEqual(row.card.maxX - resume.maxX, 10, accuracy: 1)
+        }
+    }
+
     func testDoneCardKeepsItsActionsAtOppositeEdges() throws {
+        for width: CGFloat in [260, 390] {
+            let row = layout(status: .done(nil), width: width)
+            let followUp = try XCTUnwrap(row.controls["Continue"])
+            let finish = try XCTUnwrap(row.controls["Mark as finished"])
+            XCTAssertEqual(followUp.minX - row.card.minX, row.card.maxX - finish.maxX, accuracy: 1)
+        }
+    }
+
+    private func layout(status: SessionStatus, width: CGFloat) -> (card: CGRect, controls: [String: CGRect]) {
         let session = AgentSession(task: "Check the sidebar", agent: .codex, project: .none,
                                    directory: FileManager.default.temporaryDirectory)
         session.isRunning = false
         session.conversationID = "example"
-        session.status = .done(nil)
+        session.status = status
 
-        for width: CGFloat in [260, 390] {
-            let cardView = SessionRow(session: session, isSelected: true).frame(width: width)
-                .environment(\.accessibilityEnabled, true)
-            let host = NSHostingView(rootView: cardView)
-            let window = NSWindow(contentRect: CGRect(origin: .zero, size: host.fittingSize),
-                                  styleMask: .borderless, backing: .buffered, defer: false)
-            window.contentView = host
-            host.layoutSubtreeIfNeeded()
-            let controls = host.accessibilityChildren() as? [AnyObject] ?? []
-            let followUp = try XCTUnwrap(controls.first { $0.accessibilityLabel?() == "Continue" }?.accessibilityFrame?())
-            let finish = try XCTUnwrap(controls.first { $0.accessibilityLabel?() == "Mark as finished" }?.accessibilityFrame?())
-            let card = host.accessibilityFrame()
-            XCTAssertEqual(followUp.minX - card.minX, card.maxX - finish.maxX, accuracy: 1)
+        let cardView = SessionRow(session: session, isSelected: true).frame(width: width)
+            .environment(\.accessibilityEnabled, true)
+        let host = NSHostingView(rootView: cardView)
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: host.fittingSize),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        var frames: [String: CGRect] = [:]
+        for control in host.accessibilityChildren() as? [AnyObject] ?? [] {
+            if let label = control.accessibilityLabel?() {
+                frames[label] = control.accessibilityFrame?()
+            }
         }
+        return (host.accessibilityFrame(), frames)
     }
 }
