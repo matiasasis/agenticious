@@ -13,6 +13,9 @@ These commands run on your Mac outside the agent’s sandbox when you archive th
 Workspace commands and commands saved before 1.6.0 can run without this approval.
 See [Cleanup tasks](README.md#cleanup-tasks) for how to remove or retry a command.
 
+**Unreleased** · Review pending commands from **Cleanup** or when finishing. Trusting a workspace
+does not authorize the agent’s cleanup commands. You can defer them and review them after archiving.
+
 The **+** button shares local file paths with the agent. Pasted images are saved in the session
 folder when sent. Check attachments for sensitive information before sending them or including
 them in a report.
