@@ -96,6 +96,20 @@ final class ReplyComposerTests: XCTestCase {
     }
 
     @MainActor
+    func testNarrowComposerShowsFourthLineOfQuestion() throws {
+        let chat = AgentSession(task: "Chat", agent: .codex, project: .none, directory: URL(fileURLWithPath: "/tmp"))
+        let question = "Which checks should I run?\n1. Unit tests\n2. Integration tests"
+        chat.status = .needsYou(question)
+        let view = NSHostingView(rootView: ReplyComposer(session: chat).frame(width: 420))
+        try render(view, name: "question", width: 420)
+        let threeLineHeight = view.frame.height
+
+        chat.status = .needsYou(question + "\n3. Both")
+        try render(view, name: "question-four-lines", width: 420)
+        XCTAssertGreaterThan(view.frame.height, threeLineHeight)
+    }
+
+    @MainActor
     func testLongDraftScrollsInNarrowBusyChat() throws {
         let chat = AgentSession(task: "Chat", agent: .claude, project: .none, directory: URL(fileURLWithPath: "/tmp"),
                                 taskType: TaskType(template: TaskTemplate(name: "Pair", sessionMode: .ongoing), input: "Question"))
