@@ -60,6 +60,8 @@ final class SessionStore: ObservableObject {
     @Published private(set) var serverError: String?
     @Published var selection: Selection? = .overview
     @Published var cleanupReview: CleanupReview?
+    @Published var cleanupProgress: CleanupProgress?
+    var selectionBeforeCleanup: Selection?
     @Published var history = SessionHistory()
     @Published var composer: Composer?
     /// The Add workspace window, where a folder is opened or a new one is created, and the step it opens on.
@@ -224,16 +226,32 @@ final class SessionStore: ObservableObject {
     }
 
     func runArchive(_ session: AgentSession, retryOnly: CleanupTask? = nil, includeWorkspace: Bool = true) {
-        guard !session.isArchiving, session.backgroundTask == nil else { return }
+        guard session.canReviewCleanup else { return }
+        let approved = session.cleanupTasks.filter { $0.isApproved && (retryOnly == nil || $0.id == retryOnly?.id) }
+        prepareArchive(session)
+        Task {
+            let result = await performArchive(session, approved: approved, includeWorkspace: includeWorkspace)
+            if !result.warnings.isEmpty {
+                alert = AppMessage(result.processesStopped ? "Archived, but some things were left behind" : "Couldn't archive the agent",
+                                   details: result.warnings)
+            }
+        }
+    }
+
+    func prepareArchive(_ session: AgentSession) {
         save(session)
         session.isArchiving = true
         PermissionInterpreter.releaseForArchive(in: session)
         session.backgroundTask = "Archiving…"
+    }
+
+    func performArchive(_ session: AgentSession, approved: [CleanupTask], includeWorkspace: Bool,
+                        batchRemaining: Int? = nil) async -> CleanupResult {
         let id = session.id
         // Once the exit watch has reaped the shell, its pid may belong to another process.
         let processID = session.isRunning && session.terminalView?.process.running == true ? session.terminalView?.process.shellPid : nil
-        let worktree = session.worktreeRemoved ? nil : session.worktree
-        let approved = session.cleanupTasks.filter { $0.isApproved && (retryOnly == nil || $0.id == retryOnly?.id) }
+        let retryRemovedWorktree = !includeWorkspace && session.cleanupWorktreeMissing
+        let worktree = session.worktreeRemoved || retryRemovedWorktree ? nil : session.worktree
         let tasks = approved + (includeWorkspace ? WorkspaceCleanup.tasks(for: session.project) : [])
         let deferred = approved.count < session.cleanupTasks.count
         let directory = session.directory
@@ -241,8 +259,8 @@ final class SessionStore: ObservableObject {
             "AGENTICIOUS_SESSION": id.uuidString,
             "AGENTICIOUS_DIRECTORY": session.directory.path,
             "AGENTICIOUS_PROJECT": session.project.path ?? "",
-            "AGENTICIOUS_WORKTREE": worktree?.path ?? "",
-            "AGENTICIOUS_BRANCH": worktree?.branch ?? "",
+            "AGENTICIOUS_WORKTREE": session.worktree?.path ?? "",
+            "AGENTICIOUS_BRANCH": session.worktree?.branch ?? "",
         ]
         let sharedWorktree = worktree.map { tree in
             sessions.contains {
@@ -250,44 +268,49 @@ final class SessionStore: ObservableObject {
                     && ($0.directory.path == tree.path || $0.directory.path.hasPrefix(tree.path + "/"))
             }
         } ?? false
-        Task {
-            let result = await Task.detached {
-                SessionCleanup.run(id: id, processID: processID, worktree: worktree, sharedWorktree: sharedWorktree,
-                                   awaitingApproval: deferred,
-                                   tasks: tasks, directory: directory, environment: environment) { step in
-                    Task { @MainActor in
-                        if let session = self.session(id), session.isArchiving { session.backgroundTask = step }
+        let result = await Task.detached {
+            SessionCleanup.run(id: id, processID: processID, worktree: worktree, sharedWorktree: sharedWorktree,
+                               awaitingApproval: deferred, retryRemovedWorktree: retryRemovedWorktree,
+                               tasks: tasks, directory: directory, environment: environment) { step, completed in
+                Task { @MainActor in
+                    guard session.isArchiving else { return }
+                    session.backgroundTask = step
+                    if let batchRemaining, completed < approved.count {
+                        self.cleanupProgress?.advance(to: batchRemaining - completed)
                     }
                 }
-            }.value
-            for task in approved {
-                guard let index = session.cleanupTasks.firstIndex(where: { $0.id == task.id }) else { continue }
-                if let failure = result.failures[task.id] {
-                    session.cleanupTasks[index].failure = failure
-                } else if result.completedCleanup.contains(task.id) {
-                    session.cleanupTasks.remove(at: index)
-                }
             }
-            if result.processesStopped {
-                if session.terminalView?.process.running == true { session.terminalView?.terminate() }
-                session.terminalView?.removeFromSuperview()
-                session.terminalView = nil
-                session.terminalBridge = nil
-                if session.isRunning || (!session.status.isFinished && session.status != .interrupted) { session.recordExit(nil) }
-                session.worktreeRemoved = session.worktreeRemoved || result.worktreeRemoved
-                session.isMarkedFinished = true
+        }.value
+        finishArchive(session, approved: approved, result: result, inBatch: batchRemaining != nil)
+        return result
+    }
+
+    private func finishArchive(_ session: AgentSession, approved: [CleanupTask], result: CleanupResult, inBatch: Bool) {
+        for task in approved {
+            guard let index = session.cleanupTasks.firstIndex(where: { $0.id == task.id }) else { continue }
+            if let failure = result.failures[task.id] {
+                session.cleanupTasks[index].failure = failure
+            } else if result.completedCleanup.contains(task.id) {
+                session.cleanupTasks.remove(at: index)
+            }
+        }
+        if result.processesStopped {
+            if session.terminalView?.process.running == true { session.terminalView?.terminate() }
+            session.terminalView?.removeFromSuperview()
+            session.terminalView = nil
+            session.terminalBridge = nil
+            if session.isRunning || (!session.status.isFinished && session.status != .interrupted) { session.recordExit(nil) }
+            session.worktreeRemoved = session.worktreeRemoved || result.worktreeRemoved
+            session.isMarkedFinished = true
+            if !inBatch {
                 notifications.playSound("Pop")
                 if selection == .session(session.id) { show(.queue) }
             }
-            session.isArchiving = false
-            session.backgroundTask = nil
-            save(session)
-            updateBadge()
-            if !result.warnings.isEmpty {
-                alert = AppMessage(result.processesStopped ? "Archived, but some things were left behind" : "Couldn't archive the agent",
-                                   details: result.warnings)
-            }
         }
+        session.isArchiving = false
+        session.backgroundTask = nil
+        save(session)
+        updateBadge()
     }
 
     func endSession(_ session: AgentSession) {
@@ -496,8 +519,7 @@ final class SessionStore: ObservableObject {
 
     /// Removes the agent's worktree folder (git refuses if it has uncommitted changes). The branch stays.
     func deleteWorktree(of session: AgentSession) {
-        guard !session.isArchiving else { return }
-        guard let worktree = session.worktree else { return }
+        guard session.canDeleteWorktree, let worktree = session.worktree else { return }
 
         do {
             try Worktrees.remove(worktree)

@@ -11,15 +11,13 @@ struct CleanupResult {
 }
 
 enum SessionCleanup {
-    /// `progress` hears each step as it starts, for the card to show. Cleanup `tasks` run in `directory` once the agent
-    /// has stopped and before its worktree is removed, so they can still use the worktree's own scripts.
-    /// With `awaitingApproval`, some of the agent's cleanup hasn't been approved yet, so its worktree stays for
-    /// those commands to run in on retry.
+    /// Progress includes the number of commands already attempted, including failures.
     static func run(id: UUID, processID: Int32?, worktree: Worktree?, sharedWorktree: Bool, awaitingApproval: Bool = false,
-                    tasks: [CleanupTask] = [], directory: URL? = nil, environment: [String: String] = [:],
-                    supportDirectory: URL? = nil, progress: (String) -> Void = { _ in }) -> CleanupResult {
+                    retryRemovedWorktree: Bool = false, tasks: [CleanupTask] = [], directory: URL? = nil,
+                    environment: [String: String] = [:], supportDirectory: URL? = nil,
+                    progress: (String, Int) -> Void = { _, _ in }) -> CleanupResult {
         var result = CleanupResult()
-        progress("Stopping the agent…")
+        progress("Stopping the agent…", 0)
         do {
             try stopProcesses(id: id, processID: processID)
             result.processesStopped = true
@@ -28,9 +26,13 @@ enum SessionCleanup {
             return result
         }
         let folder = directory ?? worktree.map { URL(fileURLWithPath: $0.path) } ?? FileManager.default.homeDirectoryForCurrentUser
-        for task in tasks where task.isApproved {
-            progress("Cleaning up: \(task.title)…")
-            switch CleanupRunner.run(task, in: folder, environment: environment) {
+        let approved = tasks.filter(\.isApproved)
+        for (index, task) in approved.enumerated() {
+            progress("Cleaning up: \(task.title)…", index)
+            let outcome = retryRemovedWorktree
+                ? CleanupRunner.retryWithoutWorktree(task, environment: environment)
+                : CleanupRunner.run(task, in: folder, environment: environment)
+            switch outcome {
             case .succeeded: result.completedCleanup.append(task.id)
             case let .failed(reason):
                 result.failures[task.id] = reason
@@ -41,7 +43,7 @@ enum SessionCleanup {
             if sharedWorktree {
                 result.warnings.append("Archived the agent, but kept its worktree because another queued agent uses it.")
             } else {
-                progress("Removing its worktree…")
+                progress("Removing its worktree…", approved.count)
                 do {
                     try Worktrees.remove(worktree)
                     result.worktreeRemoved = true
@@ -50,7 +52,7 @@ enum SessionCleanup {
                 }
             }
         }
-        progress("Cleaning up…")
+        progress("Cleaning up…", approved.count)
         let support = supportDirectory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let configuration = support.appendingPathComponent("Agenticious/sessions/\(id.uuidString)")
         do {

@@ -564,6 +564,15 @@ Select it to see them by workspace and task. **Approve** schedules a command for
 For an archived task, **Approve & run** or **Retry** runs just that item. **Discard** forgets it without
 running it. Resolving the last item releases a clean, unshared worktree.
 
+**Unreleased** — Review every command before choosing **Approve all**. You return to the previous page
+while archived commands run in the background, including retries. Other agents’ commands wait until
+they finish. The orange fill and count show how many items remain in this batch. At zero, the button
+disappears unless a command failed or more items need review.
+
+Also unreleased, **Delete worktree** waits until you resolve pending cleanup. If an archived worktree
+is already gone, Cleanup shows a warning and runs each retry in an empty temporary folder. Commands
+that need the original files can still fail. Check the resource before discarding the command.
+
 When you finish, end or archive a task with pending commands, review the full commands in the dialog.
 **Mark all as finished** shows one review for the whole group.
 

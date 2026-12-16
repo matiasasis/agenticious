@@ -38,7 +38,7 @@ final class SessionCleanupTests: XCTestCase {
         try FileManager.default.createDirectory(at: configuration, withIntermediateDirectories: true)
         var steps: [String] = []
         let result = SessionCleanup.run(id: id, processID: nil, worktree: worktree, sharedWorktree: false,
-                                        supportDirectory: root) { steps.append($0) }
+                                        supportDirectory: root) { step, _ in steps.append(step) }
         XCTAssertEqual(steps, ["Stopping the agent…", "Removing its worktree…", "Cleaning up…"])
         XCTAssertTrue(result.processesStopped)
         XCTAssertTrue(result.worktreeRemoved, result.warnings.joined(separator: "; "))

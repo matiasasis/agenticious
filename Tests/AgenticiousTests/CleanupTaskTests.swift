@@ -71,7 +71,7 @@ final class CleanupTaskTests: XCTestCase {
         var steps: [String] = []
 
         let result = SessionCleanup.run(id: UUID(), processID: nil, worktree: worktree, sharedWorktree: false, tasks: tasks,
-                                        directory: URL(fileURLWithPath: worktree.path), supportDirectory: root) { steps.append($0) }
+                                        directory: URL(fileURLWithPath: worktree.path), supportDirectory: root) { step, _ in steps.append(step) }
 
         XCTAssertEqual(steps, ["Stopping the agent…", "Cleaning up: Record folder…", "Cleaning up: Broken…", "Cleaning up…"])
         XCTAssertEqual(result.completedCleanup, [tasks[0].id])
@@ -81,7 +81,7 @@ final class CleanupTaskTests: XCTestCase {
         XCTAssertFalse(result.worktreeRemoved)
         XCTAssertEqual(result.failures[tasks[1].id], "exit 1: broken")
         let retry = SessionCleanup.run(id: UUID(), processID: nil, worktree: worktree, sharedWorktree: false,
-                                       tasks: [CleanupTask(command: "true")], supportDirectory: root) { _ in }
+                                       tasks: [CleanupTask(command: "true")], supportDirectory: root)
         XCTAssertTrue(retry.worktreeRemoved)
     }
 }

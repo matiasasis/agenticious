@@ -4,6 +4,127 @@ import XCTest
 
 final class CleanupReviewTests: XCTestCase {
     @MainActor
+    func testApproveAllReturnsToPreviousPageAndCountsEachCommandUntilHidden() async throws {
+        let bench = try CleanupBench(count: 2)
+        defer { bench.close() }
+        let store = bench.store
+        let active = store.sessions[0], archived = store.sessions[1]
+        archived.isMarkedFinished = true
+        archived.addCleanup(CleanupTask(command: "test -f cleaned && touch retried"))
+        store.selection = .session(archived.id)
+        store.showCleanup()
+        store.showCleanup()
+        var counts: [Int] = []
+        let observation = store.$cleanupProgress.compactMap { $0?.remaining }.removeDuplicates().sink { counts.append($0) }
+        defer { observation.cancel() }
+
+        store.approveAllCleanup(store.cleanupChoices)
+        XCTAssertEqual(store.selection, .session(archived.id))
+        XCTAssertEqual(store.cleanupProgress?.fractionRemaining, 1)
+        XCTAssertTrue(archived.isArchiving)
+        XCTAssertFalse(active.isArchiving)
+        XCTAssertTrue(active.unapprovedCleanup.isEmpty)
+        try await bench.waitForBatch()
+
+        XCTAssertEqual(counts, [3, 2, 1, 0])
+        XCTAssertEqual(store.cleanupCount, 0)
+        XCTAssertEqual(store.selection, .session(archived.id))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: archived.directory.appendingPathComponent("retried").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: active.directory.appendingPathComponent("cleaned").path))
+        XCTAssertFalse(active.isMarkedFinished)
+        XCTAssertFalse(active.canDeleteWorktree)
+    }
+
+    @MainActor
+    func testApproveAllSkipsBusyAndLateCommandsAndKeepsFailuresForReview() async throws {
+        let bench = try CleanupBench(count: 3)
+        defer { bench.close() }
+        let store = bench.store
+        let failed = store.sessions[0], busy = store.sessions[1], success = store.sessions[2]
+        for session in store.sessions { session.isMarkedFinished = true }
+        failed.addCleanup(CleanupTask(command: "exit 7"))
+        store.selection = .history
+        store.showCleanup()
+        let reviewed = store.cleanupChoices
+        busy.backgroundTask = "Starting…"
+        failed.addCleanup(CleanupTask(command: "touch late", isApproved: false))
+        store.approveAllCleanup(reviewed)
+        store.approveAllCleanup(store.cleanupChoices)
+        XCTAssertEqual(store.cleanupProgress?.total, 3)
+        XCTAssertEqual(store.selection, .history)
+        XCTAssertTrue(success.isArchiving)
+        try await bench.waitForBatch()
+
+        XCTAssertEqual(failed.cleanupTasks.map(\.command), ["exit 7", "touch late"])
+        XCTAssertEqual(failed.cleanupTasks.first?.failure, "exit 7")
+        XCTAssertEqual(failed.unapprovedCleanup.count, 1)
+        XCTAssertEqual(busy.unapprovedCleanup.count, 1)
+        XCTAssertTrue(success.cleanupTasks.isEmpty)
+        XCTAssertNil(store.alert)
+        let saved = try SessionDatabase(url: bench.url).load()
+        XCTAssertEqual(saved.first { $0.id == failed.id }?.cleanupTasks, failed.cleanupTasks)
+    }
+
+    @MainActor
+    func testRemovedWorktreeRetryUsesAnEmptyFolderAndKeepsScriptFailures() async throws {
+        let bench = try CleanupBench(count: 1)
+        defer { bench.close() }
+        let store = bench.store
+        let session = store.sessions[0]
+        let record = session.directory.appendingPathComponent("record")
+        session.directory.appendPathComponent("removed")
+        session.isMarkedFinished = true
+        session.worktreeRemoved = true
+        session.cleanupTasks = [
+            CleanupTask(command: "pwd > '\(record.path)'"),
+            CleanupTask(command: "./missing-script")
+        ]
+        store.showCleanup()
+        store.approveAllCleanup(store.cleanupChoices)
+        try await bench.waitForBatch()
+
+        let folder = try String(contentsOf: record, encoding: .utf8).trimmingCharacters(in: .newlines)
+        XCTAssertFalse(folder.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: session.directory.path))
+        XCTAssertEqual(session.cleanupTasks.map(\.command), ["./missing-script"])
+        XCTAssertTrue(session.cleanupTasks.first?.failure?.contains("Original worktree removed") == true)
+    }
+
+    @MainActor
+    func testSingleRetryHandlesWorktreeRemovedOutsideTheApp() async throws {
+        let bench = try CleanupBench(count: 1)
+        defer { bench.close() }
+        let store = bench.store
+        let session = store.sessions[0]
+        let project = session.directory
+        session.directory = project.appendingPathComponent("missing")
+        session.worktree = Worktree(repositoryRoot: project.path, path: session.directory.path, branch: "demo")
+        session.isMarkedFinished = true
+        XCTAssertTrue(session.cleanupWorktreeMissing)
+        store.approveOrRetry(session.cleanupTasks[0], in: session)
+        try await bench.waitForArchive()
+        XCTAssertTrue(session.cleanupTasks.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: project.appendingPathComponent("cleaned").path))
+        XCTAssertNil(store.alert)
+    }
+
+    @MainActor
+    func testSidebarButtonHidesAfterApprovingOnlyActiveCommands() async throws {
+        let bench = try CleanupBench(count: 1)
+        defer { bench.close() }
+        let store = bench.store
+        store.showCleanup()
+        store.approveAllCleanup(store.cleanupChoices)
+        XCTAssertEqual(store.selection, .overview)
+        XCTAssertGreaterThan(NSHostingView(rootView: CleanupButton().environmentObject(store)).fittingSize.height, 0)
+        try await bench.waitForBatch()
+        XCTAssertEqual(NSHostingView(rootView: CleanupButton().environmentObject(store)).fittingSize.height, 0)
+        XCTAssertFalse(store.sessions[0].isMarkedFinished)
+        XCTAssertTrue(store.sessions[0].unapprovedCleanup.isEmpty)
+    }
+
+    @MainActor
     func testVisuallyIdenticalPathsDoNotShareApproval() throws {
         let bench = try CleanupBench(count: 1)
         defer { bench.close() }
@@ -136,6 +257,14 @@ private struct CleanupBench {
             try db.save(session)
         }
         store = SessionStore(databaseURL: url, port: 0)
+    }
+
+    func waitForBatch() async throws {
+        for _ in 0..<200 {
+            if store.cleanupProgress == nil { return }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTFail("Cleanup did not complete")
     }
 
     func waitForArchive() async throws {

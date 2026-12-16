@@ -31,7 +31,7 @@ struct CleanupReview: Identifiable {
 
     @MainActor
     func canProceed(_ session: AgentSession) -> Bool {
-        guard !session.isArchiving, session.backgroundTask == nil else { return false }
+        guard session.canReviewCleanup else { return false }
         switch action {
         case .finish: return session.canMarkFinished
         case .archive: return !session.isMarkedFinished
@@ -42,7 +42,42 @@ struct CleanupReview: Identifiable {
     }
 }
 
+struct CleanupProgress {
+    let total: Int
+    private(set) var remaining: Int
+
+    init(total: Int) {
+        self.total = total
+        remaining = total
+    }
+
+    var fractionRemaining: Double { Double(remaining) / Double(total) }
+
+    mutating func advance(to count: Int) {
+        remaining = min(remaining, count)
+    }
+}
+
 extension AgentSession {
+    var canReviewCleanup: Bool { !isArchiving && backgroundTask == nil }
+
+    var canDeleteWorktree: Bool { !isRunning && canReviewCleanup && cleanupTasks.isEmpty }
+
+    var cleanupWorktreeMissing: Bool {
+        guard isMarkedFinished else { return false }
+        if worktreeRemoved { return true }
+        guard let worktree else { return false }
+        return !FileManager.default.fileExists(atPath: worktree.path)
+    }
+
+    @discardableResult
+    func approveForReview(_ choices: Set<CleanupReview.Choice>) -> [CleanupTask] {
+        cleanupForReview.compactMap { task in
+            guard choices.contains(.init(self, task)) else { return nil }
+            return approveCleanup(task)
+        }
+    }
+
     var cleanupForReview: [CleanupTask] {
         isMarkedFinished ? cleanupTasks : unapprovedCleanup
     }
@@ -57,8 +92,67 @@ extension SessionStore {
         cleanupSessions.reduce(0) { $0 + $1.cleanupForReview.count }
     }
 
+    func showCleanup() {
+        guard selection != .cleanup else { return }
+        selectionBeforeCleanup = selection
+        selection = .cleanup
+    }
+
+    func leaveCleanup() {
+        if case let .session(id) = selectionBeforeCleanup, session(id) == nil {
+            selection = .overview
+        } else {
+            selection = selectionBeforeCleanup ?? .overview
+        }
+    }
+
+    var cleanupChoices: Set<CleanupReview.Choice> {
+        Set(cleanupSessions.filter(\.canReviewCleanup).flatMap { session in
+            session.cleanupForReview.map { CleanupReview.Choice(session, $0) }
+        })
+    }
+
+    func approveAllCleanup(_ choices: Set<CleanupReview.Choice>) {
+        guard cleanupProgress == nil else { return }
+        var retries: [CleanupRetry] = []
+        var total = 0
+        for session in cleanupSessions where session.canReviewCleanup {
+            let selected = session.approveForReview(choices)
+            guard !selected.isEmpty else { continue }
+            total += selected.count
+            if session.isMarkedFinished {
+                prepareArchive(session)
+                retries.append((session, selected))
+            }
+        }
+        guard total > 0 else { return }
+        cleanupProgress = CleanupProgress(total: total)
+        leaveCleanup()
+        Task { await runCleanupBatch(retries) }
+    }
+
+    private typealias CleanupRetry = (session: AgentSession, tasks: [CleanupTask])
+
+    private func runCleanupBatch(_ retries: [CleanupRetry]) async {
+        var remaining = retries.reduce(0) { $0 + $1.tasks.count }
+        if remaining != cleanupProgress?.total {
+            try? await Task.sleep(for: .milliseconds(250))
+            cleanupProgress?.advance(to: remaining)
+        }
+        var warnings: [String] = []
+        for (session, tasks) in retries {
+            let result = await performArchive(session, approved: tasks, includeWorkspace: false, batchRemaining: remaining)
+            remaining -= tasks.count
+            cleanupProgress?.advance(to: remaining)
+            if result.failures.isEmpty { warnings += result.warnings }
+        }
+        try? await Task.sleep(for: .milliseconds(650))
+        cleanupProgress = nil
+        if !warnings.isEmpty { alert = AppMessage("Some cleanup needs attention", details: warnings) }
+    }
+
     func discardCleanup(_ task: CleanupTask, in session: AgentSession) {
-        guard !session.isArchiving else { return }
+        guard session.canReviewCleanup else { return }
         session.cleanupTasks.removeAll { $0.id == task.id }
         if session.isMarkedFinished && session.cleanupTasks.isEmpty && session.worktree != nil && !session.worktreeRemoved {
             runArchive(session, includeWorkspace: false)
@@ -66,9 +160,8 @@ extension SessionStore {
     }
 
     func approveOrRetry(_ task: CleanupTask, in session: AgentSession) {
-        guard !session.isArchiving else { return }
-        session.approveCleanup(task)
-        if session.isMarkedFinished, let approved = session.cleanupTasks.first(where: { $0.id == task.id }) {
+        guard session.canReviewCleanup else { return }
+        if let approved = session.approveCleanup(task), session.isMarkedFinished {
             runArchive(session, retryOnly: approved, includeWorkspace: false)
         }
     }
@@ -86,9 +179,7 @@ extension SessionStore {
         cleanupReview = nil
         let approved = review.choices.intersection(selected)
         for session in review.sessions where review.canProceed(session) {
-            for task in session.unapprovedCleanup where approved.contains(.init(session, task)) {
-                session.approveCleanup(task)
-            }
+            session.approveForReview(approved)
             switch review.action {
             case .end: session.status = .ended("Ended by you.")
             case .endSession: session.status = .ended("Session ended by you.")

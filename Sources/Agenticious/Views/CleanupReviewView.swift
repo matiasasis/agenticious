@@ -64,6 +64,51 @@ struct CleanupReviewView: View {
     }
 }
 
+struct CleanupButton: View {
+    @EnvironmentObject private var store: SessionStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let progress = store.cleanupProgress
+        let count = progress?.remaining ?? store.cleanupCount
+        let selected = store.selection == .cleanup
+        if count > 0 || selected || progress != nil {
+            Button(action: store.showCleanup) {
+                label(count)
+                    .foregroundStyle(selected ? AgenticiousStyle.lime : .orange)
+                    .background(AgenticiousStyle.panel)
+                    .overlay {
+                        if let progress {
+                            label(count)
+                                .foregroundStyle(AgenticiousStyle.ink)
+                                .background(.orange)
+                                .mask {
+                                    Rectangle()
+                                        .scaleEffect(x: progress.fractionRemaining, anchor: .leading)
+                                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: count)
+                                }
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityValue(progress.map { "\(count) of \($0.total) remaining" } ?? "\(count)")
+        }
+    }
+
+    private func label(_ count: Int) -> some View {
+        HStack(spacing: 12) {
+            Label("Cleanup", systemImage: "checklist")
+            Spacer()
+            Text("\(count)").monospacedDigit()
+        }
+        .scaledFont(.callout.weight(.semibold))
+        .padding(14)
+    }
+}
+
 struct CleanupInbox: View {
     @EnvironmentObject private var store: SessionStore
 
@@ -72,13 +117,19 @@ struct CleanupInbox: View {
             HStack {
                 Text("Cleanup").scaledFont(.system(size: 30, weight: .bold, design: .rounded))
                 Spacer()
-                Button("Back to queue", systemImage: "arrow.left") { store.show(.queue) }
+                Button("Back", systemImage: "arrow.left", action: store.leaveCleanup)
                     .buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
+                if !store.cleanupSessions.isEmpty {
+                    let choices = store.cleanupChoices
+                    Button("Approve all") { store.approveAllCleanup(choices) }
+                        .buttonStyle(AgenticiousButtonStyle(isCompact: true))
+                        .disabled(choices.isEmpty || store.cleanupProgress != nil)
+                }
             }
             if store.cleanupSessions.isEmpty {
                 ContentUnavailableView("Cleanup is up to date", systemImage: "checkmark.circle")
             } else {
-                Text("Commands run on your Mac outside the agent’s sandbox. Approve them for later or run them now for archived tasks.")
+                Text("Review these commands before approving. They run on your Mac outside the agent’s sandbox. **Approve all** runs archived commands and retries in the background. Other commands run when their agents finish.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 ScrollView {
@@ -114,6 +165,10 @@ private struct CleanupSessionCard: View {
                     .scaledFont(.caption.weight(.semibold))
                     .foregroundStyle(AgenticiousStyle.violet)
             }
+            if session.cleanupWorktreeMissing {
+                Label("Worktree removed. Commands run in an empty temporary folder.", systemImage: "exclamationmark.triangle")
+                    .scaledFont(.callout).foregroundStyle(.orange)
+            }
             ForEach(session.cleanupForReview) { task in
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 12) {
@@ -127,7 +182,7 @@ private struct CleanupSessionCard: View {
                 }
             }
         }
-        .disabled(session.isArchiving || session.backgroundTask != nil)
+        .disabled(!session.canReviewCleanup)
         .padding(16)
         .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 14))
     }
