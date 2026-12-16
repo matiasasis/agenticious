@@ -49,9 +49,11 @@ extension AgentSession {
         cleanupTasks.append(task)
     }
 
-    func approveCleanup(_ task: CleanupTask) {
-        guard let index = cleanupTasks.firstIndex(where: { $0.id == task.id }) else { return }
-        cleanupTasks[index].isApproved = true
+    @discardableResult
+    func approveCleanup(_ task: CleanupTask) -> CleanupTask? {
+        guard let index = cleanupTasks.firstIndex(where: { $0.id == task.id }) else { return nil }
+        if !cleanupTasks[index].isApproved { cleanupTasks[index].isApproved = true }
+        return cleanupTasks[index]
     }
 
     var unapprovedCleanup: [CleanupTask] { cleanupTasks.filter { !$0.isApproved } }
@@ -83,6 +85,21 @@ enum CleanupRunner {
     enum Outcome: Equatable {
         case succeeded
         case failed(String)
+    }
+
+    // Older archives could delete the worktree before a retry. Never redirect relative paths into the main checkout.
+    static func retryWithoutWorktree(_ task: CleanupTask, environment: [String: String]) -> Outcome {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        } catch {
+            return .failed(error.localizedDescription)
+        }
+        defer { try? FileManager.default.removeItem(at: folder) }
+        switch run(task, in: folder, environment: environment) {
+        case .succeeded: return .succeeded
+        case let .failed(reason): return .failed("Original worktree removed. Retried in an empty folder. \(reason)")
+        }
     }
 
     /// Runs one command in a login shell, so it sees the user's PATH like the agent did. Gives up after `timeout`.

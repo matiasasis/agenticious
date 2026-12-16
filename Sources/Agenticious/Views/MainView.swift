@@ -191,21 +191,7 @@ private struct Sidebar: View {
                 .buttonStyle(PillButtonStyle(tint: AgenticiousStyle.lime, fillsWidth: true))
                 .disabled(store.sessionsToFinish.isEmpty)
                 .help("Move all done agents across workspaces to History")
-            if store.cleanupCount > 0 || store.selection == .cleanup {
-                Button { store.selection = .cleanup } label: {
-                    HStack(spacing: 12) {
-                        Label("Cleanup", systemImage: "checklist")
-                        Spacer()
-                        Text("\(store.cleanupCount)").monospacedDigit()
-                    }
-                    .scaledFont(.callout.weight(.semibold))
-                    .padding(14)
-                    .foregroundStyle(store.selection == .cleanup ? AgenticiousStyle.lime : .orange)
-                    .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 12))
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(store.selection == .cleanup ? .isSelected : [])
-            }
+            CleanupButton()
             Button { store.selection = .history } label: {
                 HStack(spacing: 12) {
                     Label("History", systemImage: "clock.arrow.circlepath")
@@ -410,8 +396,8 @@ struct SessionMenu: View {
         }
         if session.worktree != nil && !session.worktreeRemoved {
             Button("Delete worktree") { store.deleteWorktree(of: session) }
-                .disabled(session.isRunning || session.isArchiving)
-                .help("Stop the agent first; git refuses if there are uncommitted changes.")
+                .disabled(!session.canDeleteWorktree)
+                .help("Stop the agent and resolve pending cleanup first. Git keeps uncommitted changes.")
         }
         Button("Remove", role: .destructive) { store.remove(session) }
             .disabled(session.isArchiving)
