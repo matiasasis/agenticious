@@ -572,6 +572,7 @@ When you finish, end or archive a task with pending commands, review the full co
 
 **Unreleased · Automatic cleanup**
 
+Items marked **Automatic** run without a separate approval when ownership checks pass.
 The agent can register a resource with `add_cleanup` using `resource` and `identifier`. Agenticious uses a
 fixed operation for a managed resource. It never runs the supplied shell command automatically.
 

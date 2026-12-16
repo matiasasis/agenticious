@@ -4,6 +4,17 @@ import XCTest
 
 final class CleanupReviewTests: XCTestCase {
     @MainActor
+    func testVisuallyIdenticalPathsDoNotShareApproval() throws {
+        let bench = try CleanupBench(count: 1)
+        defer { bench.close() }
+        let session = bench.store.sessions[0]
+        session.addCleanup(CleanupTask(command: "touch caf\u{00E9}", isApproved: true))
+        let other = CleanupTask(command: "touch cafe\u{0301}", isApproved: false)
+        session.addCleanup(other)
+        XCTAssertTrue(session.unapprovedCleanup.contains { $0.id == other.id })
+    }
+
+    @MainActor
     func testArchiveFromABannerOpensThePendingReview() throws {
         let bench = try CleanupBench(count: 1)
         defer { bench.close() }

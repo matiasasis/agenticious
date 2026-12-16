@@ -15,7 +15,8 @@ struct CleanupTaskList: View {
             DisclosureGroup(isExpanded: $isExpanded) {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(session.cleanupTasks) { task in
-                        row(task, source: "From the agent", approve: task.isApproved ? nil : { session.approveCleanup(task) }) {
+                        row(task, source: task.resource == nil ? "From the agent" : "Automatic",
+                            approve: task.isApproved ? nil : { session.approveCleanup(task) }) {
                             store.discardCleanup(task, in: session)
                         }
                     }

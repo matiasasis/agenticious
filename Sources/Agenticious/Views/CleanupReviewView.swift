@@ -15,7 +15,7 @@ struct CleanupReviewView: View {
         VStack(alignment: .leading, spacing: 16) {
             Label("Review cleanup", systemImage: "checklist")
                 .scaledFont(.title2.bold())
-            Text("Selected commands run on your Mac outside the agent’s sandbox. Deferred commands stay in Cleanup. Approved and automatic cleanup still runs.")
+            Text("Selected commands run on your Mac outside the agent’s sandbox. Deferred commands stay in Cleanup. Approved commands, workspace commands and automatic cleanup still run.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             ScrollView {
@@ -48,7 +48,7 @@ struct CleanupReviewView: View {
                 Spacer()
                 if review.action != .retry {
                     Button("Finish without cleanup") { store.resolveCleanup(review, approving: []) }
-                        .help("Defer pending commands. Approved and automatic cleanup still runs.")
+                        .help("Defer pending commands. Approved commands, workspace commands and automatic cleanup still run.")
                 }
                 Button(review.action == .retry ? "Approve & retry" : "Approve & finish") {
                     store.resolveCleanup(review, approving: selected)
