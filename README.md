@@ -30,20 +30,15 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 4. Open the agent’s card. Follow a task in **Activity** or an ongoing session in **Conversation**.
    When the agent is ready, [send a reply](#replies-and-attachments) or open **Terminal** to answer a startup prompt.
 
-## What's new in 1.9.0
+## What's new in 1.10.0
 
-- **Review cleanup when you finish a task.** Choose which pending commands to run. Find deferred commands
-  and failed attempts in **Cleanup** in the sidebar, where you can approve, retry or discard them individually.
-  Previously approved commands and workspace commands still run when you finish.
-- **Return now starts the agent in Summon.** Use **Shift + Return** for a new line. The **+** button
-  attaches files by path, just like in replies. **⌘Return** still works.
-- **Questions are easier to follow.** They appear in larger text above the reply box. In ongoing sessions,
-  **Conversation** keeps each question above your answer even when tool calls are hidden.
-- **Customize the agent name on cards.** Choose **Badge with logo**, **Plain text** or **Hidden** in
-  **Settings → Preferences → Appearance → Task cards**.
-- **Working** dots animate on Home and sidebar cards. With Reduce Motion on, the dots stay still.
-  **Resume** stays on the right of sidebar cards even when there’s no branch to show.
-- **Settings** moved to the gear beside **Providers** in the top bar. You can still press **⌘,**.
+- **Approve cleanup across workspaces.** Review the commands in **Cleanup** and choose **Approve all**
+  to return to the previous page. Archived commands run in the background, including retries.
+  Other agents’ commands run when they finish.
+- **Track progress in the sidebar.** The orange fill shrinks as the count drops to zero. The button
+  disappears when the list is clear. Failed commands stay available to retry or discard.
+- **Retry after a worktree is gone.** Cleanup warns you and runs each retry in an empty temporary
+  folder. Commands that need the original files can still fail.
 
 See [all releases](https://github.com/matiasasis/agenticious/releases) for downloads, checksums and earlier changes.
 
@@ -63,7 +58,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
   **Send** gives the agent your next message. **Cancel** keeps your draft and leaves the task complete.
   To archive the task, choose **Mark as finished** on the right of its sidebar card.
 - **[Replies and attachments](#replies-and-attachments)** let you send screenshots, attach files and check context usage.
-- **[Cleanup tasks](#cleanup-tasks)** let you review commands when you finish a task or return to them later in the sidebar.
+- **[Cleanup tasks](#cleanup-tasks)** let you review commands when you finish a task or approve them together in the sidebar.
 - **Software updates**: check Agenticious, Claude Code, Codex and Oh My Zsh in Settings → Updates. The globe shows how many updates are available.
   Install an Agenticious update once no agent is working.
 - **The real terminal** is one click away. Each agent runs in an embedded terminal (SwiftTerm) that keeps running when you close its window.
@@ -564,12 +559,12 @@ Select it to see them by workspace and task. **Approve** schedules a command for
 For an archived task, **Approve & run** or **Retry** runs just that item. **Discard** forgets it without
 running it. Resolving the last item releases a clean, unshared worktree.
 
-**Unreleased** — Review every command before choosing **Approve all**. You return to the previous page
+Review every command before choosing **Approve all**. You return to the previous page
 while archived commands run in the background, including retries. Other agents’ commands wait until
 they finish. The orange fill and count show how many items remain in this batch. At zero, the button
 disappears unless a command failed or more items need review.
 
-Also unreleased, **Delete worktree** waits until you resolve pending cleanup. If an archived worktree
+**Delete worktree** stays disabled while cleanup is pending. If an archived worktree
 is already gone, Cleanup shows a warning and runs each retry in an empty temporary folder. Commands
 that need the original files can still fail. Check the resource before discarding the command.
 
@@ -634,7 +629,22 @@ plugin links on the [download page](https://matiasasis.github.io/agenticious/) a
 ## Earlier releases
 
 <details>
-<summary>Highlights from 1.1.0 through 1.8.0</summary>
+<summary>Highlights from 1.1.0 through 1.9.0</summary>
+
+### What's new in 1.9.0
+
+- **Review cleanup when you finish a task.** Choose which pending commands to run. Find deferred commands
+  and failed attempts in **Cleanup** in the sidebar, where you can approve, retry or discard them individually.
+  Previously approved commands and workspace commands still run when you finish.
+- **Return now starts the agent in Summon.** Use **Shift + Return** for a new line. The **+** button
+  attaches files by path, just like in replies. **⌘Return** still works.
+- **Questions are easier to follow.** They appear in larger text above the reply box. In ongoing sessions,
+  **Conversation** keeps each question above your answer even when tool calls are hidden.
+- **Customize the agent name on cards.** Choose **Badge with logo**, **Plain text** or **Hidden** in
+  **Settings → Preferences → Appearance → Task cards**.
+- **Working** dots animate on Home and sidebar cards. With Reduce Motion on, the dots stay still.
+  **Resume** stays on the right of sidebar cards even when there’s no branch to show.
+- **Settings** moved to the gear beside **Providers** in the top bar. You can still press **⌘,**.
 
 ### What's new in 1.8.0
 
