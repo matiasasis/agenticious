@@ -69,6 +69,8 @@ struct DashboardMetric: View {
 struct AgenticiousButtonStyle: ButtonStyle {
     var isPrimary = true
     var isCompact = false
+    /// What a primary button is filled with: coral for one that deletes.
+    var tint = AgenticiousStyle.lime
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -77,7 +79,7 @@ struct AgenticiousButtonStyle: ButtonStyle {
             .padding(.horizontal, isCompact ? 10 : 18)
             .padding(.vertical, isCompact ? 6 : 11)
             .foregroundStyle(isPrimary ? AgenticiousStyle.ink : Color.primary)
-            .background(isPrimary ? AgenticiousStyle.lime : AgenticiousStyle.panel, in: Capsule())
+            .background(isPrimary ? tint : AgenticiousStyle.panel, in: Capsule())
             .overlay(Capsule().stroke(isPrimary ? Color.clear : AgenticiousStyle.violet.opacity(0.4)))
             .brightness(configuration.isPressed ? -0.08 : 0)
             .opacity(isEnabled ? 1 : 0.4)

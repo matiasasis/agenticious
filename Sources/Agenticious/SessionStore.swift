@@ -62,7 +62,8 @@ final class SessionStore: ObservableObject {
     @Published var composer: Composer?
     /// The Add workspace window, where a folder is opened or a new one is created, and the step it opens on.
     @Published var addingWorkspace: AddWorkspaceStep?
-    @Published var alert: String?
+    /// What the main window has to tell you, in its own dialog.
+    @Published var alert: AppMessage?
 
     let port: UInt16
     /// The private socket agents report to. Only this user can connect to it.
@@ -273,7 +274,10 @@ final class SessionStore: ObservableObject {
             if !skipped.isEmpty {
                 warnings.append("Skipped \(skipped.count) cleanup \(skipped.count == 1 ? "command" : "commands") from the agent that you haven't approved: \(skipped.map { "“\($0.title)”" }.joined(separator: ", ")). Approve \(skipped.count == 1 ? "it" : "them") in the agent’s cleanup list, then use Retry archive cleanup.")
             }
-            if !warnings.isEmpty { alert = warnings.joined(separator: "\n\n") }
+            if !warnings.isEmpty {
+                alert = AppMessage(result.processesStopped ? "Archived, but some things were left behind" : "Couldn't archive the agent",
+                                   details: warnings)
+            }
         }
     }
 
@@ -391,7 +395,7 @@ final class SessionStore: ObservableObject {
             sessions.removeAll { $0.id == session.id }
             if selection == .session(session.id) { selection = .overview }
             if let folder = try? AgentLauncher.sessionDirectory(for: session.id) { try? FileManager.default.removeItem(at: folder) }
-            alert = "Couldn't start the agent: \(error.localizedDescription)"
+            alert = AppMessage("Couldn't start the agent", error.localizedDescription)
             // Summoned from the floating window, nobody is looking at the main window where this shows.
             NSApp?.requestUserAttention(.informationalRequest)
         }
@@ -405,11 +409,11 @@ final class SessionStore: ObservableObject {
                 session.isAwaitingPermission = false
                 attachTerminal(to: session, running: spec, resuming: true)
                 guard session.isRunning else {
-                    alert = "Couldn’t open a terminal for this conversation."
+                    alert = AppMessage("Couldn't open a terminal for this conversation")
                     return
                 }
             } catch {
-                alert = "Couldn’t reopen the conversation. \(error.localizedDescription)"
+                alert = AppMessage("Couldn't reopen the conversation", error.localizedDescription)
                 return
             }
         }
@@ -422,7 +426,8 @@ final class SessionStore: ObservableObject {
     func resume(_ session: AgentSession) {
         guard session.showsResumeAction else { return }
         guard session.canResume else {
-            alert = "Can't resume: \(session.worktreeRemoved ? "its worktree was deleted" : "\(session.directory.path) no longer exists")."
+            alert = AppMessage("Can't resume this agent",
+                               session.worktreeRemoved ? "Its worktree was deleted." : "\(session.directory.path) no longer exists.")
             return
         }
 
@@ -440,7 +445,7 @@ final class SessionStore: ObservableObject {
             attachTerminal(to: session, running: spec, resuming: resuming)
             selection = .session(session.id)
         } catch {
-            alert = "Couldn't \(resuming ? "resume" : "start") the agent: \(error.localizedDescription)"
+            alert = AppMessage("Couldn't \(resuming ? "resume" : "start") the agent", error.localizedDescription)
         }
     }
 
@@ -473,7 +478,7 @@ final class SessionStore: ObservableObject {
         do {
             try database?.delete(session.id)
         } catch {
-            alert = "Couldn't delete the agent from the database: \(error.localizedDescription)"
+            alert = AppMessage("Couldn't delete the agent from the database", error.localizedDescription)
         }
         updateBadge()
     }
@@ -487,7 +492,7 @@ final class SessionStore: ObservableObject {
             try Worktrees.remove(worktree)
             session.worktreeRemoved = true
         } catch {
-            alert = "Couldn't delete the worktree: \(error.localizedDescription)"
+            alert = AppMessage("Couldn't delete the worktree", error.localizedDescription)
         }
     }
 
@@ -526,7 +531,7 @@ final class SessionStore: ObservableObject {
             let failure = session.launchFailure(exitCode: exitCode, output: TerminalScreen.lastLines(of: terminal.getTerminal()),
                                                 resuming: resuming)
             if session.isComposingFollowUp {
-                alert = "The agent exited before your follow-up was sent. Check the terminal for details."
+                alert = AppMessage("The agent exited before your follow-up was sent", "Check the terminal for details.")
             }
             session.recordExit(exitCode, launchFailure: failure)
             notifyTransition(from: oldStatus, for: session)
@@ -715,12 +720,13 @@ final class SessionStore: ObservableObject {
             }
             do {
                 try loadDatabase(url: url)
-                alert = "The list of agents was damaged and couldn't be read, so Agenticious started a new one. The old file is kept next to it as \(file.lastPathComponent).damaged-\(stamp)."
+                alert = AppMessage("Agenticious started a new list of agents",
+                                   "The old list was damaged and couldn't be read. Its file is kept next to the new one as \(file.lastPathComponent).damaged-\(stamp).")
             } catch {
-                alert = "Agents won't be saved: couldn't open the database (\(error.localizedDescription))."
+                alert = AppMessage("Agents won't be saved", "Couldn't open the database: \(error.localizedDescription)")
             }
         } catch {
-            alert = "Agents won't be saved: couldn't open the database (\(error.localizedDescription))."
+            alert = AppMessage("Agents won't be saved", "Couldn't open the database: \(error.localizedDescription)")
         }
     }
 
@@ -746,7 +752,7 @@ final class SessionStore: ObservableObject {
         do {
             try database?.save(session)
         } catch {
-            alert = "Couldn't save the agent: \(error.localizedDescription)"
+            alert = AppMessage("Couldn't save the agent", error.localizedDescription)
         }
     }
 

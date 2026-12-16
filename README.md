@@ -61,6 +61,11 @@ These changes are in the [source](https://github.com/matiasasis/agenticious/comp
   by itself once no agent is working. **Install now…** keeps the previous behavior and restarts right away.
   A sidebar card shows the download, and a downloaded update offers **When agents finish** even with
   **Restart to update once no agent is working** off. In 1.7.0, **Update…** always restarts right away.
+- **Messages open in Agenticious's own window.** When the app has something to tell you, such as an archive that
+  left cleanup behind or an agent that couldn't start, the message has a short title and one paragraph for each
+  point. You can select and copy the text, and a long error scrolls instead of growing past the screen. The
+  questions before deleting a preset or shortcut, or disconnecting a server, look the same. All of them follow
+  your [text size](#text-size). In 1.7.0 these are macOS alerts.
 
 ## Features
 
@@ -221,6 +226,7 @@ agent shows **Needs you**; open its terminal to answer.
 | `Sources/Agenticious/EventInterpreter.swift` | Event → status / chunks |
 | `Sources/Agenticious/AgentPermission.swift` | Permission requests: what a card shows, the hook replies, and when a held request is answered or handed back |
 | `Sources/Agenticious/Views/PermissionCard.swift` | The permission card pinned at the top of Activity |
+| `Sources/Agenticious/Views/AppDialog.swift` | The app's own messages and confirmations, shown in place of macOS alerts |
 | `Sources/Agenticious/SessionStore.swift` | Running sessions, terminal processes, dock badge |
 | `Sources/Agenticious/SessionDatabase.swift` | Saved tasks, plans, statuses and conversation IDs |
 | `Sources/Agenticious/Views/ReplyComposer.swift` | Reply editor, attachments and context ring |
@@ -445,7 +451,7 @@ Archived activity loads once without background polling.
 
 ### Text size
 
-**Settings → Preferences → Appearance → Text size** scales the app's text from 100% to 150% in steps of 10%, and applies as you choose: the main window with its sheets and popovers, the menu bar panel, the floating Summon window, reply boxes, and the embedded terminal, which reflows to the new size. **View → Make Text Bigger** (**⌘+**, or **⌘=** without Shift), **Make Text Smaller** (**⌘−**), and **Actual Size** (**⌘0**) do the same from the keyboard while the main window is in front. Symbols set in text grow with it, and a box that holds text grows where the text would otherwise be cut off; spacing, corner radii, and decorative sizes stay as they are. Menus, alerts, tooltips, segmented controls, and the menu bar itself are drawn by macOS and keep the system's size.
+**Settings → Preferences → Appearance → Text size** scales the app's text from 100% to 150% in steps of 10%, and applies as you choose: the main window with its sheets and popovers, the menu bar panel, the floating Summon window, reply boxes, and the embedded terminal, which reflows to the new size. **View → Make Text Bigger** (**⌘+**, or **⌘=** without Shift), **Make Text Smaller** (**⌘−**), and **Actual Size** (**⌘0**) do the same from the keyboard while the main window is in front. Symbols set in text grow with it, and a box that holds text grows where the text would otherwise be cut off; spacing, corner radii, and decorative sizes stay as they are. Menus, tooltips, segmented controls, and the menu bar itself are drawn by macOS and keep the system's size. So do alerts in 1.7.0; [on main](#unreleased-on-main), the app shows its own messages, which follow the text size.
 
 macOS apps do not follow a system-wide text size on their own, so this is the app's own setting. It is stored as `textScale`: launching with `-textScale 1.3` tries a size for one run without saving it; choosing a size in the app during that run takes over from the argument and is saved.
 

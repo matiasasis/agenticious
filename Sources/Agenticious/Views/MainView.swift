@@ -31,10 +31,7 @@ struct MainView: View {
         .background { Color.clear.sheet(isPresented: $clients.isShowingOnboarding) { OnboardingSheet() } }
         .background { Color.clear.sheet(isPresented: showsModelNews) { ModelNewsSheet() } }
         .background { Color.clear.sheet(item: $store.addingWorkspace) { AddWorkspaceSheet(step: $0) } }
-        .alert(store.alert ?? "", isPresented: Binding(get: { store.alert != nil }, set: { if !$0 { store.alert = nil } })) {
-            Button("OK") {}
-                .tint(AgenticiousStyle.lime)
-        }
+        .appMessage($store.alert)
         .onAppear(perform: launchFromCommandLine)
     }
 
