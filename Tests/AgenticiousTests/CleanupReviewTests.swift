@@ -4,6 +4,60 @@ import XCTest
 
 final class CleanupReviewTests: XCTestCase {
     @MainActor
+    func testCleanupStaysInsideTheWindowAfterScrollingAndDiscarding() throws {
+        _ = NSApplication.shared
+        let bench = try CleanupBench(count: 32)
+        defer { bench.close() }
+        let store = bench.store
+        store.selection = .history
+        let host = NSHostingView(rootView: MainView().environment(\.accessibilityEnabled, true)
+            .agenticiousEnvironment(store).frame(minWidth: 960, minHeight: 600))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 1100, height: 600),
+                              styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        window.contentView = host
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+
+        func settle() {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+            host.layoutSubtreeIfNeeded()
+        }
+        func descendants(_ view: NSView) -> [NSView] {
+            view.subviews.flatMap { [$0] + descendants($0) }
+        }
+        func backButton(in element: AnyObject) -> AnyObject? {
+            if element.accessibilityLabel?() == "Back" { return element }
+            let children = element.accessibilityChildren?() as? [AnyObject] ?? []
+            return children.lazy.compactMap { backButton(in: $0) }.first
+        }
+
+        settle()
+        store.showCleanup()
+        settle()
+        let scrollers = descendants(host).compactMap { $0 as? NSScrollView }
+        let list = try XCTUnwrap(scrollers.max { ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0) })
+        func scroll(to y: CGFloat) {
+            list.contentView.scroll(to: CGPoint(x: 0, y: y))
+            list.reflectScrolledClipView(list.contentView)
+            settle()
+        }
+
+        scroll(to: 800)
+        XCTAssertGreaterThan(list.contentView.bounds.minY, 0)
+        let session = store.sessions[5]
+        store.discardCleanup(try XCTUnwrap(session.cleanupForReview.first), in: session)
+        settle()
+        XCTAssertEqual(store.cleanupCount, 31)
+        XCTAssertTrue(host.bounds.contains(host.convert(list.bounds, from: list)))
+        let back = try XCTUnwrap(backButton(in: host))
+        XCTAssertTrue(window.frame.contains(try XCTUnwrap(back.accessibilityFrame?())))
+        scroll(to: 0)
+        XCTAssertEqual(list.contentView.bounds.minY, 0, accuracy: 1)
+        XCTAssertEqual(back.accessibilityPerformPress?(), true)
+        XCTAssertEqual(store.selection, .history)
+    }
+
+    @MainActor
     func testApproveAllReturnsToPreviousPageAndCountsEachCommandUntilHidden() async throws {
         let bench = try CleanupBench(count: 2)
         defer { bench.close() }
