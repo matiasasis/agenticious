@@ -4,11 +4,17 @@ struct TaskPrompt {
     let title: String
     let instructions: String
 
-    init(template: TaskTemplate, input: String, notes: String, skillPaths: [String]) throws {
+    /// What Task input holds. Attached files are listed for the agent and stay out of the title.
+    init(template: TaskTemplate, draft: MessageDraft, skillPaths: [String]) throws {
+        try self.init(template: template, input: draft.text, notes: "", skillPaths: skillPaths, fileList: draft.fileList)
+    }
+
+    init(template: TaskTemplate, input: String, notes: String, skillPaths: [String], fileList: String? = nil) throws {
         let input = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !input.isEmpty else { throw ConfigurationError("Add the task input before starting.") }
         title = template.title(for: input)
         var prompt = template.instructions(for: input, notes: notes)
+        if let fileList { prompt += "\n\n" + fileList }
         let paths = Array(Set(skillPaths)).sorted()
         if !paths.isEmpty {
             for path in paths { _ = try SkillDocument.read(URL(fileURLWithPath: path)) }
@@ -27,4 +33,16 @@ struct TaskPrompt {
         }
         instructions = prompt
     }
+}
+
+struct TaskLaunch {
+    let prompt: TaskPrompt
+    let agent: AgentKind
+    let model: ModelChoice?
+    let effort: String?
+    let project: Project
+    let isolated: Bool
+    let taskType: TaskType
+    let images: [PastedImage]
+    let select: Bool
 }

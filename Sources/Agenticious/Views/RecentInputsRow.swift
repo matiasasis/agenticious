@@ -8,7 +8,6 @@ struct RecentInputsRow: View {
     let remove: (String) -> Void
     @Environment(\.textScale) private var textScale
 
-    static let lineLimit = 2
     /// The narrowest a box gets before the four wrap: four across the sheet at the normal size, and no more than two
     /// rows at the largest text size in the narrowest sheet.
     static let boxWidth: CGFloat = 140
@@ -83,15 +82,17 @@ private struct RecentInputBox: View {
     var body: some View {
         Button(action: use) {
             VStack(alignment: .leading, spacing: 6) {
-                // Verbatim: an input is shown as typed, fences and all, not as Markdown.
-                Text(verbatim: input.text)
+                // SwiftUI reserves less height for a missing line than for a wrapped line.
+                Text(verbatim: "Ag\nAg")
+                    .hidden()
+                    .frame(maxWidth: .infinity)
+                    .overlay(alignment: .topLeading) {
+                        Text(verbatim: input.text)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                    }
                     .scaledFont(.system(size: 10.5))
-                    // Gray until pointed at, so the row stays a quiet aid under Task input.
                     .foregroundStyle(isHovered ? Color.primary : Color.secondary)
-                    .lineLimit(RecentInputsRow.lineLimit, reservesSpace: true)
-                    .truncationMode(.tail)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text(age).scaledFont(.system(size: 9)).foregroundStyle(.tertiary).lineLimit(1)
             }
             .padding(8)

@@ -114,7 +114,8 @@ Each session keeps its own draft and attachments when you switch agents or answe
 Agenticious saves pasted images in the session folder when you send them and removes those copies
 on archive. Files selected with **+** stay in their original location.
 
-**Missing the + button?** The file picker appears only in replies.
+**Missing the + button?** In 1.8.0 the file picker appears only in replies.
+[On main (unreleased)](#summon-and-workspaces), Summon's **Task input** is the same box, with **+** and Return to start.
 Image paste in replies shipped in [1.5.0](https://github.com/matiasasis/agenticious/releases/tag/v1.5.0).
 The reply box gained the file picker and context ring in 1.6.0. Check your version next to **Agenticious**
 at the top of the sidebar and open [Settings → Updates](#updates).
@@ -223,8 +224,9 @@ agent shows **Needs you**; open its terminal to answer.
 | `Sources/Agenticious/Views/AppDialog.swift` | The app's own messages and confirmations, shown in place of macOS alerts |
 | `Sources/Agenticious/SessionStore.swift` | Running sessions, terminal processes, dock badge |
 | `Sources/Agenticious/SessionDatabase.swift` | Saved tasks, plans, statuses and conversation IDs |
-| `Sources/Agenticious/Views/ReplyComposer.swift` | Reply editor, attachments and context ring |
-| `Sources/Agenticious/ReplyDraft.swift` | Draft text, selected files and pasted images for one session |
+| `Sources/Agenticious/Views/MessageComposer.swift` | The message box shared by replies and Summon's **Task input**: text, pasted images and attached files |
+| `Sources/Agenticious/Views/ReplyComposer.swift` | The reply box around it: when a reply can be sent, and the context ring |
+| `Sources/Agenticious/MessageDraft.swift` | Draft text, selected files and pasted images for one reply or task |
 | `Sources/Agenticious/UpdateCenter.swift` | App and coding agent update checks |
 | `Sources/Agenticious/ShellStartup.swift` | How far an agent's login shell got, and whether it waits for you |
 | `Sources/Agenticious/ProcessExitWatch.swift` | Notices an agent's process ending |
@@ -290,7 +292,7 @@ the Summon sheet and floating window show the last four inputs for that selectio
 two lines of each and how long ago it was used. Click one to put it in **Task input** in place of what is there;
 **⌘Z** brings back what you had typed. Hover a box and click **×**, or right-click it and choose **Remove from recent**,
 to forget it. Switching projects or presets switches the row. An input is remembered when an agent or
-chat starts with it. The app trims whitespace and skips images. Reusing an input moves it to the front.
+chat starts with it. The app trims whitespace and skips images and attached files. Reusing an input moves it to the front.
 The app keeps 20 inputs per project and preset in `~/Library/Application Support/Agenticious/project-prompt-history.json`.
 Deleting a preset drops its history across projects. Inputs stay on this Mac. A missing or damaged file leaves the row empty.
 Older versions saved inputs without project information, so project histories start empty after upgrading.
@@ -309,7 +311,7 @@ and must be unique.
 
 Press the keys in any app while Agenticious is running. The floating Summon window opens with your choices.
 You can change them before starting. Press another shortcut to switch the setup while keeping the text and
-images in the window. **Start agent** or **Start session** (⌘Return), **Cancel** or Esc closes the window. When working in another
+images in the window. **Start agent** or **Start session** (⌘Return, and [on main](#summon-and-workspaces) Return in **Task input**), **Cancel** or Esc closes the window. When working in another
 app, the agent starts in the background. From Agenticious, the main window turns to the new agent.
 **Settings → Preferences → General → Summon window opens** controls where the window appears.
 Shortcuts need no Accessibility permission.
@@ -506,11 +508,15 @@ The view reads up to the latest 4 MiB, shows at most 200 entries, and labels con
 
 ### Summon and workspaces
 
+**On main (unreleased)**, Summon’s **Task input** works like a reply. Press **Return** to start and
+**Shift + Return** for a new line. Use **+** to attach local files by path or paste images into the box.
+In 1.8.0, Return adds a line and only replies have a file picker. **⌘Return** starts the agent in both versions.
+
 **+ Agent** opens the selected workspace with its last preset. **No project** has its own choice too.
 **⌘N** uses the selected agent's project or the last workspace. Click the project name in the title to
 switch workspaces and restore that project's preset. An explicit preset from a shortcut or `--new-agent`
 takes priority. Model and thinking effort are remembered separately for each provider.
-**Task input** grows to take whatever room is left at the bottom of the window, and gives it back when an image or a larger text size needs it. Removed favorites are not restored as the default workspace. The sheet adapts to the available display size (up to 1080 × 920 points). Provider, **Model** and **Thinking effort** share one row, the last two as drop-downs; a model without a choice of effort shows **Not adjustable**. Below them, **Own worktree** (all presets in Git projects) and **Skills** sit side by side, and Skills takes the whole row when there's no worktree to offer.
+**Task input** grows to take whatever room is left at the bottom of the window, and gives it back when an image, an attached file or a larger text size needs it. Removed favorites are not restored as the default workspace. The sheet adapts to the available display size (up to 1080 × 920 points). Provider, **Model** and **Thinking effort** share one row, the last two as drop-downs; a model without a choice of effort shows **Not adjustable**. Below them, **Own worktree** (all presets in Git projects) and **Skills** sit side by side, and Skills takes the whole row when there's no worktree to offer.
 
 **Project icons and owners.** Agenticious looks in each project folder once per launch, in the background. It reads only the usual icon folders: the top of the repository, `public/`, `static/`, `assets/`, `app/`, `src/app/`, `app/assets/images/` (and its `logos/` and `icons/`), `build/`, `src-tauri/icons/`, `.github/` and a few more (the full list is `ProjectDetails.folders`). For Swift packages it also checks each immediate target’s `Sources/<target>/Resources/` folder for icons such as `BundleIcon.png` and `AppIcon.png`. There it collects touch icons and app icons (`apple-touch-icon*.png`, `icon.png`), favicons (`favicon.ico`, `favicon-32x32.png`) and logos (`logo.png`). The one changed most recently wins, dated by its last git commit (or the file's date outside git), so an old icon left behind after a rebrand loses to the new one. Between equally recent files, an app icon beats a favicon, and a favicon beats a logo. A file that doesn't open as an image is skipped. A project without one shows a folder on a plain tile, so names still line up; **No project** shows a light bulb, with **Ideas & questions** above it and a line setting it apart from the folders. The sidebar also shows the repository's owner as a small label above the project name: the account or organization in the `origin` remote's address (`git@github.com:acme/app.git` → acme). A project without a remote shows none.
 
