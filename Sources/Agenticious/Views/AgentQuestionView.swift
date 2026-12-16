@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Claude's AskUserQuestion, answered in place: one block per question, its options as choices, and Other for free text.
 struct QuestionCard: View {
+    @Environment(\.statusPalette) private var palette
     @EnvironmentObject private var store: SessionStore
     @ObservedObject var session: AgentSession
     let questions: [AgentQuestion]
@@ -13,7 +14,7 @@ struct QuestionCard: View {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
                 Label("\(session.agent.displayName) is asking", systemImage: "questionmark.bubble.fill")
-                    .scaledFont(.headline).foregroundStyle(.orange)
+                    .scaledFont(.headline).foregroundStyle(palette.foreground(.needsYou))
                 Spacer()
                 Button("Answer in terminal instead") {
                     session.releaseQuestion()
@@ -36,7 +37,7 @@ struct QuestionCard: View {
         }
         .padding(20)
         .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.orange.opacity(0.6), lineWidth: 1.5))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(palette.color(.needsYou).opacity(0.6), lineWidth: 1.5))
     }
 
     private func block(_ question: AgentQuestion) -> some View {

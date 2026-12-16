@@ -32,6 +32,12 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 
 ## What's new in 1.8.0
 
+- **Ready** means an ongoing session has replied and you can follow up whenever you like.
+  Before 1.8.0 this said **Your turn**, which still appears on one-off tasks. **Needs you** and
+  **Permission required** still mean the agent is blocked. Working defaults to purple and Ready to soft gray.
+- **Status colors** in **Settings → Preferences → Appearance** lets you select a status and
+  preview a swatch or a custom color on a task card. Changes apply across the app and persist on this Mac.
+  **Restore defaults** resets all status colors without changing card layouts, sorting or notifications.
 - **Workspaces you add are trusted.** Agents start straight away instead of stopping to ask whether you trust
   the folder. Add workspace says so. Turn it off with **Trust the workspaces you add (recommended)** in the
   welcome guide or **Settings → Preferences → General**. See [folder trust](#folder-trust).
@@ -43,6 +49,11 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
   **Install when agents finish**. It downloads in the background, then restarts to install and opens again
   by itself once no agent is working. **Install now…** restarts right away. This applies to updates after 1.8.0;
   updating from 1.7.0 still restarts right away.
+- **Messages open in Agenticious's own window.** When the app has something to tell you, such as an archive that
+  left cleanup behind or an agent that couldn't start, the message has a short title and one paragraph for each
+  point. You can select and copy the text, and a long error scrolls instead of growing past the screen. The
+  questions before deleting a preset or shortcut, or disconnecting a server, look the same. All of them follow
+  your [text size](#text-size). Before 1.8.0 these were macOS alerts.
 
 See [all releases](https://github.com/matiasasis/agenticious/releases) for downloads, checksums and earlier changes.
 
@@ -50,10 +61,12 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 
 - **Your agents, your pick**: a welcome guide on first launch finds which of `claude` and `codex` your login shell can
   run. Agenticious then offers, checks and tracks usage only for the agents you use.
-- **One card per agent** shows its status. Choose which details to show on Home and in the sidebar. Open a card to see the full description, linked pull requests and cleanup commands.
+- **One card per agent** shows its status. Choose which details to show on Home and in the sidebar, and a color for each status. Open a card to see the full description, linked pull requests and cleanup commands.
 - **Session mode** lets you choose between a task the agent finishes and an ongoing conversation you end yourself.
 - **Step cards** show the plan and progress of agents in Task mode.
 - **"Needs you" and "Permission required" float to the top** with the reason. You also get a dock badge, a sound and a menu-bar counter.
+  An ongoing session that has replied shows **Ready**: follow up whenever you like.
+- **Messages you can copy**: the app's messages and confirmations open in its own window and follow your text size.
 - **Approve in place**: when Claude asks to run a command or change a file, the request is pinned at the top of
   Activity. Review the details there or answer in the terminal. Codex approvals stay in the terminal.
 - **Follow up on a Done task** with **Continue**. The reply box opens in Activity.
@@ -207,6 +220,7 @@ agent shows **Needs you**; open its terminal to answer.
 | `Sources/Agenticious/EventInterpreter.swift` | Event → status / chunks |
 | `Sources/Agenticious/AgentPermission.swift` | Permission requests: what a card shows, the hook replies, and when a held request is answered or handed back |
 | `Sources/Agenticious/Views/PermissionCard.swift` | The permission card pinned at the top of Activity |
+| `Sources/Agenticious/Views/AppDialog.swift` | The app's own messages and confirmations, shown in place of macOS alerts |
 | `Sources/Agenticious/SessionStore.swift` | Running sessions, terminal processes, dock badge |
 | `Sources/Agenticious/SessionDatabase.swift` | Saved tasks, plans, statuses and conversation IDs |
 | `Sources/Agenticious/Views/ReplyComposer.swift` | Reply editor, attachments and context ring |
@@ -409,7 +423,7 @@ The sidebar stays visible. Choose **Back to queue** to return to the overview. T
 shows an “A” with a spark and a count when agents need your attention.
 
 In **Preferences**, use **General** for worktree defaults, [workspace trust](#folder-trust) and Summon window placement, **Coding agents**
-to choose providers, and **Appearance** for text size and task cards. **Notifications** controls alerts. **Background refresh** sets how often the app checks
+to choose providers, and **Appearance** for text size, task cards and status colors. **Notifications** controls alerts. **Background refresh** sets how often the app checks
 provider connections, usage limits and new models while active.
 
 In **Appearance → Task cards**, select **Sidebar** or **Home**. Choose **Regular** or **Compact**
@@ -430,7 +444,7 @@ Archived activity loads once without background polling.
 
 ### Text size
 
-**Settings → Preferences → Appearance → Text size** scales the app's text from 100% to 150% in steps of 10%, and applies as you choose: the main window with its sheets and popovers, the menu bar panel, the floating Summon window, reply boxes, and the embedded terminal, which reflows to the new size. **View → Make Text Bigger** (**⌘+**, or **⌘=** without Shift), **Make Text Smaller** (**⌘−**), and **Actual Size** (**⌘0**) do the same from the keyboard while the main window is in front. Symbols set in text grow with it, and a box that holds text grows where the text would otherwise be cut off; spacing, corner radii, and decorative sizes stay as they are. Menus, alerts, tooltips, segmented controls, and the menu bar itself are drawn by macOS and keep the system's size.
+**Settings → Preferences → Appearance → Text size** scales the app's text from 100% to 150% in steps of 10%, and applies as you choose: the main window with its sheets and popovers, the menu bar panel, the floating Summon window, reply boxes, and the embedded terminal, which reflows to the new size. **View → Make Text Bigger** (**⌘+**, or **⌘=** without Shift), **Make Text Smaller** (**⌘−**), and **Actual Size** (**⌘0**) do the same from the keyboard while the main window is in front. Symbols set in text grow with it, and a box that holds text grows where the text would otherwise be cut off; spacing, corner radii, and decorative sizes stay as they are. Menus, tooltips, segmented controls, and the menu bar itself are drawn by macOS and keep the system's size. The app's own messages and confirmations follow the text size.
 
 macOS apps do not follow a system-wide text size on their own, so this is the app's own setting. It is stored as `textScale`: launching with `-textScale 1.3` tries a size for one run without saving it; choosing a size in the app during that run takes over from the argument and is saved.
 

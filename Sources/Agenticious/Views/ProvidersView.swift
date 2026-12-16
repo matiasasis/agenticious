@@ -41,21 +41,17 @@ struct ProvidersView: View {
                     .scaledFont(.caption).foregroundStyle(.secondary)
             }.padding(28)
         }
-        .alert("Could not disconnect", isPresented: Binding(
-            get: { diagnostics.disconnectError != nil },
-            set: { if !$0 { diagnostics.disconnectError = nil } }
-        )) {
-            Button("OK", role: .cancel) { diagnostics.disconnectError = nil }
-        } message: {
-            Text(diagnostics.disconnectError ?? "")
-        }
+        .appMessage(Binding(
+            get: { diagnostics.disconnectError.map { AppMessage("Couldn't disconnect the server", $0) } },
+            set: { if $0 == nil { diagnostics.disconnectError = nil } }
+        ))
         .onChange(of: diagnostics.project) { _, _ in Task { await diagnostics.refresh() } }
     }
 }
 
 private struct ProviderCard: View {
     @EnvironmentObject private var diagnostics: ProviderDiagnostics
-    @State private var serverToDisconnect: String?
+    @State private var confirming: AppConfirmation?
 
     let agent: AgentKind
     let report: ProviderReport?
@@ -84,7 +80,7 @@ private struct ProviderCard: View {
                             .scaledFont(.callout)
                             .help("Disconnect account connectors in Claude’s connector settings.")
                     } else if let server = check.serverName {
-                        Button("Disconnect", role: .destructive) { serverToDisconnect = server }
+                        Button("Disconnect", role: .destructive) { confirmDisconnecting(server) }
                             .buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
                             .disabled(isChecking)
                             .accessibilityLabel("Disconnect \(server) from \(agent.rawValue)")
@@ -102,16 +98,16 @@ private struct ProviderCard: View {
         }
         .padding(20).background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 18))
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(AgenticiousStyle.violet.opacity(0.25)))
-        .alert("Disconnect \(serverToDisconnect ?? "server")?", isPresented: Binding(
-            get: { serverToDisconnect != nil },
-            set: { if !$0 { serverToDisconnect = nil } }
-        ), presenting: serverToDisconnect) { server in
-            Button("Disconnect", role: .destructive) {
-                Task { await diagnostics.disconnect(server, from: agent) }
-            }
-            Button("Cancel", role: .cancel) { serverToDisconnect = nil }
-        } message: { _ in
-            Text("This removes the server’s saved configuration for this provider, using the selected folder. Shared or user-level configuration can affect other projects. To reconnect, add the server again. Existing sessions may need to restart.")
+        .appConfirmation($confirming)
+    }
+
+    private func confirmDisconnecting(_ server: String) {
+        confirming = AppConfirmation(
+            title: "Disconnect \(server)?",
+            detail: "This removes the server’s saved configuration for this provider, using the selected folder. Shared or user-level configuration can affect other projects. To reconnect, add the server again. Existing sessions may need to restart.",
+            confirm: "Disconnect"
+        ) {
+            Task { await diagnostics.disconnect(server, from: agent) }
         }
     }
 }

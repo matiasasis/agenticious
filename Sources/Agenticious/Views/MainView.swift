@@ -3,6 +3,7 @@ import SwiftUI
 
 /// One window: projects and their agents on the left; the selected agent (with its live terminal) or an overview on the right.
 struct MainView: View {
+    @AppStorage(StatusPalette.key) private var palette = StatusPalette()
     @EnvironmentObject private var store: SessionStore
     @EnvironmentObject private var clients: AgentClients
     @EnvironmentObject private var modelNews: ModelNews
@@ -22,6 +23,7 @@ struct MainView: View {
             .background(AgenticiousStyle.ink)
         }
         .tint(AgenticiousStyle.lime)
+        .environment(\.statusPalette, palette)
         .preferredColorScheme(.dark)
         .sheet(item: $store.composer) {
             NewTaskSheet(target: SummonTarget(project: $0.project, presetID: $0.template?.id),
@@ -31,10 +33,7 @@ struct MainView: View {
         .background { Color.clear.sheet(isPresented: $clients.isShowingOnboarding) { OnboardingSheet() } }
         .background { Color.clear.sheet(isPresented: showsModelNews) { ModelNewsSheet() } }
         .background { Color.clear.sheet(item: $store.addingWorkspace) { AddWorkspaceSheet(step: $0) } }
-        .alert(store.alert ?? "", isPresented: Binding(get: { store.alert != nil }, set: { if !$0 { store.alert = nil } })) {
-            Button("OK") {}
-                .tint(AgenticiousStyle.lime)
-        }
+        .appMessage($store.alert)
         .onAppear(perform: launchFromCommandLine)
     }
 
@@ -302,6 +301,7 @@ struct ContinueTaskButton: View {
 }
 
 struct SessionRow: View {
+    @Environment(\.statusPalette) private var palette
     @EnvironmentObject private var store: SessionStore
     @ObservedObject var session: AgentSession
     let isSelected: Bool
@@ -309,6 +309,7 @@ struct SessionRow: View {
     @State private var isHovered = false
 
     var body: some View {
+        let color = palette.color(session.statusKind)
         VStack(alignment: .leading, spacing: preferences.isCompact ? 4 : 7) {
             Button { store.selection = .session(session.id) } label: {
                 TaskCardContent(session: session, fields: preferences.fields, compact: preferences.isCompact, sidebar: true)
@@ -332,10 +333,10 @@ struct SessionRow: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, preferences.isCompact ? 6 : 10)
-        .background(session.presentedStatus.color.opacity(isSelected ? 0.22 : 0.1), in: RoundedRectangle(cornerRadius: 12))
+        .background(color.opacity(isSelected ? 0.22 : 0.1), in: RoundedRectangle(cornerRadius: 12))
         .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12)
-            .stroke(session.presentedStatus.color.opacity(isSelected ? 1 : isHovered ? 0.8 : 0.45), lineWidth: isSelected ? 2 : 1))
+            .stroke(color.opacity(isSelected ? 1 : isHovered ? 0.8 : 0.45), lineWidth: isSelected ? 2 : 1))
         .backgroundTask(session.backgroundTask, isCompact: true)
         .contentShape(RoundedRectangle(cornerRadius: 12))
         .onHover { isHovered = $0 }
@@ -459,18 +460,20 @@ private struct OverviewView: View {
 }
 
 struct SessionCard: View {
+    @Environment(\.statusPalette) private var palette
     @ObservedObject var session: AgentSession
     var preferences = TaskCardPreferences(.home)
     @State private var isHovered = false
 
     var body: some View {
+        let color = palette.color(session.statusKind)
         let shape = RoundedRectangle(cornerRadius: preferences.isCompact ? 12 : 18)
         TaskCardContent(session: session, fields: preferences.fields, compact: preferences.isCompact, sidebar: false)
             .padding(preferences.isCompact ? 10 : 20)
-            .background(session.presentedStatus.color.opacity(isHovered ? 0.16 : 0.1), in: shape)
+            .background(color.opacity(isHovered ? 0.16 : 0.1), in: shape)
             .background(AgenticiousStyle.panel, in: shape)
-            .overlay(shape.stroke(session.presentedStatus.color.opacity(isHovered ? 0.8 : 0.45), lineWidth: 1))
-            .shadow(color: session.presentedStatus.color.opacity(isHovered ? 0.14 : 0), radius: 16)
+            .overlay(shape.stroke(color.opacity(isHovered ? 0.8 : 0.45), lineWidth: 1))
+            .shadow(color: color.opacity(isHovered ? 0.14 : 0), radius: 16)
             .backgroundTask(session.backgroundTask, isCompact: preferences.isCompact)
             .contentShape(shape)
             .onHover { isHovered = $0 }
@@ -479,6 +482,7 @@ struct SessionCard: View {
 }
 
 private struct TaskCardContent: View {
+    @Environment(\.statusPalette) private var palette
     @ObservedObject var session: AgentSession
     let fields: TaskCardFields
     let compact: Bool
@@ -486,7 +490,7 @@ private struct TaskCardContent: View {
 
     private var small: Bool { sidebar || compact }
     private var spacing: CGFloat { compact ? 4 : sidebar ? 7 : 12 }
-    private var status: SessionStatus { session.presentedStatus }
+    private var status: StatusKind { session.statusKind }
     private var model: String? { fields[.model] ? session.modelSummary : nil }
     private var showsHeader: Bool { fields[.agent] || model != nil || fields[.status] }
     private var showsCount: Bool { fields[.stepCount] && !session.chunks.isEmpty && !session.isOngoing }
@@ -497,10 +501,10 @@ private struct TaskCardContent: View {
             if showsHeader { header }
             heading
             progress
-            if let attention = status.attention {
-                notice(attention.reason, symbol: attention.symbol, color: .orange)
+            if let attention = session.presentedStatus.attention {
+                notice(attention.reason, symbol: attention.symbol, color: palette.foreground(status))
             } else if let summary = session.launchFailureSummary {
-                notice(summary, symbol: "exclamationmark.triangle.fill", color: .red)
+                notice(summary, symbol: "exclamationmark.triangle.fill", color: palette.foreground(status))
             }
             if let tree = session.worktree { location(tree) }
             if fields[.elapsed] || (!sidebar && showsCount) { footer }
@@ -542,7 +546,7 @@ private struct TaskCardContent: View {
         } else if small {
             HStack(spacing: 6) {
                 StatusDot(status: status)
-                Text(status.label).foregroundStyle(status.color)
+                Text(status.label).foregroundStyle(palette.foreground(status))
             }
             .scaledFont(.system(size: 10, weight: .semibold))
         } else {

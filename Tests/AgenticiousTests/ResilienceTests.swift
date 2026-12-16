@@ -117,7 +117,7 @@ final class ResilienceTests: XCTestCase {
         try Data(repeating: 0x42, count: 8192).write(to: url)
 
         let store = SessionStore(databaseURL: url, port: 0)
-        XCTAssertTrue(store.alert?.contains("started a new one") == true, store.alert ?? "no alert")
+        XCTAssertTrue(store.alert?.text.contains("started a new list") == true, store.alert?.text ?? "no message")
         let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
         XCTAssertTrue(names.contains { $0.hasPrefix("test.sqlite.damaged-") }, "\(names)")
         let session = AgentSession(task: "Work", agent: .claude, project: .none, directory: folder)
