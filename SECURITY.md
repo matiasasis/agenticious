@@ -35,6 +35,13 @@ original worktree is removed checks the target folder and reads the repository�
 This check neither removes files nor prunes Git registrations. It clears the item only when
 both checks confirm the targets are gone.
 
+**Unreleased** — [Work to review](README.md#work-to-review) runs local Git checks across known
+projects and their registered worktrees. Enable scheduled checks only for trusted repositories.
+**Investigate…** opens the findings. **Start investigation** runs your selected provider in that
+folder, where it can read files, including untracked ones, and send content to its service.
+Claude Code starts in plan mode and Codex in read-only mode. Review tool and permission requests,
+especially for files that could contain secrets. The scan itself never launches an agent.
+
 The **+** button shares local file paths with the agent. Pasted images are saved in the session
 folder when sent. Check attachments for sensitive information before sending them or including
 them in a report.

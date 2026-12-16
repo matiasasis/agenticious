@@ -50,6 +50,7 @@ struct AgentLauncher {
             // A fixed session id makes the conversation resumable even if the app quits before Claude reports anything.
             let conversation = resuming ? #" --resume "$AD_CONVERSATION" --"# + resumePrompt : #" --session-id "$AD_CONVERSATION" -- "$AD_PROMPT""#
             command = #"exec claude --settings "$AD_SETTINGS" --mcp-config "$AD_MCP" --append-system-prompt "$AD_SYSPROMPT""#
+                + (session.isWorkInvestigation ? " --permission-mode plan" : "")
                 + modelFlags(for: session, into: &variables) + conversation
         case .codex:
             variables["AD_MCP_CMD"] = #"mcp_servers.agenticious.command="\#(tomlEscaped(mcpBinary))""#
@@ -62,6 +63,7 @@ struct AgentLauncher {
             // Codex reports its thread id only when a turn completes. Without one, `codex resume` shows its picker for this folder.
             let conversation = !resuming ? #" -- "$AD_PROMPT""# : session.conversationID == nil ? "" : #" -- "$AD_CONVERSATION""# + resumePrompt
             command = "exec codex" + (resuming ? " resume" : "") + #" -c "$AD_MCP_CMD" -c "$AD_MCP_ENV" -c "$AD_NOTIFY""#
+                + (session.isWorkInvestigation ? " --sandbox read-only" : "")
                 + codexImageFlags(images, into: &variables) + modelFlags(for: session, into: &variables) + conversation
         }
 

@@ -5,12 +5,14 @@ import Foundation
 struct AppMessage: Hashable, Identifiable {
     var title: String
     var details: [String]
+    var findings: [WorkFinding]
 
     /// The same message twice is one message, so a binding that rebuilds it doesn't reopen the window.
     var id: Self { self }
 
-    init(_ title: String, details: [String] = []) {
+    init(_ title: String, details: [String] = [], findings: [WorkFinding] = []) {
         self.title = title
+        self.findings = findings
         self.details = details.filter { !$0.isEmpty }
     }
 

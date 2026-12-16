@@ -26,6 +26,10 @@ enum Worktrees {
         try? git(["rev-parse", "--show-toplevel"], in: path)
     }
 
+    static func checkoutRoot(of path: String) -> String? {
+        repositoryRoot(of: path).map(canonicalPath)
+    }
+
     static func create(in projectPath: String, for task: String) throws -> Worktree {
         guard let root = repositoryRoot(of: projectPath) else { throw WorktreeError.git("\(projectPath) isn't a git repository.") }
 
@@ -51,9 +55,7 @@ enum Worktrees {
         } catch CocoaError.fileReadNoSuchFile {
             // Git can still have registrations for folders removed outside Git.
         }
-        let listing = try git(["worktree", "list", "--porcelain", "-z"], in: repository)
-        let paths = listing.split(separator: "\0").filter { $0.hasPrefix("worktree ") }
-            .map { canonicalPath(String($0.dropFirst("worktree ".count))) }
+        let paths = try paths(in: repository)
         guard paths.contains(canonicalPath(repository)) else {
             throw WorktreeError.git("The original repository is unavailable.")
         }
@@ -63,8 +65,14 @@ enum Worktrees {
         }
     }
 
+    static func paths(in repository: String) throws -> [String] {
+        let listing = try git(["worktree", "list", "--porcelain", "-z"], in: repository)
+        return listing.split(separator: "\0").filter { $0.hasPrefix("worktree ") }
+            .map { canonicalPath(String($0.dropFirst("worktree ".count))) }
+    }
+
     // Git records physical paths, but /tmp and /var may still be aliases after their children disappear.
-    private static func canonicalPath(_ path: String) -> String {
+    static func canonicalPath(_ path: String) -> String {
         var parent = URL(fileURLWithPath: path).standardizedFileURL
         var missing: [String] = []
         while parent.path != "/", !FileManager.default.fileExists(atPath: parent.path) {
