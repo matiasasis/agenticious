@@ -713,6 +713,18 @@ extension View {
 }
 
 extension View {
+    func onHeightChange(_ update: @escaping (CGFloat) -> Void) -> some View {
+        background {
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { update(proxy.size.height) }
+                    .onChange(of: proxy.size.height) { _, height in update(height) }
+            }
+        }
+    }
+}
+
+extension View {
     /// A tooltip in the app's own style, larger than the system's. It appears after the pointer rests on the view for
     /// a moment. Use it instead of `.help` where the system's small text is hard to read.
     /// It is drawn in a small window of its own, so a sidebar's edge or the row below can't cut it off.

@@ -32,10 +32,9 @@ struct NewTaskSheet: View {
     @State private var showingEfforts = false
     @State private var showingProjects = false
     @State private var skillPaths: [String] = []
-    @State private var task = ""
+    @State private var draft = MessageDraft()
     @State private var taskReplacements = PassthroughSubject<String, Never>()
     @State private var launchError: String?
-    @State private var images: [PastedImage] = []
     @State private var pasteMonitor: Any?
     @State private var catalog: [AgentKind: ModelMenu]
     @State private var showingAllVersions = false
@@ -63,7 +62,6 @@ struct NewTaskSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     missionFields
-                    imageAttachments
                     agentFields
                     optionFields
                     if let launchError {
@@ -73,9 +71,9 @@ struct NewTaskSheet: View {
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 24)
-                .background { heightReader { contentHeight = $0 } }
+                .onHeightChange { contentHeight = $0 }
             }
-            .background { heightReader { visibleHeight = $0 } }
+            .onHeightChange { visibleHeight = $0 }
             .onChange(of: contentHeight) { growTaskInput() }
             .onChange(of: visibleHeight) { growTaskInput() }
             footer
@@ -86,7 +84,7 @@ struct NewTaskSheet: View {
         .preferredColorScheme(.dark)
         .dropDestination(for: URL.self) { urls, _ in
             let dropped = urls.compactMap(PastedImage.init(file:))
-            images += dropped
+            draft.images += dropped
             return !dropped.isEmpty
         }
         .onAppear(perform: watchForPastedImages)
@@ -237,39 +235,24 @@ struct NewTaskSheet: View {
         taskInputExtra = max(0, taskInputHeight + spare - 100)
     }
 
-    private func heightReader(_ update: @escaping (CGFloat) -> Void) -> some View {
-        GeometryReader { proxy in
-            Color.clear
-                .onAppear { update(proxy.size.height) }
-                .onChange(of: proxy.size.height) { _, height in update(height) }
-        }
-    }
-
     private var missionFields: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Task input").scaledFont(.headline)
-            SnippetEditor(text: $task, minHeight: 100 + taskInputExtra, maxHeight: max(320, 100 + taskInputExtra),
-                          focusOnAppear: true, replacements: taskReplacements.eraseToAnyPublisher())
-                .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(AgenticiousStyle.violet.opacity(0.3)))
-                .background { heightReader { taskInputHeight = $0 } }
-                .accessibilityLabel("Task input")
-            Text("Describe the task and any context. Type ``` for a code snippet.")
-                .scaledFont(.caption).foregroundStyle(.secondary)
+            MessageComposer(draft: draft, voiceOverLabel: "Task input", placeholder: "Describe the task and any context…",
+                            minHeight: 100 + taskInputExtra, maxHeight: max(320, 100 + taskInputExtra), focusOnAppear: true,
+                            replacements: taskReplacements.eraseToAnyPublisher(),
+                            onEditorHeightChange: { taskInputHeight = $0 }, onSubmit: start) {
+                ComposerSendButton(label: startLabel, isEnabled: canStart, action: start)
+            }
+            HStack(alignment: .firstTextBaseline) {
+                Text("Type ``` for a code snippet. Paste or drop images, or click + to attach files.")
+                Spacer()
+                Text("**Shift + Return** to add a new line")
+            }
+            .scaledFont(.caption).foregroundStyle(.secondary).padding(.horizontal, 6)
             RecentInputsRow(inputs: history.recent(for: template.id, in: project),
                             use: taskReplacements.send,
                             remove: { history.remove($0, for: template.id, in: project) })
-        }
-    }
-
-    private var imageAttachments: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if !images.isEmpty {
-                ImageAttachmentStrip(images: $images)
-            }
-            Label(images.isEmpty ? "Paste (⌘V) or drop images to show the agent." : "\(images.count) image\(images.count == 1 ? "" : "s") attached.",
-                  systemImage: "photo.on.rectangle.angled")
-                .scaledFont(.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -453,13 +436,13 @@ struct NewTaskSheet: View {
 
     private var footer: some View {
         HStack(spacing: 12) {
-            Text("⌘ Return to summon")
+            Text("Return to summon")
                 .scaledFont(.caption).foregroundStyle(.secondary)
             Spacer()
             Button("Cancel", role: .cancel, action: close)
                 .keyboardShortcut(.cancelAction)
                 .buttonStyle(AgenticiousButtonStyle(isPrimary: false))
-            Button(template.isOngoing ? "Start session" : "Start agent", systemImage: template.isOngoing ? "bubble.left.and.bubble.right" : "sparkles", action: start)
+            Button(startLabel, systemImage: template.isOngoing ? "bubble.left.and.bubble.right" : "sparkles", action: start)
                 .keyboardShortcut(.return, modifiers: .command)
                 .buttonStyle(AgenticiousButtonStyle())
                 .disabled(!canStart)
@@ -470,9 +453,11 @@ struct NewTaskSheet: View {
         .overlay(alignment: .top) { Rectangle().fill(AgenticiousStyle.violet.opacity(0.2)).frame(height: 1) }
     }
 
+    private var startLabel: String { template.isOngoing ? "Start session" : "Start agent" }
+
     private var canStart: Bool {
         repository.isReady(for: project.path) &&
-            !task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// Favorites, "No project", and the preset project in case it isn't a favorite.
@@ -509,7 +494,7 @@ struct NewTaskSheet: View {
         if let url = FolderPicker.choose(startingAt: project.path) { selectProject(store.addFavorite(url)) }
     }
 
-    /// Text fields don't take images, so ⌘V with an image on the clipboard attaches it instead; text pastes as usual.
+    /// Task input takes a pasted image itself. This covers ⌘V while the keyboard is elsewhere in the window; text pastes as usual.
     private func watchForPastedImages() {
         guard pasteMonitor == nil else { return }
         pasteMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
@@ -519,7 +504,7 @@ struct NewTaskSheet: View {
                   (event.characters(byApplyingModifiers: .command) ?? event.charactersIgnoringModifiers) == "v" else { return event }
             let pasted = PastedImage.read(from: .general)
             guard !pasted.isEmpty else { return event }
-            images += pasted
+            draft.images += pasted
             return nil
         }
     }
@@ -527,7 +512,7 @@ struct NewTaskSheet: View {
     private func start() {
         guard canStart else { return }
         do {
-            let prompt = try TaskPrompt(template: template, input: task, notes: "", skillPaths: skillPaths)
+            let prompt = try TaskPrompt(template: template, input: draft.text, notes: "", skillPaths: skillPaths, fileList: draft.fileList)
             try store.launch(
                 task: prompt.title,
                 prompt: prompt.instructions,
@@ -536,12 +521,12 @@ struct NewTaskSheet: View {
                 effort: selectedEffort.isEmpty ? nil : selectedEffort,
                 project: project,
                 isolated: isGitProject && worktreeSelection.wrappedValue,
-                taskType: TaskType(template: template, input: task, notes: ""),
-                images: images,
+                taskType: TaskType(template: template, input: draft.text, notes: ""),
+                images: draft.images,
                 select: host?.showsNewAgent() ?? true
             )
             presets.recordUse(of: template)
-            history.record(task, for: template.id, in: project)
+            history.record(draft.text, for: template.id, in: project)
             close()
         } catch {
             launchError = error.localizedDescription

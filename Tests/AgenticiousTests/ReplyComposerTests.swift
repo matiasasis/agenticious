@@ -4,7 +4,7 @@ import XCTest
 
 final class ReplyComposerTests: XCTestCase {
     func testAttachmentsAreUniqueRemovableAndRetainedOnFailedSend() {
-        let draft = ReplyDraft()
+        let draft = MessageDraft()
         draft.text = "  \n "
         draft.submit { _ in
             XCTFail("An empty draft should stay in the editor")

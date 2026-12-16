@@ -4,11 +4,13 @@ struct TaskPrompt {
     let title: String
     let instructions: String
 
-    init(template: TaskTemplate, input: String, notes: String, skillPaths: [String]) throws {
+    /// `fileList` names the files attached in Task input. It stays out of the title, which comes from what was typed.
+    init(template: TaskTemplate, input: String, notes: String, skillPaths: [String], fileList: String? = nil) throws {
         let input = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !input.isEmpty else { throw ConfigurationError("Add the task input before starting.") }
         title = template.title(for: input)
         var prompt = template.instructions(for: input, notes: notes)
+        if let fileList { prompt += "\n\n" + fileList }
         let paths = Array(Set(skillPaths)).sorted()
         if !paths.isEmpty {
             for path in paths { _ = try SkillDocument.read(URL(fileURLWithPath: path)) }

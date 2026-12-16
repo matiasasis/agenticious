@@ -181,7 +181,7 @@ final class AgentSession: ObservableObject, Identifiable {
     /// Subagents' requests handed to Claude's own menu and not yet seen answered. Only that subagent's own hooks
     /// clear one: the main agent's tool events and turn ends say nothing about another agent's menu.
     private(set) var terminalMenus: [PermissionRequest] = []
-    let replyDraft = ReplyDraft()
+    let replyDraft = MessageDraft()
     @Published var contextUsage: ContextUsage?
     @Published var isComposingFollowUp = false
     /// A question Claude asked with AskUserQuestion, waiting for an answer in Activity.

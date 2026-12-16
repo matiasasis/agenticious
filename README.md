@@ -56,6 +56,10 @@ These changes are in the [source](https://github.com/matiasasis/agenticious/comp
   "Adding a new directory" for its images folder, showing **Starting** until you answered in the terminal.
 - **A folder question shows as Needs you.** If Claude Code still asks about a folder, the agent says so instead of
   sitting at **Starting**.
+- **Task input works like the reply box.** In Summon, press **Return** to start the agent and **Shift + Return**
+  for a new line. **⌘Return** still starts it. Pasted images show inside the box, and **+** attaches files
+  from your Mac: the agent receives their paths. In 1.7.0, Return adds a new line, only **⌘Return** starts the
+  agent and files can't be attached.
 - **Install an update once your agents finish.** When **Settings → Updates** finds a new Agenticious, choose
   **Install when agents finish**. It downloads in the background, then restarts to install and opens again
   by itself once no agent is working. **Install now…** keeps the previous behavior and restarts right away.
@@ -115,7 +119,8 @@ Each session keeps its own draft and attachments when you switch agents or answe
 Agenticious saves pasted images in the session folder when you send them and removes those copies
 on archive. Files selected with **+** stay in their original location.
 
-**Missing the + button?** The file picker appears only in replies.
+**Missing the + button?** In 1.7.0 the file picker appears only in replies.
+[On main](#unreleased-on-main), Summon's **Task input** is the same box, with **+** and Return to start.
 Image paste in replies shipped in [1.5.0](https://github.com/matiasasis/agenticious/releases/tag/v1.5.0).
 The reply box gained the file picker and context ring in 1.6.0. Check your version next to **Agenticious**
 at the top of the sidebar and open [Settings → Updates](#updates).
@@ -223,8 +228,9 @@ agent shows **Needs you**; open its terminal to answer.
 | `Sources/Agenticious/Views/PermissionCard.swift` | The permission card pinned at the top of Activity |
 | `Sources/Agenticious/SessionStore.swift` | Running sessions, terminal processes, dock badge |
 | `Sources/Agenticious/SessionDatabase.swift` | Saved tasks, plans, statuses and conversation IDs |
-| `Sources/Agenticious/Views/ReplyComposer.swift` | Reply editor, attachments and context ring |
-| `Sources/Agenticious/ReplyDraft.swift` | Draft text, selected files and pasted images for one session |
+| `Sources/Agenticious/Views/MessageComposer.swift` | The message box shared by replies and Summon's **Task input**: text, pasted images and attached files |
+| `Sources/Agenticious/Views/ReplyComposer.swift` | The reply box around it: when a reply can be sent, and the context ring |
+| `Sources/Agenticious/MessageDraft.swift` | Draft text, selected files and pasted images for one reply or task |
 | `Sources/Agenticious/UpdateCenter.swift` | App and coding agent update checks |
 | `Sources/Agenticious/ShellStartup.swift` | How far an agent's login shell got, and whether it waits for you |
 | `Sources/Agenticious/ProcessExitWatch.swift` | Notices an agent's process ending |
@@ -306,7 +312,7 @@ and must be unique.
 
 Press the keys in any app while Agenticious is running. The floating Summon window opens with your choices.
 You can change them before starting. Press another shortcut to switch the setup while keeping the text and
-images in the window. **Start agent** or **Start session** (⌘Return), **Cancel** or Esc closes the window. When working in another
+images in the window. **Start agent** or **Start session** (⌘Return, and [on main](#unreleased-on-main) Return in **Task input**), **Cancel** or Esc closes the window. When working in another
 app, the agent starts in the background. From Agenticious, the main window turns to the new agent.
 **Settings → Preferences → General → Summon window opens** controls where the window appears.
 Shortcuts need no Accessibility permission.
