@@ -24,6 +24,16 @@ final class BackgroundRefreshTests: XCTestCase {
         XCTAssertFalse(BackgroundCheck.providers.isDue(lastChecked: nil, defaults: defaults))
     }
 
+    func testWorktreeChecksAreOptIn() {
+        let check = BackgroundCheck.worktrees
+        XCTAssertFalse(check.isDue(lastChecked: nil, defaults: defaults))
+        defaults.set(86_400.0, forKey: check.defaultsKey)
+        let now = Date()
+        XCTAssertTrue(check.isDue(lastChecked: nil, defaults: defaults))
+        XCTAssertFalse(check.isDue(lastChecked: now.addingTimeInterval(-86_399), now: now, defaults: defaults))
+        XCTAssertTrue(check.isDue(lastChecked: now.addingTimeInterval(-86_400), now: now, defaults: defaults))
+    }
+
     func testEveryOptionHasALabelAndTheRecommendationIsOffered() {
         for check in BackgroundCheck.allCases {
             XCTAssertTrue(check.options.contains(check.recommended))

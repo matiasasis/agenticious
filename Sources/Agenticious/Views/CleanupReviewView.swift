@@ -72,7 +72,7 @@ struct CleanupButton: View {
         let progress = store.cleanupProgress
         let count = progress?.remaining ?? store.cleanupCount
         let selected = store.selection == .cleanup
-        if count > 0 || selected || progress != nil {
+        if count > 0 || selected || progress != nil || store.isCleaningUp {
             Button(action: store.showCleanup) {
                 label(count)
                     .foregroundStyle(selected ? AgenticiousStyle.lime : .orange)
@@ -80,6 +80,7 @@ struct CleanupButton: View {
                     .overlay {
                         if let progress {
                             label(count)
+                                .environment(\.colorScheme, .light)
                                 .foregroundStyle(AgenticiousStyle.ink)
                                 .background(.orange)
                                 .mask {
@@ -101,6 +102,9 @@ struct CleanupButton: View {
     private func label(_ count: Int) -> some View {
         HStack(spacing: 12) {
             Label("Cleanup", systemImage: "checklist")
+            if store.isCleaningUp {
+                ProgressView().controlSize(.small).accessibilityLabel("Cleaning up")
+            }
             Spacer()
             Text("\(count)").monospacedDigit()
         }
@@ -116,6 +120,9 @@ struct CleanupInbox: View {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
                 Text("Cleanup").scaledFont(.system(size: 30, weight: .bold, design: .rounded))
+                if store.isCleaningUp {
+                    ProgressView().controlSize(.small).accessibilityLabel("Cleaning up")
+                }
                 Spacer()
                 Button("Back", systemImage: "arrow.left", action: store.leaveCleanup)
                     .buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))

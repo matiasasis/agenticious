@@ -343,6 +343,8 @@ private struct PreferencesMenuRow<Control: View>: View {
 }
 
 private struct RefreshPreferencesView: View {
+    @EnvironmentObject private var store: SessionStore
+    @AppStorage(BackgroundCheck.worktrees.defaultsKey) private var worktrees = BackgroundCheck.worktrees.recommended
     @AppStorage(BackgroundCheck.providers.defaultsKey) private var providers = BackgroundCheck.providers.recommended
     @AppStorage(BackgroundCheck.usage.defaultsKey) private var usage = BackgroundCheck.usage.recommended
     @AppStorage(BackgroundCheck.models.defaultsKey) private var models = BackgroundCheck.models.recommended
@@ -356,13 +358,15 @@ private struct RefreshPreferencesView: View {
                 providers = BackgroundCheck.providers.recommended
                 usage = BackgroundCheck.usage.recommended
                 models = BackgroundCheck.models.recommended
+                worktrees = BackgroundCheck.worktrees.recommended
             }
             .buttonStyle(AgenticiousButtonStyle())
             .disabled(providers == BackgroundCheck.providers.recommended && usage == BackgroundCheck.usage.recommended
-                      && models == BackgroundCheck.models.recommended)
+                      && models == BackgroundCheck.models.recommended && worktrees == BackgroundCheck.worktrees.recommended)
             row(.providers, selection: $providers)
             row(.usage, selection: $usage)
             row(.models, selection: $models)
+            row(.worktrees, selection: $worktrees)
         }
     }
 
@@ -378,7 +382,7 @@ private struct RefreshPreferencesView: View {
             .labelsHidden().pickerStyle(.menu).fixedSize(horizontal: textScale == 1, vertical: true)
             let sideBySide = HStack(alignment: .firstTextBaseline) { title; Spacer(); picker.fixedSize() }
             // The pop-up never shrinks, so with larger text it goes under a title it would leave no room for.
-            if textScale == 1 {
+            if textScale == 1 && check != .worktrees {
                 sideBySide
             } else {
                 ViewThatFits(in: .horizontal) {
@@ -389,6 +393,21 @@ private struct RefreshPreferencesView: View {
             Text(check.detail).scaledFont(.callout).foregroundStyle(.secondary)
             Label("Best fit: \(BackgroundCheck.label(for: check.recommended).lowercased()). \(check.reason)", systemImage: "star.fill")
                 .scaledFont(.caption).foregroundStyle(AgenticiousStyle.violet)
+            if check == .worktrees {
+                HStack {
+                    Button("Refresh", systemImage: "arrow.clockwise") {
+                        store.checkWork()
+                        store.showsWorkReport = true
+                    }
+                    .disabled(store.checkingWork)
+                    if store.checkingWork {
+                        ProgressView().controlSize(.small)
+                    } else if store.workReport != nil {
+                        Button("View results") { store.showsWorkReport = true }
+                    }
+                }
+                .buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
+            }
         }
         .padding(20)
         .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 16))

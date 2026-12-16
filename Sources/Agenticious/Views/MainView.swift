@@ -34,6 +34,7 @@ struct MainView: View {
         .background { Color.clear.sheet(isPresented: showsModelNews) { ModelNewsSheet() } }
         .background { Color.clear.sheet(item: $store.addingWorkspace) { AddWorkspaceSheet(step: $0) } }
         .background { Color.clear.sheet(item: $store.cleanupReview) { CleanupReviewView(review: $0) } }
+        .background { Color.clear.sheet(isPresented: $store.showsWorkReport) { WorkReviewView() } }
         .appMessage($store.alert)
         .onAppear(perform: launchFromCommandLine)
     }
@@ -192,6 +193,20 @@ private struct Sidebar: View {
                 .disabled(store.sessionsToFinish.isEmpty)
                 .help("Move all done agents across workspaces to History")
             CleanupButton()
+            if let report = store.workReport, !report.findings.isEmpty {
+                Button { store.showsWorkReport = true } label: {
+                    HStack {
+                        Label("Work to review", systemImage: "doc.text.magnifyingglass")
+                        Spacer()
+                        Text(report.findings.count, format: .number).monospacedDigit()
+                    }
+                    .scaledFont(.callout.weight(.semibold))
+                    .foregroundStyle(AgenticiousStyle.lime)
+                    .padding(14)
+                    .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 12))
+                }
+                .buttonStyle(.plain)
+            }
             Button { store.selection = .history } label: {
                 HStack(spacing: 12) {
                     Label("History", systemImage: "clock.arrow.circlepath")

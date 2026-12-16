@@ -16,9 +16,22 @@ extension View {
 struct AppMessageDialog: View {
     @Environment(\.dismiss) private var dismiss
     let message: AppMessage
+    @State private var reviewing = false
 
     var body: some View {
+        if reviewing {
+            WorkReviewView(retained: message.findings)
+        } else {
+            warning
+        }
+    }
+
+    private var warning: some View {
         AppDialog(symbol: "exclamationmark.triangle.fill", tint: .orange, title: message.title, details: message.details) {
+            if !message.findings.isEmpty {
+                Button("Investigate…", systemImage: "magnifyingglass") { reviewing = true }
+                    .buttonStyle(AgenticiousButtonStyle(isPrimary: false))
+            }
             Button("OK") { dismiss() }
                 .buttonStyle(AgenticiousButtonStyle())
                 .keyboardShortcut(.defaultAction)

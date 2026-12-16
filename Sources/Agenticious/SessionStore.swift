@@ -59,6 +59,9 @@ final class SessionStore: ObservableObject {
     @Published private(set) var favorites: [Project]
     @Published private(set) var serverError: String?
     @Published var selection: Selection? = .overview
+    @Published var workReport: WorkReport?
+    @Published var checkingWork = false
+    @Published var showsWorkReport = false
     @Published var cleanupReview: CleanupReview?
     @Published var cleanupProgress: CleanupProgress?
     var selectionBeforeCleanup: Selection?
@@ -144,11 +147,16 @@ final class SessionStore: ObservableObject {
                 await diagnostics.refresh()
             }
         }
-        backgroundRefresh = BackgroundRefresh(jobs: [
+        var jobs: [BackgroundRefresh.Job] = [
             .init(check: .providers, lastChecked: { diagnostics.lastChecked }, run: { Task { await diagnostics.refresh() } }),
             .init(check: .usage, lastChecked: { usage.lastChecked }, run: usage.refresh),
             .init(check: .models, lastChecked: { modelNews.lastChecked }, run: { modelNews.check() }),
-        ])
+        ]
+        if registersHotkeys {
+            jobs.append(.init(check: .worktrees, lastChecked: { [weak self] in self?.workReport?.checkedAt },
+                              run: { [weak self] in self?.checkWork() }))
+        }
+        backgroundRefresh = BackgroundRefresh(jobs: jobs)
         if registersHotkeys {
             activation = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil,
                                                                 queue: .main) { [weak self] _ in
@@ -234,7 +242,7 @@ final class SessionStore: ObservableObject {
             if selection == .cleanup, let retryOnly, result.onlyWarningIsStoppedContainer(for: retryOnly) { return }
             if !result.warnings.isEmpty {
                 alert = AppMessage(result.processesStopped ? "Archived, but some things were left behind" : "Couldn't archive the agent",
-                                   details: result.warnings)
+                                   details: result.warnings, findings: [result.retainedWork].compactMap { $0 })
             }
         }
     }
@@ -253,7 +261,7 @@ final class SessionStore: ObservableObject {
         let processID = session.isRunning && session.terminalView?.process.running == true ? session.terminalView?.process.shellPid : nil
         let retryRemovedWorktree = !includeWorkspace && session.cleanupWorktreeMissing
         let worktree = session.worktreeRemoved && !retryRemovedWorktree ? nil : session.worktree
-        let tasks = approved + (includeWorkspace ? WorkspaceCleanup.tasks(for: session.project) : [])
+        let tasks = approved + (includeWorkspace ? session.workspaceCleanup : [])
         let deferred = approved.count < session.cleanupTasks.count
         let directory = session.directory
         let environment = [
@@ -526,7 +534,11 @@ final class SessionStore: ObservableObject {
             try Worktrees.remove(worktree)
             session.worktreeRemoved = true
         } catch {
-            alert = AppMessage("Couldn't delete the worktree", error.localizedDescription)
+            if let finding = WorkFinding.retained(in: worktree) {
+                alert = AppMessage("Kept your changes", details: [finding.path, finding.summary], findings: [finding])
+            } else {
+                alert = AppMessage("Couldn't delete the worktree", error.localizedDescription)
+            }
         }
     }
 

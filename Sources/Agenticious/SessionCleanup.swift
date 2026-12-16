@@ -4,6 +4,7 @@ import Darwin
 struct CleanupResult {
     var processesStopped = false
     var worktreeRemoved = false
+    var retainedWork: WorkFinding?
     /// Commands of cleanup tasks that ran cleanly, so a retry skips them.
     var completedCleanup: [CleanupTask.ID] = []
     var failures: [CleanupTask.ID: String] = [:]
@@ -61,7 +62,12 @@ enum SessionCleanup {
                     try Worktrees.remove(worktree)
                     result.worktreeRemoved = true
                 } catch {
-                    result.warnings.append("Archived the agent, but kept its worktree: \(error.localizedDescription)")
+                    if let finding = WorkFinding.retained(in: worktree) {
+                        result.retainedWork = finding
+                        result.warnings.append("Archived the agent and kept its worktree to protect your changes.\n\(finding.path)\n\(finding.summary)")
+                    } else {
+                        result.warnings.append("Archived the agent, but kept its worktree: \(error.localizedDescription)")
+                    }
                 }
             }
         }
