@@ -4,6 +4,17 @@ import XCTest
 
 final class CleanupReviewTests: XCTestCase {
     @MainActor
+    func testArchiveFromABannerOpensThePendingReview() throws {
+        let bench = try CleanupBench(count: 1)
+        defer { bench.close() }
+        let session = bench.store.sessions[0]
+        bench.store.notifications.perform(.archive, session.id, nil)
+        XCTAssertEqual(bench.store.notifications.requestedSession, session.id)
+        XCTAssertEqual(bench.store.cleanupReview?.action, .archive)
+        XCTAssertFalse(session.isArchiving)
+    }
+
+    @MainActor
     func testReviewKeepsTheActionsVisibleForLongCommands() throws {
         let bench = try CleanupBench(count: 1)
         defer { bench.close() }

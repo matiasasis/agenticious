@@ -888,7 +888,9 @@ final class SessionStore: ObservableObject {
         case .open: notifications.requestedSession = id
         case .reply: _ = try? reply(text ?? "", to: session)
         case .resume: resume(session)
-        case .archive: archive(session)
+        case .archive:
+            if !session.unapprovedCleanup.isEmpty { notifications.requestedSession = id }
+            archive(session)
         }
     }
 
