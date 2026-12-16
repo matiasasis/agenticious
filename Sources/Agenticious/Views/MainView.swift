@@ -323,6 +323,7 @@ struct SessionRow: View {
                         branchButton.frame(idealWidth: 80, maxWidth: .infinity, alignment: .leading)
                         rowActions
                     }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
                     VStack(alignment: .leading, spacing: 7) {
                         branchButton
                         HStack(spacing: 8) { rowActions }
