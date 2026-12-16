@@ -128,7 +128,7 @@ struct CleanupInbox: View {
                     .buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
                 if !store.cleanupSessions.isEmpty {
                     let choices = store.cleanupChoices
-                    Button("Approve all") { store.approveAllCleanup(choices) }
+                    Button("Approve and run") { store.approveAllCleanup(choices) }
                         .buttonStyle(AgenticiousButtonStyle(isCompact: true))
                         .disabled(choices.isEmpty || store.cleanupProgress != nil)
                 }
@@ -136,7 +136,7 @@ struct CleanupInbox: View {
             if store.cleanupSessions.isEmpty {
                 ContentUnavailableView("Cleanup is up to date", systemImage: "checkmark.circle")
             } else {
-                Text("Review these commands before approving. They run on your Mac outside the agent’s sandbox. **Approve all** runs archived commands and retries in the background. Other commands run when their agents finish.")
+                Text("Review every command first. **Approve and run** applies across workspaces. Commands run on your Mac outside the agent’s sandbox. Archived commands and retries run in the background. Others wait until their agents finish.")
                     .foregroundStyle(.secondary)
                     // A fixed height at the split view’s minimum width can push both columns offscreen.
                     .layoutPriority(1)
