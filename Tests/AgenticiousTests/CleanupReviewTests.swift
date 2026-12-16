@@ -76,12 +76,14 @@ final class CleanupReviewTests: XCTestCase {
 
         store.approveAllCleanup(store.cleanupChoices)
         XCTAssertEqual(store.selection, .session(archived.id))
+        XCTAssertTrue(store.isCleaningUp)
         XCTAssertEqual(store.cleanupProgress?.fractionRemaining, 1)
         XCTAssertTrue(archived.isArchiving)
         XCTAssertFalse(active.isArchiving)
         XCTAssertTrue(active.unapprovedCleanup.isEmpty)
         try await bench.waitForBatch()
 
+        XCTAssertFalse(store.isCleaningUp)
         XCTAssertEqual(counts, [3, 2, 1, 0])
         XCTAssertEqual(store.cleanupCount, 0)
         XCTAssertEqual(store.selection, .session(archived.id))

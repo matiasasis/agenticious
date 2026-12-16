@@ -70,6 +70,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
   To archive the task, choose **Mark as finished** on the right of its sidebar card.
 - **[Replies and attachments](#replies-and-attachments)** let you send screenshots, attach files and check context usage.
 - **[Cleanup tasks](#cleanup-tasks)** let you review commands when you finish a task or approve them together in the sidebar.
+- **Unreleased** — [Work to review](#work-to-review) finds changes in idle Git worktrees. Ask an agent what’s worth keeping after cleanup or run an optional project check.
 - **Software updates**: check Agenticious, Claude Code, Codex and Oh My Zsh in Settings → Updates. The globe shows how many updates are available.
   Install an Agenticious update once no agent is working.
 - **The real terminal** is one click away. Each agent runs in an embedded terminal (SwiftTerm) that keeps running when you close its window.
@@ -431,6 +432,9 @@ is in front. **Use recommended for all** restores six hours for provider connect
 usage limits and one hour for new models. An overdue check runs when you return. Provider connections
 can also be set to **Only when I press Refresh**. [Automatic update checks](#updates) have a separate schedule.
 
+**Unreleased** — [Work to review](#work-to-review) adds an optional check for changes in Git worktrees.
+**Use recommended for all** returns it to manual checks.
+
 ### Notifications and sounds
 
 In **Settings → Preferences → Notifications**, choose **Enable macOS notifications** and accept the prompt.
@@ -663,6 +667,8 @@ after approval stay out of the batch. Choose **Back** to leave Cleanup without a
 
 **Unreleased** — **Approve all** is now **Approve and run**. It stays visible alongside **Back**
 as you scroll or discard items in a long list.
+A spinner beside **Cleanup** appears during cleanup and disappears when the work finishes.
+If Git keeps a worktree with changes, choose **Investigate…** to [review the work](#work-to-review).
 
 If an archived worktree is already gone, Cleanup shows a warning and runs each retry in an empty
 temporary folder. Commands that need the original files can still fail. Check the resource before
@@ -702,6 +708,31 @@ two minutes in a login shell in the agent’s working directory. The shell recei
 `AGENTICIOUS_WORKTREE`, `AGENTICIOUS_BRANCH`, `AGENTICIOUS_DIRECTORY`, `AGENTICIOUS_PROJECT`
 and `AGENTICIOUS_SESSION`. **Retry archive cleanup** retries failed commands and runs workspace
 commands again, so make them safe to repeat.
+
+### Work to review
+
+**Unreleased** — When Git refuses to remove a worktree with changed or untracked files,
+Agenticious keeps the folder. Choose **Investigate…** in the warning to see the branch,
+folder and counts. **Show in Finder** lets you look through the files yourself.
+
+To check projects independently of cleanup, go to **Settings → Preferences → Background refresh
+→ Work to review**. Choose **Refresh** for a single check or set an interval of six hours, one day
+or one week. The default is **Only when I press Refresh**. Scheduled checks run while Agenticious
+is in front and catch up when you return. Open **Work to review** in the sidebar when there
+are findings, or **View results** in Preferences. Refresh after saving or publishing your work.
+
+The check covers the main checkout and registered Git worktrees of favorite projects and projects
+in your queue or History. It skips checkouts used by queued, running or archiving agents.
+It counts staged and unstaged files, untracked items and commits on the checked-out branch
+that don’t appear on any local remote-tracking branch. Git can group an untracked folder as one item.
+Remote records may be stale. Repositories without remote-tracking branches get file checks only.
+A finding can be intentional work in progress. The check starts no agents and performs no cleanup.
+
+To get a second opinion, choose a coding agent and select **Start investigation** on the relevant
+folder. The agent inspects that checkout and suggests what to keep and how to preserve it.
+Claude Code starts in plan mode and Codex in read-only mode. [Review access requests](SECURITY.md#reviewing-commands-and-attachments)
+before granting permissions. Archiving an investigation skips workspace cleanup commands and leaves
+the checkout in place.
 
 ### Ended tasks
 

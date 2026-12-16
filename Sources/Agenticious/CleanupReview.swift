@@ -84,6 +84,10 @@ extension AgentSession {
 }
 
 extension SessionStore {
+    var isCleaningUp: Bool {
+        (cleanupProgress?.remaining ?? 0) > 0 || sessions.contains { $0.isArchiving }
+    }
+
     var cleanupSessions: [AgentSession] {
         sessions.filter { !$0.cleanupForReview.isEmpty }
     }
@@ -140,15 +144,17 @@ extension SessionStore {
             cleanupProgress?.advance(to: remaining)
         }
         var warnings: [String] = []
+        var retained: [WorkFinding] = []
         for (session, tasks) in retries {
             let result = await performArchive(session, approved: tasks, includeWorkspace: false, batchRemaining: remaining)
             remaining -= tasks.count
             cleanupProgress?.advance(to: remaining)
             if result.failures.isEmpty { warnings += result.warnings }
+            if let finding = result.retainedWork { retained.append(finding) }
         }
         try? await Task.sleep(for: .milliseconds(650))
         cleanupProgress = nil
-        if !warnings.isEmpty { alert = AppMessage("Some cleanup needs attention", details: warnings) }
+        if !warnings.isEmpty { alert = AppMessage("Some cleanup needs attention", details: warnings, findings: retained) }
     }
 
     func discardCleanup(_ task: CleanupTask, in session: AgentSession) {

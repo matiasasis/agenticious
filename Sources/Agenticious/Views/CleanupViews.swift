@@ -6,10 +6,8 @@ struct CleanupTaskList: View {
     @ObservedObject var session: AgentSession
     @State private var isExpanded = false
 
-    private var workspaceTasks: [CleanupTask] { WorkspaceCleanup.tasks(for: session.project) }
-
     var body: some View {
-        let workspace = workspaceTasks
+        let workspace = session.workspaceCleanup
         let count = session.cleanupTasks.count + workspace.count
         if count > 0, !session.isMarkedFinished || !session.unapprovedCleanup.isEmpty {
             DisclosureGroup(isExpanded: $isExpanded) {
