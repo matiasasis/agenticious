@@ -241,18 +241,29 @@ private struct AppearancePreferencesView: View {
             Text("Each size remembers its own details. The task, status dot and requests for your attention always stay visible.")
                 .scaledFont(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            cardFields(cards.selection)
-            Divider()
-            Text("Preview").scaledFont(.headline)
-            Group {
-                if location == .sidebar {
-                    SessionRow(session: Self.example, isSelected: false).frame(maxWidth: 276 * textScale)
-                } else {
-                    SessionCard(session: Self.example).frame(maxWidth: 340 * textScale)
+            let details = cardDetails(cards.selection)
+            let previewWidth = (location == .sidebar ? 276 : 340) * textScale
+            let preview = VStack(alignment: .leading, spacing: 12) {
+                Text("Preview").scaledFont(.headline)
+                Group {
+                    if location == .sidebar {
+                        SessionRow(session: Self.example, isSelected: false)
+                    } else {
+                        SessionCard(session: Self.example)
+                    }
                 }
+                .frame(maxWidth: previewWidth)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+            // Beside the list, the preview stays in view while you change a detail; a narrow window puts it underneath.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 24) {
+                    details.frame(minWidth: 250 * textScale, idealWidth: 250 * textScale, maxWidth: .infinity)
+                    preview.frame(width: previewWidth)
+                }
+                VStack(alignment: .leading, spacing: 20) { details; Divider(); preview }
+            }
         }
     }
 
@@ -270,24 +281,31 @@ private struct AppearancePreferencesView: View {
         return session
     }()
 
-    private func cardFields(_ fields: Binding<TaskCardFields>) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 195 * textScale), alignment: .leading)], spacing: 14) {
-            Toggle("Agent", isOn: fields[.agent])
-            Toggle("Model and effort", isOn: fields[.model])
-            Toggle("Status text", isOn: fields[.status])
-            Toggle("Preset name and icon", isOn: fields[.preset])
-            Toggle("Startup activity", isOn: fields[.startup])
-            Toggle("Progress bar", isOn: fields[.progress])
-            Toggle("Step count", isOn: fields[.stepCount])
-            Toggle("Step list", isOn: fields[.steps])
-            Toggle("Branch name", isOn: fields[.branch])
-            Toggle("Worktree folder", isOn: fields[.worktree])
-            Toggle("Elapsed time", isOn: fields[.elapsed])
+    private func cardDetails(_ fields: Binding<TaskCardFields>) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            PreferencesMenuRow(title: "Agent", picker: Picker("Agent", selection: fields.agentStyle) {
+                ForEach(TaskCardFields.AgentStyle.allCases, id: \.self) { style in
+                    Text(style.title).scaledFont(.body, textScale).tag(style)
+                }
+            })
+            cardDetail("Model and effort", isOn: fields[.model])
+            cardDetail("Status text", isOn: fields[.status])
+            cardDetail("Preset name and icon", isOn: fields[.preset])
+            cardDetail("Startup activity", isOn: fields[.startup])
+            cardDetail("Progress bar", isOn: fields[.progress])
+            cardDetail("Step count", isOn: fields[.stepCount])
+            cardDetail("Step list", isOn: fields[.steps])
+            cardDetail("Branch name", isOn: fields[.branch])
+            cardDetail("Worktree folder", isOn: fields[.worktree])
+            cardDetail("Elapsed time", isOn: fields[.elapsed])
             if location == .sidebar {
-                Toggle("Action buttons", isOn: fields[.actions])
+                cardDetail("Action buttons", isOn: fields[.actions])
             }
         }
-        .toggleStyle(.checkbox)
+    }
+
+    private func cardDetail(_ title: String, isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) { Text(title).frame(maxWidth: .infinity, alignment: .leading) }
     }
 }
 

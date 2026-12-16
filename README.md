@@ -436,6 +436,10 @@ and preview the result. Each size and location remembers its own settings. For e
 step count, hide the progress bar or show the worktree folder beside the branch. Questions and
 errors stay visible. If you hide sidebar actions, open the agent to use them.
 
+On main (unreleased), **Agent** has three choices. **Badge with logo** keeps the 1.8.0 badge,
+**Plain text** shows the name alone and **Hidden** leaves it off the card. Existing choices are preserved.
+The preview sits beside the list of details in wide windows and below it in narrow ones.
+
 ### Archiving
 
 Choose **Archive** for a task or **End session** for an ongoing conversation. You can also right-click
@@ -485,6 +489,9 @@ Tasks open in **Activity**. Ongoing sessions open in **Conversation**, where **S
 reveals the agent’s actions. Use **Follow latest** to keep new entries in view. Long inputs and output
 can be expanded, errors open automatically and command blocks include copy controls and working folders.
 Web and email links open in their usual apps. File links reveal the selected file in Finder.
+
+On main (unreleased), questions above the reply box are larger. In ongoing sessions, **Conversation**
+shows the question from the agent’s log above your answer even when tool calls are hidden.
 
 Use the [reply box](#replies-and-attachments) for messages and files. Choose **Terminal** or
 **Respond in terminal** for startup prompts, Codex approvals and raw output. Switching tabs keeps

@@ -6,6 +6,47 @@ final class ActivityTranscriptTests: XCTestCase {
         String(decoding: try! JSONSerialization.data(withJSONObject: object), as: UTF8.self)
     }
 
+    func testCodexQuestionStaysWithOnlyTheNextReplyWhenToolsAreHidden() {
+        let script = #"text((await tools.mcp__agenticious__need_human({reason:"Enable \"cleanup\"?"})).content)"#
+        let lines = [
+            line(["type": "response_item", "payload": ["type": "custom_tool_call", "name": "exec", "call_id": "a", "input": script]]),
+            line(["type": "response_item", "payload": ["type": "custom_tool_call_output", "call_id": "a", "output": "Shown"]]),
+            line(["type": "response_item", "payload": ["type": "message", "role": "assistant", "content": "It's optional."]]),
+            line(["type": "response_item", "payload": ["type": "message", "role": "user", "content": "Yes"]]),
+            line(["type": "response_item", "payload": ["type": "message", "role": "user", "content": "What changed?"]])
+        ]
+        let entries = ActivityTranscript.parse(lines: lines, agent: .codex, chatPrompt: "")
+        XCTAssertEqual(entries.first?.body, script)
+        let chat = entries.filter { $0.kind != .tool }
+        XCTAssertEqual(chat.map(\.body), ["It's optional.", "Yes", "What changed?"])
+        XCTAssertEqual(chat.map(\.inReplyTo), [nil, "Enable \"cleanup\"?", nil])
+    }
+
+    func testClaudeQuestionSurvivesRepeatedLogEntriesAndSkipsToolResults() {
+        let call = line(["message": ["role": "assistant", "content": [
+            ["type": "tool_use", "id": "a", "name": "mcp__agenticious__need_human", "input": ["reason": "Which project?"]]]]])
+        let result = line(["message": ["role": "user", "content": [["type": "tool_result", "tool_use_id": "a", "content": "Shown"]]]])
+        let answer = line(["uuid": "reply", "message": ["role": "user", "content": "Agenticious"]])
+        let followUp = line(["uuid": "next", "message": ["role": "user", "content": "Run the tests"]])
+        let entries = ActivityTranscript.parse(lines: [call, result, answer, answer, call, followUp], agent: .claude, chatPrompt: "")
+        XCTAssertEqual(entries.map(\.kind), [.tool, .userMessage, .userMessage])
+        XCTAssertEqual(entries.map(\.inReplyTo), [nil, "Which project?", nil])
+    }
+
+    func testFailedAndUnrelatedToolCallsLeaveRepliesAlone() {
+        let lines = [
+            line(["type": "response_item", "payload": ["type": "function_call", "name": "mcp__agenticious__need_human",
+                                                      "call_id": "a", "arguments": line(["reason": "Proceed?"])]]),
+            line(["type": "response_item", "payload": ["type": "function_call_output", "call_id": "a", "output": "Process exited with code 1"]]),
+            line(["type": "response_item", "payload": ["type": "custom_tool_call", "name": "exec", "call_id": "b",
+                                                      "input": "await tools.mcp__agenticious__need_human({reason: variable})"]]),
+            line(["type": "response_item", "payload": ["type": "message", "role": "user", "content": "Continue"]])
+        ]
+        let entries = ActivityTranscript.parse(lines: lines, agent: .codex, chatPrompt: "")
+        XCTAssertEqual(entries.last?.body, "Continue")
+        XCTAssertNil(entries.last?.inReplyTo)
+    }
+
     func testClaudeToolsMessagesAndErrors() {
         let call = line(["type": "assistant", "cwd": "/tmp/project", "message": ["id": "m1", "role": "assistant", "content": [
             ["type": "text", "text": "Running **tests**"],

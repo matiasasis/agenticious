@@ -1,7 +1,19 @@
 import SwiftUI
 
-struct ReplyComposer: View {
+struct AttentionLabel: View {
     @Environment(\.statusPalette) private var palette
+    let reason: String
+    let symbol: String
+    let kind: StatusKind
+
+    var body: some View {
+        Label(reason, systemImage: symbol)
+            .scaledFont(.system(size: 14, weight: .semibold))
+            .foregroundStyle(palette.foreground(kind))
+    }
+}
+
+struct ReplyComposer: View {
     @EnvironmentObject private var store: SessionStore
     @ObservedObject var session: AgentSession
 
@@ -12,8 +24,8 @@ struct ReplyComposer: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let attention = session.presentedStatus.attention {
-                Label(attention.reason, systemImage: attention.symbol)
-                    .scaledFont(.caption.weight(.semibold)).foregroundStyle(palette.foreground(session.statusKind)).lineLimit(3)
+                AttentionLabel(reason: attention.reason, symbol: attention.symbol, kind: session.statusKind)
+                    .lineLimit(4)
             }
             MessageComposer(draft: session.replyDraft, voiceOverLabel: "Reply", placeholder: placeholder,
                             focusOnAppear: session.isComposingFollowUp, onSubmit: send) {
