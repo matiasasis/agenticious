@@ -8,25 +8,34 @@ struct CleanupTask: Codable, Equatable, Identifiable {
     /// trick it into registering anything, and cleanup runs outside its sandbox. Workspace commands are yours.
     var isApproved: Bool
 
+    let resource: ManagedResource?
     var failure: String?
 
-    // Shell paths can differ byte-for-byte even when Swift considers their Unicode strings equal.
-    var id: Data { Data(command.utf8) }
+    enum ID: Hashable {
+        case resource(ManagedResource)
+        case shell(Data)
+    }
 
-    init(command: String, title: String? = nil, isApproved: Bool = true) {
+    // Shell paths can differ byte-for-byte even when Swift considers their Unicode strings equal.
+    var id: ID { resource.map(ID.resource) ?? .shell(Data(command.utf8)) }
+    var displayText: String { resource?.description ?? command }
+
+    init(command: String, title: String? = nil, isApproved: Bool = true, resource: ManagedResource? = nil) {
+        self.resource = resource
         self.command = command.trimmingCharacters(in: .whitespacesAndNewlines)
         let title = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         self.title = title.isEmpty ? self.command.split(whereSeparator: \.isNewline).first.map(String.init) ?? "" : title
         self.isApproved = isApproved
     }
 
-    private enum CodingKeys: String, CodingKey { case command, title, isApproved, failure }
+    private enum CodingKeys: String, CodingKey { case command, title, isApproved, resource, failure }
 
     /// Tasks saved before approval existed already ran unasked, so they keep doing so.
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         command = try container.decode(String.self, forKey: .command)
         title = try container.decode(String.self, forKey: .title)
+        resource = try container.decodeIfPresent(ManagedResource.self, forKey: .resource)
         failure = try container.decodeIfPresent(String.self, forKey: .failure)
         isApproved = try container.decodeIfPresent(Bool.self, forKey: .isApproved) ?? true
     }
@@ -87,7 +96,13 @@ enum CleanupRunner {
 
     /// Runs one command in a login shell, so it sees the user's PATH like the agent did. Gives up after `timeout`.
     static func run(_ task: CleanupTask, in directory: URL, environment: [String: String], timeout: TimeInterval = 120) -> Outcome {
-        guard task.isApproved else { return .failed("This command needs review.") }
+        guard task.isApproved, task.resource == nil else { return .failed("This command needs review.") }
+        return execute(URL(fileURLWithPath: "/bin/zsh"), arguments: ["-lc", task.command], in: directory,
+                       environment: environment, timeout: timeout) { _ in .succeeded }
+    }
+
+    static func execute(_ executable: URL, arguments: [String], in directory: URL, environment: [String: String] = [:],
+                        timeout: TimeInterval = 120, success: (URL) -> Outcome) -> Outcome {
         let output = FileManager.default.temporaryDirectory.appendingPathComponent("agenticious-cleanup-\(UUID().uuidString).log")
         defer { try? FileManager.default.removeItem(at: output) }
         guard FileManager.default.createFile(atPath: output.path, contents: nil),
@@ -95,8 +110,8 @@ enum CleanupRunner {
         defer { try? log.close() }
 
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/zsh")
-        process.arguments = ["-lc", task.command]
+        process.executableURL = executable
+        process.arguments = arguments
         process.currentDirectoryURL = directory
         process.environment = ProcessInfo.processInfo.environment.merging(environment) { $1 }
         process.standardInput = FileHandle.nullDevice
@@ -110,7 +125,7 @@ enum CleanupRunner {
             process.terminate()
             return .failed("still running after \(Int(timeout)) seconds, so it was stopped")
         }
-        guard process.terminationStatus != 0 else { return .succeeded }
+        guard process.terminationStatus != 0 else { return success(output) }
         let lastLine = (try? String(contentsOf: output, encoding: .utf8))?
             .split(whereSeparator: \.isNewline).last.map { $0.trimmingCharacters(in: .whitespaces) }
         return .failed("exit \(process.terminationStatus)" + (lastLine.map { ": \($0)" } ?? ""))

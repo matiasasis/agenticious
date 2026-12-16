@@ -17,7 +17,7 @@ enum SessionCleanup {
     /// those commands to run in on retry.
     static func run(id: UUID, processID: Int32?, worktree: Worktree?, sharedWorktree: Bool, awaitingApproval: Bool = false,
                     tasks: [CleanupTask] = [], directory: URL? = nil, environment: [String: String] = [:],
-                    supportDirectory: URL? = nil, progress: (String) -> Void = { _ in }) -> CleanupResult {
+                    supportDirectory: URL? = nil, protectedDirectories: [String] = [], progress: (String) -> Void = { _ in }) -> CleanupResult {
         var result = CleanupResult()
         progress("Stopping the agent…")
         do {
@@ -30,7 +30,9 @@ enum SessionCleanup {
         let folder = directory ?? worktree.map { URL(fileURLWithPath: $0.path) } ?? FileManager.default.homeDirectoryForCurrentUser
         for task in tasks where task.isApproved {
             progress("Cleaning up: \(task.title)…")
-            switch CleanupRunner.run(task, in: folder, environment: environment) {
+            let outcome = task.resource?.remove(sessionID: id, protectedDirectories: protectedDirectories)
+                ?? CleanupRunner.run(task, in: folder, environment: environment)
+            switch outcome {
             case .succeeded: result.completedCleanup.append(task.id)
             case let .failed(reason):
                 result.failures[task.id] = reason

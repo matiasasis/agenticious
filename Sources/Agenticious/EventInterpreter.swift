@@ -208,8 +208,7 @@ enum EventInterpreter {
         case "set_pull_requests":
             session.recordPullRequests(in: (arguments["urls"] as? [String] ?? []).joined(separator: "\n"))
         case "add_cleanup":
-            session.addCleanup(CleanupTask(command: arguments["command"] as? String ?? "", title: arguments["title"] as? String,
-                                           isApproved: false))
+            session.addCleanup(ManagedResource.register(arguments, in: session))
         case "set_plan": setPlan(arguments, in: session)
         case "update_chunk": updateChunk(arguments, in: session)
         case "need_human":

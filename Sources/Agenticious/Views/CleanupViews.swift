@@ -15,7 +15,8 @@ struct CleanupTaskList: View {
             DisclosureGroup(isExpanded: $isExpanded) {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(session.cleanupTasks) { task in
-                        row(task, source: "From the agent", approve: task.isApproved ? nil : { session.approveCleanup(task) }) {
+                        row(task, source: task.resource == nil ? "From the agent" : "Automatic",
+                            approve: task.isApproved ? nil : { session.approveCleanup(task) }) {
                             store.discardCleanup(task, in: session)
                         }
                     }
@@ -41,7 +42,7 @@ struct CleanupTaskList: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: PermissionText.visible(task.title, prose: true)).scaledFont(.caption.weight(.semibold))
                 // The whole command, so what you approve is what runs.
-                Text(verbatim: PermissionText.visible(task.command)).scaledFont(.system(size: 11, design: .monospaced)).foregroundStyle(AgenticiousStyle.lime)
+                Text(verbatim: PermissionText.visible(task.displayText)).scaledFont(.system(size: 11, design: .monospaced)).foregroundStyle(AgenticiousStyle.lime)
                     .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 if approve != nil {
                     Text("Runs on your Mac, outside the agent's sandbox, only if you approve it.")

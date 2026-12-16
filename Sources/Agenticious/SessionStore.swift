@@ -244,17 +244,18 @@ final class SessionStore: ObservableObject {
             "AGENTICIOUS_WORKTREE": worktree?.path ?? "",
             "AGENTICIOUS_BRANCH": worktree?.branch ?? "",
         ]
+        let protectedDirectories = sessions.filter {
+            $0.id != id && (!$0.isMarkedFinished || $0.isRunning || !$0.cleanupTasks.isEmpty)
+        }.map { $0.directory.path }
         let sharedWorktree = worktree.map { tree in
-            sessions.contains {
-                $0.id != id && (!$0.isMarkedFinished || $0.isRunning || !$0.cleanupTasks.isEmpty)
-                    && ($0.directory.path == tree.path || $0.directory.path.hasPrefix(tree.path + "/"))
-            }
+            protectedDirectories.contains { $0 == tree.path || $0.hasPrefix(tree.path + "/") }
         } ?? false
         Task {
             let result = await Task.detached {
                 SessionCleanup.run(id: id, processID: processID, worktree: worktree, sharedWorktree: sharedWorktree,
                                    awaitingApproval: deferred,
-                                   tasks: tasks, directory: directory, environment: environment) { step in
+                                   tasks: tasks, directory: directory, environment: environment,
+                                   protectedDirectories: protectedDirectories) { step in
                     Task { @MainActor in
                         if let session = self.session(id), session.isArchiving { session.backgroundTask = step }
                     }

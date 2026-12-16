@@ -16,6 +16,11 @@ See [Cleanup tasks](README.md#cleanup-tasks) for how to remove or retry a comman
 **Unreleased** · Review pending commands from **Cleanup** or when finishing. Trusting a workspace
 does not authorize the agent’s cleanup commands. You can defer them and review them after archiving.
 
+**Unreleased** · Automatic cleanup uses fixed operations for session-owned child processes,
+dedicated Docker containers (including disposable test databases) and worktrees. Only label containers
+that the session may remove. Never label a shared database or a long-lived service for disposal.
+[See the ownership checks](README.md#cleanup-tasks).
+
 The **+** button shares local file paths with the agent. Pasted images are saved in the session
 folder when sent. Check attachments for sensitive information before sending them or including
 them in a report.
