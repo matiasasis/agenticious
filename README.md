@@ -260,9 +260,12 @@ A task preset is a mission you run often, saved once. Pick it at the top of the 
 and the preset's skills. Skills are optional in the Summon sheet: without any, Claude Code and Codex still use their
 own installed skills, and the project's, when they fit the task. **How presets work** at the top of **Task presets** walks through the same steps.
 
-Open **Settings → Task presets** at the bottom of the sidebar (or press `⌘,`) to create, edit, or delete task presets. Each preset has a name,
-description, session mode, title, prompt, and optional skills. Use `{{input}}` in the title or prompt for the task's
-input. Every task uses one required text area for the request and context. Selected skill references are appended automatically. The Custom task is editable and always
+In 1.8.0, open **Settings** at the bottom of the sidebar. On main (unreleased), click the gear beside **Providers**
+in the top bar. Either way, `⌘,` opens **Settings → Task presets**, where you can create, edit, or delete presets.
+
+Each preset has a name, description, session mode, title, prompt, and optional skills. Use `{{input}}` in the title
+or prompt for the task's input. Every task uses one required text area for the request and context.
+Selected skill references are appended automatically. The Custom task is editable and always
 remains available. Changes affect new tasks. Existing conversations keep their original prompts and modes.
 
 Choose **Hide** to remove a preset from Summon and Stream Deck. **Show** restores it with its prompt,

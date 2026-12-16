@@ -201,21 +201,6 @@ private struct Sidebar: View {
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(store.selection == .history ? .isSelected : [])
-            Button { store.selection = .settings } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "gearshape").scaledFont(.title3).foregroundStyle(AgenticiousStyle.violet)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Settings").scaledFont(.callout.weight(.semibold))
-                        Text("Presets, skills, preferences & updates").scaledFont(.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").scaledFont(.caption).foregroundStyle(.secondary)
-                }
-                .padding(14)
-                .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(AgenticiousStyle.violet.opacity(0.25)))
-            }
-            .buttonStyle(.plain)
         }
         .padding(12).background(AgenticiousStyle.ink)
     }
