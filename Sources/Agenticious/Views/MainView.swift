@@ -326,6 +326,7 @@ struct SessionRow: View {
                         branchButton.frame(idealWidth: 80, maxWidth: .infinity, alignment: .leading)
                         rowActions
                     }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
                     VStack(alignment: .leading, spacing: 7) {
                         branchButton
                         HStack(spacing: 8) { rowActions }
@@ -539,10 +540,10 @@ private struct TaskCardContent: View {
 
     @ViewBuilder
     private var agentLabel: some View {
-        if fields[.agent] {
+        if fields.agentStyle == .badge {
             AgentBadge(agent: session.agent, detail: model)
-        } else if let model {
-            Text(model).scaledFont(.caption).foregroundStyle(.secondary).lineLimit(1)
+        } else if let agentText = fields.agentText(agent: session.agent, model: model) {
+            Text(agentText).scaledFont(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
     }
 

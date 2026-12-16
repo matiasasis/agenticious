@@ -204,7 +204,13 @@ struct ActivityCard: View {
 
     var body: some View {
         if entry.kind == .userMessage {
-            TrailingBubbleLayout(maxWidth: 620, leadingInset: 80) { card }
+            VStack(alignment: .leading, spacing: 8) {
+                if let question = entry.inReplyTo {
+                    AttentionLabel(reason: question, symbol: "hand.raised.fill", kind: .needsYou)
+                        .textSelection(.enabled)
+                }
+                TrailingBubbleLayout(maxWidth: 620, leadingInset: 80) { card }
+            }
         } else {
             card
         }

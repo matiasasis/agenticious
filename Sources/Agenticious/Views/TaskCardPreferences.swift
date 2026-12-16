@@ -15,6 +15,34 @@ struct TaskCardFields: OptionSet, Hashable {
     static let elapsed = Self(rawValue: 1 << 9)
     static let actions = Self(rawValue: 1 << 10)
     static let startup = Self(rawValue: 1 << 11)
+    /// Only read with `.agent`: the agent's name as text instead of its badge.
+    static let agentAsText = Self(rawValue: 1 << 12)
+
+    enum AgentStyle: CaseIterable {
+        case badge, text, hidden
+
+        var title: String {
+            switch self {
+            case .badge: "Badge with logo"
+            case .text: "Plain text"
+            case .hidden: "Hidden"
+            }
+        }
+    }
+
+    var agentStyle: AgentStyle {
+        get { !contains(.agent) ? .hidden : contains(.agentAsText) ? .text : .badge }
+        set {
+            self[.agent] = newValue != .hidden
+            self[.agentAsText] = newValue == .text
+        }
+    }
+
+    /// What a card shows in place of the badge: the agent's name when it is text, then the model.
+    func agentText(agent: AgentKind, model: String?) -> String? {
+        let parts = [agentStyle == .text ? agent.displayName : nil, model].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
 
     subscript(field: Self) -> Bool {
         get { contains(field) }
