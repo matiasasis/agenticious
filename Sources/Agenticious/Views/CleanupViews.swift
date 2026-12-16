@@ -2,6 +2,7 @@ import SwiftUI
 
 /// What runs when this agent is ended or archived: its own registered tasks, then its workspace's commands.
 struct CleanupTaskList: View {
+    @EnvironmentObject private var store: SessionStore
     @ObservedObject var session: AgentSession
     @State private var isExpanded = false
 
@@ -15,11 +16,12 @@ struct CleanupTaskList: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(session.cleanupTasks) { task in
                         row(task, source: "From the agent", approve: task.isApproved ? nil : { session.approveCleanup(task) }) {
-                            session.cleanupTasks.removeAll { $0 == task }
+                            store.discardCleanup(task, in: session)
                         }
                     }
                     ForEach(workspace) { row($0, source: "Workspace", remove: nil) }
                 }
+                .disabled(session.isArchiving)
                 .padding(.top, 6)
             } label: {
                 let waiting = session.unapprovedCleanup.count
@@ -37,9 +39,9 @@ struct CleanupTaskList: View {
     private func row(_ task: CleanupTask, source: String, approve: (() -> Void)? = nil, remove: (() -> Void)?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(task.title).scaledFont(.caption.weight(.semibold))
+                Text(verbatim: PermissionText.visible(task.title, prose: true)).scaledFont(.caption.weight(.semibold))
                 // The whole command, so what you approve is what runs.
-                Text(task.command).scaledFont(.system(size: 11, design: .monospaced)).foregroundStyle(AgenticiousStyle.lime)
+                Text(verbatim: PermissionText.visible(task.displayText)).scaledFont(.system(size: 11, design: .monospaced)).foregroundStyle(AgenticiousStyle.lime)
                     .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 if approve != nil {
                     Text("Runs on your Mac, outside the agent's sandbox, only if you approve it.")

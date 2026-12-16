@@ -56,10 +56,17 @@ let tools: [[String: Any]] = [
     ],
     [
         "name": "add_cleanup",
-        "description": "Register a shell command that removes something you made outside your worktree's files that must not outlive this task: a test database, another git worktree, a background server, a Docker container. Once the human approves it, Agenticious runs it when the task is ended or archived, in your working directory, before deleting your worktree. Make it safe to run twice. Registering the same command again replaces it.",
+        "description": """
+        Register cleanup at archive. Supply a safe-to-repeat command for human approval. For automatic cleanup also supply resource and identifier.
+        For a disposable Docker container or dedicated test database container, create it with --label dev.agenticious.session=\(sessionID) --rm and pass the full 64-character container ID. Never label a shared database.
+        For a server, pass its PID while it is still an agent child. For an extra git worktree, create it at <repository>/.claude/worktrees/\(sessionID)-<slug> (ASCII letters, digits and hyphens) and pass its absolute path.
+        Agenticious uses fixed operations for managed resources. Other commands require review. Do not register the primary worktree.
+        """,
         "inputSchema": [
             "type": "object",
             "properties": [
+                "resource": ["type": "string", "enum": ["server", "container", "database", "worktree"]],
+                "identifier": ["type": "string", "description": "Full Docker ID, child PID, or absolute worktree path"],
                 "command": ["type": "string", "minLength": 1, "description": "A zsh command, e.g. `dropdb --if-exists app_test_sk_123`"],
                 "title": ["type": "string", "description": "6 words or fewer, e.g. \"Drop SK-123 test database\""],
             ],

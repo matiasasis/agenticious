@@ -1,6 +1,11 @@
 /// The built-in "skill" every agent gets. It makes the agent break its work into chunks the dashboard can draw
 /// as boxes, and makes it say explicitly when it is blocked on the human.
 enum ChunkingPrompt {
+    private static let cleanup = """
+    Before creating a disposable container, isolated test database, server or extra worktree, check the add_cleanup tool for session labels and naming. \
+    Register it right away with add_cleanup using resource and identifier for automatic cleanup when possible. Other commands require human approval.
+    """
+
     static let text = """
     You are running inside Agenticious, a dashboard where the human watches many agents at once. \
     They cannot read your terminal all the time. They see one box per chunk of your work and a flag when you need them. \
@@ -24,9 +29,7 @@ enum ChunkingPrompt {
     For new implementation work, call it immediately after creating the PR. Report every PR in a stack. \
     If this tool is unavailable in an older session, include the full URL in an `update_chunk` note or `finish` summary.
 
-    7. When you create something outside your worktree's files that should not outlive this task, such as a test database, \
-    another git worktree, a background server, or a Docker container, call `add_cleanup` right away with a command that removes it. \
-    Agenticious runs those commands when the task is ended or archived.
+    7. \(cleanup)
 
     These calls are cheap and don't replace your normal work or your normal replies.
     """
@@ -35,7 +38,7 @@ enum ChunkingPrompt {
     This is an ongoing Agenticious session. Follow the preset instructions for each request.
     A step plan is optional. After each iteration, report the result and wait for the next message.
     Use need_human for clarification and set_pull_requests for verified pull request URLs.
-    If you create a test database, a worktree, a server, or a container, register its removal with add_cleanup.
+    \(cleanup)
     Completing an iteration does not end the session. Do not call finish or end after a normal reply.
     The human closes it with End session. If explicitly asked to stop or end, use end with the reason.
     """

@@ -5,7 +5,8 @@ struct CleanupResult {
     var processesStopped = false
     var worktreeRemoved = false
     /// Commands of cleanup tasks that ran cleanly, so a retry skips them.
-    var completedCleanup: [String] = []
+    var completedCleanup: [CleanupTask.ID] = []
+    var failures: [CleanupTask.ID: String] = [:]
     var warnings: [String] = []
 }
 
@@ -16,7 +17,7 @@ enum SessionCleanup {
     /// those commands to run in on retry.
     static func run(id: UUID, processID: Int32?, worktree: Worktree?, sharedWorktree: Bool, awaitingApproval: Bool = false,
                     tasks: [CleanupTask] = [], directory: URL? = nil, environment: [String: String] = [:],
-                    supportDirectory: URL? = nil, progress: (String) -> Void = { _ in }) -> CleanupResult {
+                    supportDirectory: URL? = nil, protectedDirectories: [String] = [], progress: (String) -> Void = { _ in }) -> CleanupResult {
         var result = CleanupResult()
         progress("Stopping the agent…")
         do {
@@ -26,19 +27,20 @@ enum SessionCleanup {
             result.warnings.append("Couldn't stop all agent processes. Cleanup was halted; retry archive: \(error.localizedDescription)")
             return result
         }
-        let folder = [directory, worktree.map { URL(fileURLWithPath: $0.path) }].compactMap { $0 }
-            .first { FileManager.default.fileExists(atPath: $0.path) } ?? FileManager.default.homeDirectoryForCurrentUser
-        for task in tasks {
+        let folder = directory ?? worktree.map { URL(fileURLWithPath: $0.path) } ?? FileManager.default.homeDirectoryForCurrentUser
+        for task in tasks where task.isApproved {
             progress("Cleaning up: \(task.title)…")
-            switch CleanupRunner.run(task, in: folder, environment: environment) {
-            case .succeeded: result.completedCleanup.append(task.command)
-            case let .failed(reason): result.warnings.append("Cleanup task “\(task.title)” failed (\(reason)). It runs again on retry.")
+            let outcome = task.resource?.remove(sessionID: id, protectedDirectories: protectedDirectories)
+                ?? CleanupRunner.run(task, in: folder, environment: environment)
+            switch outcome {
+            case .succeeded: result.completedCleanup.append(task.id)
+            case let .failed(reason):
+                result.failures[task.id] = reason
+                result.warnings.append("Cleanup task “\(task.title)” failed (\(reason)). It runs again on retry.")
             }
         }
-        if let worktree {
-            if awaitingApproval {
-                result.warnings.append("Kept the agent's worktree, so its unapproved cleanup can still run there once you approve it.")
-            } else if sharedWorktree {
+        if let worktree, !awaitingApproval, result.failures.isEmpty {
+            if sharedWorktree {
                 result.warnings.append("Archived the agent, but kept its worktree because another queued agent uses it.")
             } else {
                 progress("Removing its worktree…")

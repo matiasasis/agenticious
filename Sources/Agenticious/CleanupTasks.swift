@@ -1,7 +1,6 @@
 import Foundation
 
-/// A shell command that undoes something an agent made outside its worktree's files, like a test database,
-/// another worktree, or a background server. It runs when the agent is ended or archived, before its worktree goes.
+/// Runs after the agent stops, before its worktree goes.
 struct CleanupTask: Codable, Equatable, Identifiable {
     let command: String
     let title: String
@@ -9,22 +8,35 @@ struct CleanupTask: Codable, Equatable, Identifiable {
     /// trick it into registering anything, and cleanup runs outside its sandbox. Workspace commands are yours.
     var isApproved: Bool
 
-    var id: String { command }
+    let resource: ManagedResource?
+    var failure: String?
 
-    init(command: String, title: String? = nil, isApproved: Bool = true) {
+    enum ID: Hashable {
+        case resource(ManagedResource)
+        case shell(Data)
+    }
+
+    // Shell paths can differ byte-for-byte even when Swift considers their Unicode strings equal.
+    var id: ID { resource.map(ID.resource) ?? .shell(Data(command.utf8)) }
+    var displayText: String { resource?.description ?? command }
+
+    init(command: String, title: String? = nil, isApproved: Bool = true, resource: ManagedResource? = nil) {
+        self.resource = resource
         self.command = command.trimmingCharacters(in: .whitespacesAndNewlines)
         let title = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         self.title = title.isEmpty ? self.command.split(whereSeparator: \.isNewline).first.map(String.init) ?? "" : title
         self.isApproved = isApproved
     }
 
-    private enum CodingKeys: String, CodingKey { case command, title, isApproved }
+    private enum CodingKeys: String, CodingKey { case command, title, isApproved, resource, failure }
 
     /// Tasks saved before approval existed already ran unasked, so they keep doing so.
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         command = try container.decode(String.self, forKey: .command)
         title = try container.decode(String.self, forKey: .title)
+        resource = try container.decodeIfPresent(ManagedResource.self, forKey: .resource)
+        failure = try container.decodeIfPresent(String.self, forKey: .failure)
         isApproved = try container.decodeIfPresent(Bool.self, forKey: .isApproved) ?? true
     }
 
@@ -39,15 +51,15 @@ struct CleanupTask: Codable, Equatable, Identifiable {
 extension AgentSession {
     /// Registering the same command twice keeps one, with the newer title, approved if the earlier one was.
     func addCleanup(_ task: CleanupTask) {
-        guard !task.command.isEmpty else { return }
+        guard !task.command.isEmpty, !task.command.contains("\0") else { return }
         var task = task
-        task.isApproved = task.isApproved || cleanupTasks.contains { $0.command == task.command && $0.isApproved }
-        cleanupTasks.removeAll { $0.command == task.command }
+        task.isApproved = task.isApproved || cleanupTasks.contains { $0.id == task.id && $0.isApproved }
+        cleanupTasks.removeAll { $0.id == task.id }
         cleanupTasks.append(task)
     }
 
     func approveCleanup(_ task: CleanupTask) {
-        guard let index = cleanupTasks.firstIndex(where: { $0.command == task.command }) else { return }
+        guard let index = cleanupTasks.firstIndex(where: { $0.id == task.id }) else { return }
         cleanupTasks[index].isApproved = true
     }
 
@@ -84,6 +96,13 @@ enum CleanupRunner {
 
     /// Runs one command in a login shell, so it sees the user's PATH like the agent did. Gives up after `timeout`.
     static func run(_ task: CleanupTask, in directory: URL, environment: [String: String], timeout: TimeInterval = 120) -> Outcome {
+        guard task.isApproved, task.resource == nil else { return .failed("This command needs review.") }
+        return execute(URL(fileURLWithPath: "/bin/zsh"), arguments: ["-lc", task.command], in: directory,
+                       environment: environment, timeout: timeout) { _ in .succeeded }
+    }
+
+    static func execute(_ executable: URL, arguments: [String], in directory: URL, environment: [String: String] = [:],
+                        timeout: TimeInterval = 120, success: (URL) -> Outcome) -> Outcome {
         let output = FileManager.default.temporaryDirectory.appendingPathComponent("agenticious-cleanup-\(UUID().uuidString).log")
         defer { try? FileManager.default.removeItem(at: output) }
         guard FileManager.default.createFile(atPath: output.path, contents: nil),
@@ -91,8 +110,8 @@ enum CleanupRunner {
         defer { try? log.close() }
 
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/zsh")
-        process.arguments = ["-lc", task.command]
+        process.executableURL = executable
+        process.arguments = arguments
         process.currentDirectoryURL = directory
         process.environment = ProcessInfo.processInfo.environment.merging(environment) { $1 }
         process.standardInput = FileHandle.nullDevice
@@ -106,7 +125,7 @@ enum CleanupRunner {
             process.terminate()
             return .failed("still running after \(Int(timeout)) seconds, so it was stopped")
         }
-        guard process.terminationStatus != 0 else { return .succeeded }
+        guard process.terminationStatus != 0 else { return success(output) }
         let lastLine = (try? String(contentsOf: output, encoding: .utf8))?
             .split(whereSeparator: \.isNewline).last.map { $0.trimmingCharacters(in: .whitespaces) }
         return .failed("exit \(process.terminationStatus)" + (lastLine.map { ": \($0)" } ?? ""))

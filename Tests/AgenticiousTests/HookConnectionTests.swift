@@ -365,6 +365,7 @@ final class HookConnectionTests: XCTestCase {
         let bench = try Bench(taskType: TaskType(template: TaskTemplate(name: "Tidy", autoFinalize: true)))
         defer { bench.close() }
         let session = bench.session
+        session.addCleanup(CleanupTask(command: "touch pending", isApproved: false))
         session.addCleanup(CleanupTask(command: "touch cleaned", title: "Record cleanup", isApproved: true))
         _ = try await bench.post("mcp", ["tool": "finish", "args": ["summary": "All tidy"]])
         try await eventually("the agent's summary") { session.status == .done("All tidy") }
@@ -379,6 +380,10 @@ final class HookConnectionTests: XCTestCase {
         XCTAssertEqual(session.status, .done("All tidy"))
         XCTAssertTrue(bench.store.visibleSessions.isEmpty)
         XCTAssertTrue(FileManager.default.fileExists(atPath: bench.folder.appendingPathComponent("cleaned").path))
+        XCTAssertNil(bench.store.cleanupReview)
+        XCTAssertNil(bench.store.alert)
+        XCTAssertEqual(bench.store.cleanupCount, 1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: bench.folder.appendingPathComponent("pending").path))
     }
 
     @MainActor

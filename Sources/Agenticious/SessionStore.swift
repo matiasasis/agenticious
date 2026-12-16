@@ -5,6 +5,7 @@ import SwiftTerm
 enum Selection: Hashable {
     case overview
     case history
+    case cleanup
     case settings
     case shortcuts
     case preferences
@@ -58,6 +59,7 @@ final class SessionStore: ObservableObject {
     @Published private(set) var favorites: [Project]
     @Published private(set) var serverError: String?
     @Published var selection: Selection? = .overview
+    @Published var cleanupReview: CleanupReview?
     @Published var history = SessionHistory()
     @Published var composer: Composer?
     /// The Add workspace window, where a folder is opened or a new one is created, and the step it opens on.
@@ -202,16 +204,14 @@ final class SessionStore: ObservableObject {
     var sessionsToFinish: [AgentSession] { visibleSessions.filter(\.canMarkFinished) }
 
     func markAllFinished() {
-        for session in sessionsToFinish {
-            markFinished(session, finished: true)
-        }
+        requestCleanup(sessionsToFinish, action: .finish)
     }
 
     func markFinished(_ session: AgentSession, finished: Bool) {
         guard !session.isArchiving else { return }
         guard !finished || session.canMarkFinished else { return }
         if finished {
-            archive(session)
+            requestCleanup([session], action: .finish)
             return
         }
         session.isMarkedFinished = false
@@ -220,7 +220,12 @@ final class SessionStore: ObservableObject {
     }
 
     func archive(_ session: AgentSession) {
+        requestCleanup([session], action: session.isMarkedFinished ? .retry : .archive)
+    }
+
+    func runArchive(_ session: AgentSession, retryOnly: CleanupTask? = nil, includeWorkspace: Bool = true) {
         guard !session.isArchiving, session.backgroundTask == nil else { return }
+        save(session)
         session.isArchiving = true
         PermissionInterpreter.releaseForArchive(in: session)
         session.backgroundTask = "Archiving…"
@@ -228,8 +233,9 @@ final class SessionStore: ObservableObject {
         // Once the exit watch has reaped the shell, its pid may belong to another process.
         let processID = session.isRunning && session.terminalView?.process.running == true ? session.terminalView?.process.shellPid : nil
         let worktree = session.worktreeRemoved ? nil : session.worktree
-        let tasks = session.cleanupTasks.filter(\.isApproved) + WorkspaceCleanup.tasks(for: session.project)
-        let skipped = session.unapprovedCleanup
+        let approved = session.cleanupTasks.filter { $0.isApproved && (retryOnly == nil || $0.id == retryOnly?.id) }
+        let tasks = approved + (includeWorkspace ? WorkspaceCleanup.tasks(for: session.project) : [])
+        let deferred = approved.count < session.cleanupTasks.count
         let directory = session.directory
         let environment = [
             "AGENTICIOUS_SESSION": id.uuidString,
@@ -238,23 +244,31 @@ final class SessionStore: ObservableObject {
             "AGENTICIOUS_WORKTREE": worktree?.path ?? "",
             "AGENTICIOUS_BRANCH": worktree?.branch ?? "",
         ]
+        let protectedDirectories = sessions.filter {
+            $0.id != id && (!$0.isMarkedFinished || $0.isRunning || !$0.cleanupTasks.isEmpty)
+        }.map { $0.directory.path }
         let sharedWorktree = worktree.map { tree in
-            sessions.contains {
-                $0.id != id && (!$0.isMarkedFinished || $0.isRunning)
-                    && ($0.directory.path == tree.path || $0.directory.path.hasPrefix(tree.path + "/"))
-            }
+            protectedDirectories.contains { $0 == tree.path || $0.hasPrefix(tree.path + "/") }
         } ?? false
         Task {
             let result = await Task.detached {
                 SessionCleanup.run(id: id, processID: processID, worktree: worktree, sharedWorktree: sharedWorktree,
-                                   awaitingApproval: !skipped.isEmpty,
-                                   tasks: tasks, directory: directory, environment: environment) { step in
+                                   awaitingApproval: deferred,
+                                   tasks: tasks, directory: directory, environment: environment,
+                                   protectedDirectories: protectedDirectories) { step in
                     Task { @MainActor in
                         if let session = self.session(id), session.isArchiving { session.backgroundTask = step }
                     }
                 }
             }.value
-            session.cleanupTasks.removeAll { result.completedCleanup.contains($0.command) }
+            for task in approved {
+                guard let index = session.cleanupTasks.firstIndex(where: { $0.id == task.id }) else { continue }
+                if let failure = result.failures[task.id] {
+                    session.cleanupTasks[index].failure = failure
+                } else if result.completedCleanup.contains(task.id) {
+                    session.cleanupTasks.remove(at: index)
+                }
+            }
             if result.processesStopped {
                 if session.terminalView?.process.running == true { session.terminalView?.terminate() }
                 session.terminalView?.removeFromSuperview()
@@ -270,22 +284,16 @@ final class SessionStore: ObservableObject {
             session.backgroundTask = nil
             save(session)
             updateBadge()
-            var warnings = result.warnings
-            if !skipped.isEmpty {
-                warnings.append("Skipped \(skipped.count) cleanup \(skipped.count == 1 ? "command" : "commands") from the agent that you haven't approved: \(skipped.map { "“\($0.title)”" }.joined(separator: ", ")). Approve \(skipped.count == 1 ? "it" : "them") in the agent’s cleanup list, then use Retry archive cleanup.")
-            }
-            if !warnings.isEmpty {
+            if !result.warnings.isEmpty {
                 alert = AppMessage(result.processesStopped ? "Archived, but some things were left behind" : "Couldn't archive the agent",
-                                   details: warnings)
+                                   details: result.warnings)
             }
         }
     }
 
     func endSession(_ session: AgentSession) {
         guard session.canEndSession else { return }
-        session.status = .ended("Session ended by you.")
-        save(session)
-        archive(session)
+        requestCleanup([session], action: .endSession)
     }
 
     func markEnded(_ session: AgentSession) {
@@ -298,9 +306,7 @@ final class SessionStore: ObservableObject {
     /// Marks the work as ended by the human, then stops the agent and cleans up like Archive.
     func end(_ session: AgentSession) {
         guard session.canEnd else { return }
-        session.status = .ended("Ended by you.")
-        save(session)
-        archive(session)
+        requestCleanup([session], action: .end)
     }
 
     func show(_ list: AgentList) {
@@ -861,7 +867,7 @@ final class SessionStore: ObservableObject {
         EventInterpreter.apply(event.name, payload, to: session)
         notifyTransition(from: oldStatus, for: session, noticed: event.name == "Notification")
         if EventInterpreter.shouldAutoFinalize(event.name, payload, in: session) {
-            markFinished(session, finished: true)
+            runArchive(session)
         }
         updateBadge()
         return nil

@@ -548,6 +548,38 @@ When a Claude agent starts subagents with its Agent tool, they are not listed in
 
 ### Cleanup tasks
 
+**Unreleased · Review cleanup when finishing**
+
+The **Cleanup** count in the sidebar includes commands awaiting approval and archived items that need a retry.
+Select it to see them by workspace and task. **Approve** schedules a command for when the agent stops.
+For an archived task, **Approve & run** or **Retry** runs just that item. **Discard** forgets it without
+running it. Resolving the last item releases a clean, unshared worktree.
+
+When you finish, end or archive a task with pending commands, review the full commands in the dialog.
+**Mark all as finished** shows one review for the whole group.
+
+- **Approve & finish** runs the checked commands. Unchecked commands stay in Cleanup.
+- **Finish without cleanup** defers all pending commands. Previously approved commands, workspace commands
+  and automatic resource cleanup still run. The worktree stays available for a retry.
+- **Cancel** leaves the tasks open. Auto-finalize sends pending commands to Cleanup without opening a dialog.
+
+**Unreleased · Automatic cleanup**
+
+The agent can register a resource with `add_cleanup` using `resource` and `identifier`. Agenticious uses a
+fixed operation for a managed resource. It never runs the supplied shell command automatically.
+
+| Resource | What Agenticious checks |
+| --- | --- |
+| Server | Register the PID while it is a child of the agent. Its start time and owner must still match before Agenticious stops it. |
+| Container or isolated test database | Start a disposable container with `--rm --label "dev.agenticious.session=$AGENTICIOUS_SESSION"`. Register the full container ID. The ID and session label must match. Use a dedicated container for each disposable database. |
+| Extra worktree | Create it at `<repository>/.claude/worktrees/<session UUID>-<slug>` using ASCII letters, digits and hyphens in the slug. Register the absolute path. Agenticious checks its creation time and directory identity, skips shared trees and asks Git to remove it without force. |
+
+The primary worktree and child processes already have automatic cleanup. For shared database servers,
+unmanaged resources and custom commands, keep using a command that you review. A failed cleanup stays
+in Cleanup with its error so you can retry it.
+
+**In the current download**
+
 An agent may create a test database, another worktree, a development server or a container.
 Agenticious asks the agent to register a removal command for each resource with `add_cleanup`.
 Expand the cleanup list on the agent’s page to see the commands.
