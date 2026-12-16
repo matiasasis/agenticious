@@ -4,8 +4,8 @@ struct ShortcutSettingsView: View {
     @EnvironmentObject private var hotkeys: SummonHotkeys
     @EnvironmentObject private var presets: TaskPresetStore
     @State private var editing: ShortcutDraft?
-    @State private var deleting: SummonShortcut?
-    @State private var error: String?
+    @State private var confirming: AppConfirmation?
+    @State private var error: AppMessage?
 
     var body: some View {
         ScrollView {
@@ -34,15 +34,8 @@ struct ShortcutSettingsView: View {
             .padding(28)
         }
         .sheet(item: $editing) { draft in ShortcutEditor(draft: draft) }
-        .confirmationDialog("Delete this shortcut?", isPresented: Binding(
-            get: { deleting != nil }, set: { if !$0 { deleting = nil } }
-        ), presenting: deleting) { shortcut in
-            Button("Delete \(shortcut.hotkey.display)", role: .destructive) {
-                do { try hotkeys.remove(shortcut) }
-                catch { self.error = error.localizedDescription }
-            }
-        }
-        .alert(error ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) { Button("OK") {} }
+        .appConfirmation($confirming)
+        .appMessage($error)
     }
 
     private func row(_ shortcut: SummonShortcut) -> some View {
@@ -66,7 +59,12 @@ struct ShortcutSettingsView: View {
             Spacer(minLength: 0)
             Button("Edit", systemImage: "pencil") { editing = ShortcutDraft(shortcut) }
                 .buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
-            Button("Delete shortcut", systemImage: "trash", role: .destructive) { deleting = shortcut }
+            Button("Delete shortcut", systemImage: "trash", role: .destructive) {
+                confirming = AppConfirmation(title: "Delete this shortcut?", confirm: "Delete \(shortcut.hotkey.display)") {
+                    do { try hotkeys.remove(shortcut) }
+                    catch { self.error = AppMessage("Couldn't delete the shortcut", error.localizedDescription) }
+                }
+            }
                 .labelStyle(.iconOnly).buttonStyle(.borderless).tint(.red)
         }
         .padding(18).background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 16))
