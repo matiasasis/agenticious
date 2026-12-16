@@ -43,6 +43,37 @@ enum Worktrees {
         try git(["worktree", "remove", worktree.path], in: worktree.repositoryRoot)
     }
 
+    static func verifyScratchWorktreesRemoved(from folder: String, in repository: String) throws {
+        do {
+            guard try FileManager.default.contentsOfDirectory(atPath: folder).isEmpty else {
+                throw WorktreeError.git("Files remain in \(folder). Review them before discarding this command.")
+            }
+        } catch CocoaError.fileReadNoSuchFile {
+            // Git can still have registrations for folders removed outside Git.
+        }
+        let listing = try git(["worktree", "list", "--porcelain", "-z"], in: repository)
+        let paths = listing.split(separator: "\0").filter { $0.hasPrefix("worktree ") }
+            .map { canonicalPath(String($0.dropFirst("worktree ".count))) }
+        guard paths.contains(canonicalPath(repository)) else {
+            throw WorktreeError.git("The original repository is unavailable.")
+        }
+        let target = canonicalPath(folder)
+        if paths.contains(where: { $0 == target || $0.hasPrefix(target + "/") }) {
+            throw WorktreeError.git("Git still lists worktrees in \(folder). Check git worktree list in \(repository).")
+        }
+    }
+
+    // Git records physical paths, but /tmp and /var may still be aliases after their children disappear.
+    private static func canonicalPath(_ path: String) -> String {
+        var parent = URL(fileURLWithPath: path).standardizedFileURL
+        var missing: [String] = []
+        while parent.path != "/", !FileManager.default.fileExists(atPath: parent.path) {
+            missing.append(parent.lastPathComponent)
+            parent.deleteLastPathComponent()
+        }
+        return missing.reversed().reduce(parent.resolvingSymlinksInPath()) { $0.appendingPathComponent($1) }.path
+    }
+
     /// Keeps the worktrees folder out of `git status` without touching the repo's committed .gitignore.
     private static func excludeLocally(in root: String) throws {
         let exclude = URL(fileURLWithPath: try git(["rev-parse", "--git-path", "info/exclude"], in: root), relativeTo: URL(fileURLWithPath: root + "/"))
@@ -85,13 +116,14 @@ enum Worktrees {
         process.standardError = errors
 
         try process.run()
+        let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
 
         guard process.terminationStatus == 0 else {
             let message = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             throw WorktreeError.git(message.trimmingCharacters(in: .whitespacesAndNewlines))
         }
-        return String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        return String(decoding: data, as: UTF8.self)
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

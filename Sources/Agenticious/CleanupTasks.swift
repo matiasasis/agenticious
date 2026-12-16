@@ -10,6 +10,19 @@ struct CleanupTask: Codable, Equatable, Identifiable {
 
     var failure: String?
 
+    var failureMessage: String? {
+        guard let failure else { return nil }
+        return stoppedContainerMessage(for: failure) ?? failure
+    }
+
+    func stoppedContainerMessage(for reason: String) -> String? {
+        // Older retries saved the missing-worktree explanation ahead of the Docker error.
+        let error = #/(?:Original worktree removed\. Retried in an empty folder\. )?exit [0-9]+: Error response from daemon: [Cc]ontainer [a-zA-Z0-9_.-]+ is not running\.?/#
+        guard reason.wholeMatch(of: error) != nil,
+              let exec = command.wholeMatch(of: #/docker[ \t]+exec[ \t]+([a-zA-Z0-9][a-zA-Z0-9_.-]*)[ \t]+[a-zA-Z0-9_./:= \t-]+/#) else { return nil }
+        return "Docker container “\(exec.1)” was stopped. Start it in Docker and wait for it to be ready before retrying."
+    }
+
     // Shell paths can differ byte-for-byte even when Swift considers their Unicode strings equal.
     var id: Data { Data(command.utf8) }
 
@@ -36,6 +49,15 @@ struct CleanupTask: Codable, Equatable, Identifiable {
         text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty && !$0.hasPrefix("#") }
             .map { CleanupTask(command: $0) }
+    }
+
+    // Only this complete loop can be satisfied by checking its targets. Extra shell operations must still run.
+    func scratchWorktreeFolder(original: Worktree) -> String? {
+        let loop = #/(?:cd (/[a-zA-Z0-9_./-]+) && )?for d in (/[a-zA-Z0-9_./-]+/scratchpad/wt)/\*; do git worktree remove --force "\$d" 2>/dev/null; done; git worktree prune/#
+        guard let match = command.wholeMatch(of: loop) else { return nil }
+        if let directory = match.1, directory != original.path { return nil }
+        guard !match.2.split(separator: "/").contains("..") else { return nil }
+        return String(match.2)
     }
 }
 
@@ -87,8 +109,17 @@ enum CleanupRunner {
         case failed(String)
     }
 
-    // Older archives could delete the worktree before a retry. Never redirect relative paths into the main checkout.
-    static func retryWithoutWorktree(_ task: CleanupTask, environment: [String: String]) -> Outcome {
+    static func retryWithoutWorktree(_ task: CleanupTask, original: Worktree?, environment: [String: String]) -> Outcome {
+        guard task.isApproved else { return .failed("This command needs review.") }
+        if let original, let folder = task.scratchWorktreeFolder(original: original) {
+            do {
+                try Worktrees.verifyScratchWorktreesRemoved(from: folder, in: original.repositoryRoot)
+                return .succeeded
+            } catch {
+                return .failed("Couldn’t verify worktree cleanup. \(error.localizedDescription)")
+            }
+        }
+        // Never redirect arbitrary relative paths into the main checkout.
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)

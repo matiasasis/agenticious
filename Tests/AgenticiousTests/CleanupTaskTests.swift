@@ -2,6 +2,66 @@ import XCTest
 @testable import Agenticious
 
 final class CleanupTaskTests: XCTestCase {
+    func testRetryInAnEmptyFolderWaitsForDockerCommandSuccess() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let profile = home.appendingPathComponent(".zshenv")
+        let task = CleanupTask(command: "docker exec demo-db-1 true")
+        func retry() -> CleanupResult {
+            SessionCleanup.run(id: UUID(), processID: nil, worktree: nil, sharedWorktree: false,
+                               retryRemovedWorktree: true, tasks: [task], environment: ["HOME": home.path, "ZDOTDIR": home.path],
+                               supportDirectory: home)
+        }
+        try "docker() { echo 'Error response from daemon: container abc123 is not running' >&2; return 1; }"
+            .write(to: profile, atomically: true, encoding: .utf8)
+        let blocked = retry()
+        XCTAssertTrue(blocked.onlyWarningIsStoppedContainer(for: task))
+        XCTAssertTrue(blocked.completedCleanup.isEmpty)
+
+        try "docker() { return 0; }".write(to: profile, atomically: true, encoding: .utf8)
+        let completed = retry()
+        XCTAssertEqual(completed.completedCleanup, [task.id])
+        XCTAssertTrue(completed.warnings.isEmpty)
+    }
+
+    func testStoppedContainerRemainsPendingWithGuidanceAfterReload() throws {
+        var task = CleanupTask(command: "docker exec demo-db-1 dropdb -U postgres --if-exists review_test", title: "Remove review database")
+        let reason = "exit 1: Error response from daemon: container \(String(repeating: "a", count: 64)) is not running"
+        let message = "Docker container “demo-db-1” was stopped. Start it in Docker and wait for it to be ready before retrying."
+        for failure in [reason, "Original worktree removed. Retried in an empty folder. \(reason)"] {
+            var result = CleanupResult()
+            result.recordFailure(failure, for: task)
+            XCTAssertTrue(result.completedCleanup.isEmpty)
+            XCTAssertEqual(result.warnings, ["Cleanup task “Remove review database” is pending. \(message)"])
+            XCTAssertTrue(result.onlyWarningIsStoppedContainer(for: task))
+            result.warnings.append("Couldn't remove the agent's temporary configuration.")
+            XCTAssertFalse(result.onlyWarningIsStoppedContainer(for: task))
+
+            task.failure = result.failures[task.id]
+            let saved = try JSONDecoder().decode(CleanupTask.self, from: JSONEncoder().encode(task))
+            XCTAssertEqual(saved.failure, failure)
+            XCTAssertEqual(saved.failureMessage, message)
+        }
+    }
+
+    func testOtherFailuresKeepTheirDiagnosticAndAlert() {
+        let error = "exit 1: Error response from daemon: container abcd is not running"
+        for (command, reason) in [
+            ("docker exec demo-db-1 dropdb review_test", "exit 1: database is in use"),
+            ("docker exec demo-db-1 true && docker exec other-db true", error),
+            ("docker exec -i demo-db-1 true", error),
+            ("./cleanup", error)
+        ] {
+            var task = CleanupTask(command: command)
+            var result = CleanupResult()
+            result.recordFailure(reason, for: task)
+            task.failure = result.failures[task.id]
+            XCTAssertEqual(task.failureMessage, reason)
+            XCTAssertFalse(result.onlyWarningIsStoppedContainer(for: task))
+        }
+    }
+
     func testWorkspaceCommandsSkipBlankLinesAndComments() {
         let tasks = CleanupTask.parse("""
             # Stop Rails helpers left in the worktree

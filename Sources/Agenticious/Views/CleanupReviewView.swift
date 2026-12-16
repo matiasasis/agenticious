@@ -167,7 +167,7 @@ private struct CleanupSessionCard: View {
                     .foregroundStyle(AgenticiousStyle.violet)
             }
             if session.cleanupWorktreeMissing {
-                Label("Worktree removed. Commands run in an empty temporary folder.", systemImage: "exclamationmark.triangle")
+                Label(missingWorktreeNotice, systemImage: "exclamationmark.triangle")
                     .scaledFont(.callout).foregroundStyle(.orange)
             }
             ForEach(session.cleanupForReview) { task in
@@ -186,6 +186,13 @@ private struct CleanupSessionCard: View {
         .disabled(!session.canReviewCleanup)
         .padding(16)
         .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private var missingWorktreeNotice: String {
+        if let original = session.worktree, session.cleanupForReview.allSatisfy({ $0.scratchWorktreeFolder(original: original) != nil }) {
+            return "Original worktree removed. Cleanup checks whether the temporary worktrees are already gone."
+        }
+        return "Worktree removed. Commands run in an empty temporary folder."
     }
 
     private func actions(_ task: CleanupTask) -> some View {
@@ -229,7 +236,7 @@ struct CleanupCommand: View {
                 .foregroundStyle(AgenticiousStyle.lime)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
-            if let failure = task.failure {
+            if let failure = task.failureMessage {
                 Text(verbatim: failure).scaledFont(.caption).foregroundStyle(AgenticiousStyle.coral)
             }
         }

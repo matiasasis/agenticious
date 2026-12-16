@@ -8,6 +8,20 @@ struct CleanupResult {
     var completedCleanup: [CleanupTask.ID] = []
     var failures: [CleanupTask.ID: String] = [:]
     var warnings: [String] = []
+
+    mutating func recordFailure(_ reason: String, for task: CleanupTask) {
+        failures[task.id] = reason
+        if let message = task.stoppedContainerMessage(for: reason) {
+            warnings.append("Cleanup task “\(task.title)” is pending. \(message)")
+        } else {
+            warnings.append("Cleanup task “\(task.title)” failed (\(reason)). It runs again on retry.")
+        }
+    }
+
+    func onlyWarningIsStoppedContainer(for task: CleanupTask) -> Bool {
+        guard warnings.count == 1, let reason = failures[task.id] else { return false }
+        return task.stoppedContainerMessage(for: reason) != nil
+    }
 }
 
 enum SessionCleanup {
@@ -30,16 +44,15 @@ enum SessionCleanup {
         for (index, task) in approved.enumerated() {
             progress("Cleaning up: \(task.title)…", index)
             let outcome = retryRemovedWorktree
-                ? CleanupRunner.retryWithoutWorktree(task, environment: environment)
+                ? CleanupRunner.retryWithoutWorktree(task, original: worktree, environment: environment)
                 : CleanupRunner.run(task, in: folder, environment: environment)
             switch outcome {
             case .succeeded: result.completedCleanup.append(task.id)
             case let .failed(reason):
-                result.failures[task.id] = reason
-                result.warnings.append("Cleanup task “\(task.title)” failed (\(reason)). It runs again on retry.")
+                result.recordFailure(reason, for: task)
             }
         }
-        if let worktree, !awaitingApproval, result.failures.isEmpty {
+        if let worktree, !retryRemovedWorktree, !awaitingApproval, result.failures.isEmpty {
             if sharedWorktree {
                 result.warnings.append("Archived the agent, but kept its worktree because another queued agent uses it.")
             } else {

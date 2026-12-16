@@ -668,6 +668,20 @@ If an archived worktree is already gone, Cleanup shows a warning and runs each r
 temporary folder. Commands that need the original files can still fail. Check the resource before
 discarding the command.
 
+If Docker says a container is stopped, the command inside it couldn’t run. Start the named
+container in Docker, wait for the service to be ready, then review the command and choose
+**Retry**. A stopped container can still hold a database you meant to remove.
+
+**Unreleased** — For a simple `docker exec <container> …` command, Cleanup names the stopped
+container beside the command. If that’s the only problem when you retry from Cleanup, the item
+stays pending without another dialog. Agenticious doesn’t start the container for you.
+
+**Unreleased** — For older commands that loop over temporary worktrees in `scratchpad/wt`
+and then run `git worktree prune`, **Retry** and **Approve all** can check whether cleanup is
+already complete. When the original worktree is gone, Agenticious checks the folder and the
+original repository’s worktree list. If both are clear, the item disappears without running
+the command. If files or registrations remain, or the check fails, the item stays in Cleanup.
+
 When you finish, end or archive a task with pending commands, review the full commands in the dialog.
 **Mark all as finished** shows one review for the whole group.
 

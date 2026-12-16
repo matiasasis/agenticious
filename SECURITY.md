@@ -30,6 +30,11 @@ does not authorize the agent’s cleanup commands. You can defer them and review
 For a removed worktree, Cleanup uses an empty temporary folder. Commands still have access to your
 Mac, including files outside that folder.
 
+**Unreleased** — For recognized cleanup loops over temporary Git worktrees, a retry after the
+original worktree is removed checks the target folder and reads the repository’s worktree list.
+This check neither removes files nor prunes Git registrations. It clears the item only when
+both checks confirm the targets are gone.
+
 The **+** button shares local file paths with the agent. Pasted images are saved in the session
 folder when sent. Check attachments for sensitive information before sending them or including
 them in a report.

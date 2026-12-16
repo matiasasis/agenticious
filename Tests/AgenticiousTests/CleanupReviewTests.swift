@@ -146,6 +146,37 @@ final class CleanupReviewTests: XCTestCase {
     }
 
     @MainActor
+    func testRetryClearsOnlyWorktreeLoopsWithNoRemainingTargets() async throws {
+        let bench = try CleanupBench(count: 1)
+        defer { bench.close() }
+        let store = bench.store
+        let session = store.sessions[0]
+        let root = session.directory.resolvingSymlinksInPath()
+        try Worktrees.git(["init", "--quiet"], in: root.path)
+        let tree = Worktree(repositoryRoot: root.path, path: root.path + "/removed", branch: "demo")
+        session.directory = URL(fileURLWithPath: tree.path)
+        session.worktree = tree
+        session.worktreeRemoved = true
+        session.isMarkedFinished = true
+        let loop = #"for d in \#(root.path)/scratchpad/wt/*; do git worktree remove --force "$d" 2>/dev/null; done; git worktree prune"#
+        let prefixed = CleanupTask(command: "cd \(tree.path) && \(loop)")
+        let extra = CleanupTask(command: "\(loop); exit 9")
+        session.cleanupTasks = [prefixed, CleanupTask(command: loop), extra]
+
+        store.approveOrRetry(prefixed, in: session)
+        try await bench.waitForArchive()
+        XCTAssertNil(store.alert)
+        XCTAssertEqual(session.cleanupTasks.map(\.command), [loop, extra.command])
+
+        store.approveAllCleanup(store.cleanupChoices)
+        try await bench.waitForBatch()
+        XCTAssertEqual(session.cleanupTasks.map(\.command), [extra.command])
+        XCTAssertNotNil(session.cleanupTasks.first?.failure)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: tree.path))
+        XCTAssertEqual(try SessionDatabase(url: bench.url).load().first?.cleanupTasks, session.cleanupTasks)
+    }
+
+    @MainActor
     func testSingleRetryHandlesWorktreeRemovedOutsideTheApp() async throws {
         let bench = try CleanupBench(count: 1)
         defer { bench.close() }
