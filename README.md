@@ -555,6 +555,23 @@ When a Claude agent starts subagents with its Agent tool, they are not listed in
 
 ### Cleanup tasks
 
+**Unreleased · Review cleanup when finishing**
+
+The **Cleanup** count in the sidebar includes commands awaiting approval and archived items that need a retry.
+Select it to see them by workspace and task. **Approve** schedules a command for when the agent stops.
+For an archived task, **Approve & run** or **Retry** runs just that item. **Discard** forgets it without
+running it. Resolving the last item releases a clean, unshared worktree.
+
+When you finish, end or archive a task with pending commands, review the full commands in the dialog.
+**Mark all as finished** shows one review for the whole group.
+
+- **Approve & finish** runs the checked commands. Unchecked commands stay in Cleanup.
+- **Finish without cleanup** defers all pending commands. Previously approved commands and workspace
+  commands still run. The worktree stays available for a retry.
+- **Cancel** leaves the tasks open. Auto-finalize sends pending commands to Cleanup without opening a dialog.
+
+**In the current download**
+
 An agent may create a test database, another worktree, a development server or a container.
 Agenticious asks the agent to register a removal command for each resource with `add_cleanup`.
 Expand the cleanup list on the agent’s page to see the commands.

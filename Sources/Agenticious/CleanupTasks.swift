@@ -1,7 +1,6 @@
 import Foundation
 
-/// A shell command that undoes something an agent made outside its worktree's files, like a test database,
-/// another worktree, or a background server. It runs when the agent is ended or archived, before its worktree goes.
+/// Runs after the agent stops, before its worktree goes.
 struct CleanupTask: Codable, Equatable, Identifiable {
     let command: String
     let title: String
@@ -9,7 +8,10 @@ struct CleanupTask: Codable, Equatable, Identifiable {
     /// trick it into registering anything, and cleanup runs outside its sandbox. Workspace commands are yours.
     var isApproved: Bool
 
-    var id: String { command }
+    var failure: String?
+
+    // Shell paths can differ byte-for-byte even when Swift considers their Unicode strings equal.
+    var id: Data { Data(command.utf8) }
 
     init(command: String, title: String? = nil, isApproved: Bool = true) {
         self.command = command.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -18,13 +20,14 @@ struct CleanupTask: Codable, Equatable, Identifiable {
         self.isApproved = isApproved
     }
 
-    private enum CodingKeys: String, CodingKey { case command, title, isApproved }
+    private enum CodingKeys: String, CodingKey { case command, title, isApproved, failure }
 
     /// Tasks saved before approval existed already ran unasked, so they keep doing so.
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         command = try container.decode(String.self, forKey: .command)
         title = try container.decode(String.self, forKey: .title)
+        failure = try container.decodeIfPresent(String.self, forKey: .failure)
         isApproved = try container.decodeIfPresent(Bool.self, forKey: .isApproved) ?? true
     }
 
@@ -39,15 +42,15 @@ struct CleanupTask: Codable, Equatable, Identifiable {
 extension AgentSession {
     /// Registering the same command twice keeps one, with the newer title, approved if the earlier one was.
     func addCleanup(_ task: CleanupTask) {
-        guard !task.command.isEmpty else { return }
+        guard !task.command.isEmpty, !task.command.contains("\0") else { return }
         var task = task
-        task.isApproved = task.isApproved || cleanupTasks.contains { $0.command == task.command && $0.isApproved }
-        cleanupTasks.removeAll { $0.command == task.command }
+        task.isApproved = task.isApproved || cleanupTasks.contains { $0.id == task.id && $0.isApproved }
+        cleanupTasks.removeAll { $0.id == task.id }
         cleanupTasks.append(task)
     }
 
     func approveCleanup(_ task: CleanupTask) {
-        guard let index = cleanupTasks.firstIndex(where: { $0.command == task.command }) else { return }
+        guard let index = cleanupTasks.firstIndex(where: { $0.id == task.id }) else { return }
         cleanupTasks[index].isApproved = true
     }
 
@@ -84,6 +87,7 @@ enum CleanupRunner {
 
     /// Runs one command in a login shell, so it sees the user's PATH like the agent did. Gives up after `timeout`.
     static func run(_ task: CleanupTask, in directory: URL, environment: [String: String], timeout: TimeInterval = 120) -> Outcome {
+        guard task.isApproved else { return .failed("This command needs review.") }
         let output = FileManager.default.temporaryDirectory.appendingPathComponent("agenticious-cleanup-\(UUID().uuidString).log")
         defer { try? FileManager.default.removeItem(at: output) }
         guard FileManager.default.createFile(atPath: output.path, contents: nil),

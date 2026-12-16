@@ -186,7 +186,7 @@ final class ResilienceTests: XCTestCase {
                                         directory: folder, supportDirectory: folder)
         XCTAssertFalse(result.worktreeRemoved)
         XCTAssertTrue(FileManager.default.fileExists(atPath: folder.path))
-        XCTAssertTrue(result.warnings.contains { $0.contains("unapproved cleanup") }, "\(result.warnings)")
+        XCTAssertTrue(result.warnings.isEmpty, "Deferred commands are in Cleanup and need no interruption.")
     }
 
     /// A retry already scheduled when the server stops must not bring it back.

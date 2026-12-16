@@ -1,0 +1,185 @@
+import SwiftUI
+
+struct CleanupReviewView: View {
+    @EnvironmentObject private var store: SessionStore
+    @Environment(\.textScale) private var scale
+    let review: CleanupReview
+    @State private var selected: Set<CleanupReview.Choice>
+
+    init(review: CleanupReview) {
+        self.review = review
+        _selected = State(initialValue: review.choices)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Label("Review cleanup", systemImage: "checklist")
+                .scaledFont(.title2.bold())
+            Text("Selected commands run on your Mac outside the agent’s sandbox. Deferred commands stay in Cleanup. Approved and workspace commands still run.")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    ForEach(review.sessions) { session in
+                        let tasks = session.unapprovedCleanup.filter { review.choices.contains(.init(session, $0)) }
+                        if !tasks.isEmpty {
+                            CleanupHeading(session: session)
+                            ForEach(tasks) { task in
+                                let choice = CleanupReview.Choice(session, task)
+                                Toggle(isOn: Binding(get: { selected.contains(choice) }, set: { checked in
+                                    if checked { selected.insert(choice) } else { selected.remove(choice) }
+                                })) {
+                                    CleanupCommand(task: task)
+                                }
+                                .toggleStyle(.checkbox)
+                            }
+                        }
+                    }
+                }
+                .padding(4)
+            }
+            .frame(maxHeight: 320)
+            Text("\(selected.count) of \(review.choices.count) selected")
+                .scaledFont(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            Divider()
+            HStack {
+                Button("Cancel") { store.cleanupReview = nil }
+                    .keyboardShortcut(.cancelAction)
+                Spacer()
+                if review.action != .retry {
+                    Button("Finish without cleanup") { store.resolveCleanup(review, approving: []) }
+                        .help("Defer pending commands. Approved and workspace commands still run.")
+                }
+                Button(review.action == .retry ? "Approve & retry" : "Approve & finish") {
+                    store.resolveCleanup(review, approving: selected)
+                }
+                .buttonStyle(AgenticiousButtonStyle())
+                .disabled(selected.isEmpty)
+            }
+            .buttonStyle(AgenticiousButtonStyle(isPrimary: false))
+        }
+        .padding(24)
+        .frame(width: 620 * min(scale, 1.4))
+        .background(AgenticiousStyle.ink)
+    }
+}
+
+struct CleanupInbox: View {
+    @EnvironmentObject private var store: SessionStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                Text("Cleanup").scaledFont(.system(size: 30, weight: .bold, design: .rounded))
+                Spacer()
+                Button("Back to queue", systemImage: "arrow.left") { store.show(.queue) }
+                    .buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
+            }
+            if store.cleanupSessions.isEmpty {
+                ContentUnavailableView("Cleanup is up to date", systemImage: "checkmark.circle")
+            } else {
+                Text("Commands run on your Mac outside the agent’s sandbox. Approve them for later or run them now for archived tasks.")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 16) {
+                        ForEach(store.projectGroups) { group in
+                            let sessions = group.sessions.filter { !$0.cleanupForReview.isEmpty }
+                            if !sessions.isEmpty {
+                                ProjectLabel(project: group.project)
+                                    .scaledFont(.headline)
+                                ForEach(sessions) { session in
+                                    CleanupSessionCard(session: session)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(24)
+    }
+}
+
+private struct CleanupSessionCard: View {
+    @EnvironmentObject private var store: SessionStore
+    @ObservedObject var session: AgentSession
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                CleanupHeading(session: session)
+                Spacer()
+                Text(session.isMarkedFinished ? "Archived" : "On finish")
+                    .scaledFont(.caption.weight(.semibold))
+                    .foregroundStyle(AgenticiousStyle.violet)
+            }
+            ForEach(session.cleanupForReview) { task in
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) {
+                        CleanupCommand(task: task).frame(minWidth: 260)
+                        actions(task)
+                    }
+                    VStack(alignment: .leading) {
+                        CleanupCommand(task: task)
+                        actions(task)
+                    }
+                }
+            }
+        }
+        .disabled(session.isArchiving || session.backgroundTask != nil)
+        .padding(16)
+        .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private func actions(_ task: CleanupTask) -> some View {
+        HStack {
+            Button("Discard") {
+                store.discardCleanup(task, in: session)
+            }
+            .help("Forget this item without running it. The last item releases an archived task’s clean worktree.")
+            .buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
+            Button(task.isApproved ? "Retry" : session.isMarkedFinished ? "Approve & run" : "Approve") {
+                store.approveOrRetry(task, in: session)
+            }
+            .buttonStyle(AgenticiousButtonStyle(isCompact: true))
+        }
+        .fixedSize()
+    }
+}
+
+private struct CleanupHeading: View {
+    let session: AgentSession
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: session.task).scaledFont(.headline).lineLimit(2)
+            Text(verbatim: PermissionText.visible(session.directory.path))
+                .scaledFont(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+struct CleanupCommand: View {
+    let task: CleanupTask
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(verbatim: PermissionText.visible(task.title, prose: true))
+                .scaledFont(.callout.weight(.semibold)).foregroundStyle(.primary)
+            Text(verbatim: PermissionText.visible(task.command))
+                .scaledFont(.system(size: 12, design: .monospaced))
+                .foregroundStyle(AgenticiousStyle.lime)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+            if let failure = task.failure {
+                Text(verbatim: failure).scaledFont(.caption).foregroundStyle(AgenticiousStyle.coral)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(AgenticiousStyle.ink, in: RoundedRectangle(cornerRadius: 9))
+        .overlay(RoundedRectangle(cornerRadius: 9).stroke(.white.opacity(0.09)))
+    }
+}

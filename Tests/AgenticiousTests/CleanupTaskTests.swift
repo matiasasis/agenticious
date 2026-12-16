@@ -52,7 +52,7 @@ final class CleanupTaskTests: XCTestCase {
                        .failed("still running after 0 seconds, so it was stopped"))
     }
 
-    func testArchiveCleanupRunsTasksInTheWorktreeBeforeRemovingIt() throws {
+    func testFailedCleanupKeepsItsWorkingDirectoryUntilTheRetrySucceeds() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -73,11 +73,15 @@ final class CleanupTaskTests: XCTestCase {
         let result = SessionCleanup.run(id: UUID(), processID: nil, worktree: worktree, sharedWorktree: false, tasks: tasks,
                                         directory: URL(fileURLWithPath: worktree.path), supportDirectory: root) { steps.append($0) }
 
-        XCTAssertEqual(steps, ["Stopping the agent…", "Cleaning up: Record folder…", "Cleaning up: Broken…", "Removing its worktree…", "Cleaning up…"])
-        XCTAssertEqual(result.completedCleanup, ["pwd > '\(record)'"])
+        XCTAssertEqual(steps, ["Stopping the agent…", "Cleaning up: Record folder…", "Cleaning up: Broken…", "Cleaning up…"])
+        XCTAssertEqual(result.completedCleanup, [tasks[0].id])
         XCTAssertEqual(result.warnings, ["Cleanup task “Broken” failed (exit 1: broken). It runs again on retry."])
         XCTAssertEqual(try String(contentsOfFile: record, encoding: .utf8).trimmingCharacters(in: .newlines),
-                       URL(fileURLWithPath: worktree.path).resolvingSymlinksInPath().path)
-        XCTAssertTrue(result.worktreeRemoved)
+                       worktree.path)
+        XCTAssertFalse(result.worktreeRemoved)
+        XCTAssertEqual(result.failures[tasks[1].id], "exit 1: broken")
+        let retry = SessionCleanup.run(id: UUID(), processID: nil, worktree: worktree, sharedWorktree: false,
+                                       tasks: [CleanupTask(command: "true")], supportDirectory: root) { _ in }
+        XCTAssertTrue(retry.worktreeRemoved)
     }
 }

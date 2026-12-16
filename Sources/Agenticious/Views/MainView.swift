@@ -33,6 +33,7 @@ struct MainView: View {
         .background { Color.clear.sheet(isPresented: $clients.isShowingOnboarding) { OnboardingSheet() } }
         .background { Color.clear.sheet(isPresented: showsModelNews) { ModelNewsSheet() } }
         .background { Color.clear.sheet(item: $store.addingWorkspace) { AddWorkspaceSheet(step: $0) } }
+        .background { Color.clear.sheet(item: $store.cleanupReview) { CleanupReviewView(review: $0) } }
         .appMessage($store.alert)
         .onAppear(perform: launchFromCommandLine)
     }
@@ -45,7 +46,9 @@ struct MainView: View {
 
     @ViewBuilder
     private var detail: some View {
-        if store.selection == .history {
+        if store.selection == .cleanup {
+            CleanupInbox()
+        } else if store.selection == .history {
             HistoryView()
         } else if store.selection == .providers {
             ProvidersView()
@@ -188,6 +191,21 @@ private struct Sidebar: View {
                 .buttonStyle(PillButtonStyle(tint: AgenticiousStyle.lime, fillsWidth: true))
                 .disabled(store.sessionsToFinish.isEmpty)
                 .help("Move all done agents across workspaces to History")
+            if store.cleanupCount > 0 || store.selection == .cleanup {
+                Button { store.selection = .cleanup } label: {
+                    HStack(spacing: 12) {
+                        Label("Cleanup", systemImage: "checklist")
+                        Spacer()
+                        Text("\(store.cleanupCount)").monospacedDigit()
+                    }
+                    .scaledFont(.callout.weight(.semibold))
+                    .padding(14)
+                    .foregroundStyle(store.selection == .cleanup ? AgenticiousStyle.lime : .orange)
+                    .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 12))
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(store.selection == .cleanup ? .isSelected : [])
+            }
             Button { store.selection = .history } label: {
                 HStack(spacing: 12) {
                     Label("History", systemImage: "clock.arrow.circlepath")
@@ -491,6 +509,10 @@ private struct TaskCardContent: View {
                 notice(attention.reason, symbol: attention.symbol, color: palette.foreground(status))
             } else if let summary = session.launchFailureSummary {
                 notice(summary, symbol: "exclamationmark.triangle.fill", color: palette.foreground(status))
+            }
+            if !session.unapprovedCleanup.isEmpty {
+                Label("Cleanup pending · \(session.unapprovedCleanup.count)", systemImage: "checklist")
+                    .scaledFont(.caption.weight(.semibold)).foregroundStyle(.orange)
             }
             if let tree = session.worktree { location(tree) }
             if fields[.elapsed] || (!sidebar && showsCount) { footer }
