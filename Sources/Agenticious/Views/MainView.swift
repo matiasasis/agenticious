@@ -27,7 +27,7 @@ struct MainView: View {
         .preferredColorScheme(.dark)
         .sheet(item: $store.composer) {
             NewTaskSheet(target: SummonTarget(project: $0.project, presetID: $0.template?.id),
-                         lastProject: store.lastUsedProject, projectIsFixed: $0.isProjectFixed)
+                         lastProject: store.lastUsedProject, projectIsFixed: $0.isProjectFixed, launch: store.launch)
         }
         // Its own view, so the two sheets don't share one presentation slot.
         .background { Color.clear.sheet(isPresented: $clients.isShowingOnboarding) { OnboardingSheet() } }

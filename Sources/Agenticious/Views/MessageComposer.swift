@@ -1,8 +1,6 @@
 import SwiftUI
 import Combine
 
-/// The message box that replies and Summon's Task input share. Return submits and Shift + Return adds a line.
-/// A pasted image lands in the box, and + attaches files by their path.
 struct MessageComposer<Actions: View>: View {
     @Bindable var draft: MessageDraft
     let voiceOverLabel: String
@@ -14,7 +12,6 @@ struct MessageComposer<Actions: View>: View {
     /// The text area's own height, for a caller that sizes it to the room it has.
     var onEditorHeightChange: ((CGFloat) -> Void)?
     let onSubmit: () -> Void
-    /// What sits across from +, ending in a `ComposerSendButton`.
     @ViewBuilder let actions: () -> Actions
 
     var body: some View {

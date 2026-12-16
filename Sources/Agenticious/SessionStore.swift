@@ -350,6 +350,12 @@ final class SessionStore: ObservableObject {
 
     // MARK: - Sessions
 
+    func launch(_ task: TaskLaunch) throws {
+        try launch(task: task.prompt.title, prompt: task.prompt.instructions, agent: task.agent,
+                   model: task.model, effort: task.effort, project: task.project, isolated: task.isolated,
+                   taskType: task.taskType, images: task.images, select: task.select)
+    }
+
     /// The card appears at once; creating the worktree and starting the CLI happen in the background, shown on the card.
     @discardableResult
     func launch(

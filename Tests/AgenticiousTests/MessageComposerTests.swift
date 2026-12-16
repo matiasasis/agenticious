@@ -29,7 +29,48 @@ final class MessageComposerTests: XCTestCase {
         XCTAssertThrowsError(try TaskPrompt(template: preset, draft: draft, skillPaths: []), "Files alone don't start an agent")
     }
 
-    /// The box as Summon's Task input sets it up: taller than a reply, and Return starts the agent.
+    @MainActor
+    func testSummonStartsOnceWhenReturnIsPressedTwice() throws {
+        _ = NSApplication.shared
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: folder.lastPathComponent))
+        defer { defaults.removePersistentDomain(forName: folder.lastPathComponent) }
+        let presets = TaskPresetStore(url: folder.appendingPathComponent("presets.json"), defaults: defaults)
+        let store = SessionStore(databaseURL: folder.appendingPathComponent("test.sqlite"), port: 0, presets: presets)
+        let history = PromptHistory(url: folder.appendingPathComponent("history.json"))
+        let updates = UpdateCenter(checkShell: { nil }, check: { _, _ in throw CancellationError() }, defaults: defaults)
+        let frame = CGRect(x: 0, y: 0, width: 1160, height: 1020)
+        let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        var closes = 0
+        let host = SummonWindowHost(window: window, visibleFrame: frame, showsNewAgent: { false }, close: { closes += 1 })
+        var launches: [TaskLaunch] = []
+        let sheet = NewTaskSheet(target: SummonTarget(presetID: "custom"), lastProject: .none, host: host) { launches.append($0) }
+            .environmentObject(history).environmentObject(updates).agenticiousEnvironment(store)
+        let view = NSHostingView(rootView: sheet)
+        window.setContentSize(view.fittingSize)
+        window.contentView = view
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        let editor = try XCTUnwrap(findEditor(in: view))
+
+        editor.keyDown(with: try returnKey())
+        XCTAssertTrue(launches.isEmpty)
+        editor.insertText("Fix the login page.", replacementRange: editor.selectedRange())
+        editor.keyDown(with: try returnKey(shift: true))
+        XCTAssertTrue(launches.isEmpty)
+        editor.insertText("Keep the retry button.", replacementRange: editor.selectedRange())
+        editor.keyDown(with: try returnKey())
+        editor.keyDown(with: try returnKey())
+
+        XCTAssertEqual(closes, 1)
+        XCTAssertEqual(launches.first?.select, false)
+        XCTAssertEqual(launches.map(\.prompt.instructions), ["Fix the login page.\nKeep the retry button."])
+        XCTAssertEqual(history.recent(for: "custom", in: .none).map(\.text), [editor.string])
+    }
+
     @MainActor
     func testTaskInputSubmitsOnReturnAndGrowsForAttachedFiles() throws {
         _ = NSApplication.shared

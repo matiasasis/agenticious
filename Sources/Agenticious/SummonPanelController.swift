@@ -55,7 +55,7 @@ final class SummonPanelController {
         let host = SummonWindowHost(window: panel, visibleFrame: target.visible,
                                     showsNewAgent: { [weak self] in self?.isOverAnotherApp == false },
                                     close: { [weak self] in self?.close() })
-        let sheet = NewTaskSheet(target: request, lastProject: store.lastUsedProject, host: host)
+        let sheet = NewTaskSheet(target: request, lastProject: store.lastUsedProject, host: host, launch: store.launch)
         let hosting = NSHostingView(rootView: sheet.agenticiousEnvironment(store))
         // The sheet draws its own header under the hidden title bar, instead of leaving a strip for it.
         hosting.safeAreaRegions = []

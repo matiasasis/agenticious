@@ -34,3 +34,15 @@ struct TaskPrompt {
         instructions = prompt
     }
 }
+
+struct TaskLaunch {
+    let prompt: TaskPrompt
+    let agent: AgentKind
+    let model: ModelChoice?
+    let effort: String?
+    let project: Project
+    let isolated: Bool
+    let taskType: TaskType
+    let images: [PastedImage]
+    let select: Bool
+}

@@ -17,6 +17,7 @@ struct NewTaskSheet: View {
     private let host: SummonWindowHost?
     /// Opened from a project's own +: that's the project, so the title names it without offering others.
     private let projectIsFixed: Bool
+    private let launch: (TaskLaunch) throws -> Void
 
     @AppStorage("lastAgent") private var lastAgent: AgentKind = .claude
     @AppStorage("claudeModel") private var claudeModel = ""
@@ -45,7 +46,9 @@ struct NewTaskSheet: View {
     @State private var taskInputExtra: CGFloat = 0
     @State private var taskInputHeight: CGFloat = 0
 
-    init(target: SummonTarget, lastProject: Project, host: SummonWindowHost? = nil, projectIsFixed: Bool = false) {
+    init(target: SummonTarget, lastProject: Project, host: SummonWindowHost? = nil, projectIsFixed: Bool = false,
+         launch: @escaping (TaskLaunch) throws -> Void) {
+        self.launch = launch
         _target = State(initialValue: target)
         self.host = host
         self.projectIsFixed = projectIsFixed
@@ -228,9 +231,7 @@ struct NewTaskSheet: View {
         }
     }
 
-    /// Task input takes whatever room the sheet has left below its fields, so there's no empty band at the bottom.
-    /// It gives the room back when something else needs it (an image, a longer task, a larger text size).
-    /// Grown from the text area's real height, which long text can push past its minimum.
+    /// Long drafts can grow past the minimum, so size from the editor's actual height without attachments.
     private func growTaskInput() {
         let spare = visibleHeight - contentHeight
         guard visibleHeight > 0, taskInputHeight > 0, abs(spare) > 1 else { return }
@@ -438,7 +439,7 @@ struct NewTaskSheet: View {
 
     private var footer: some View {
         HStack(spacing: 12) {
-            Text("Return to summon")
+            Text("Return in Task input, or ⌘ Return, to summon")
                 .scaledFont(.caption).foregroundStyle(.secondary)
             Spacer()
             Button("Cancel", role: .cancel, action: close)
@@ -515,9 +516,8 @@ struct NewTaskSheet: View {
         guard canStart, !hasStarted else { return }
         do {
             let prompt = try TaskPrompt(template: template, draft: draft, skillPaths: skillPaths)
-            try store.launch(
-                task: prompt.title,
-                prompt: prompt.instructions,
+            try launch(TaskLaunch(
+                prompt: prompt,
                 agent: agent,
                 model: selectedModel.isDefault ? nil : menu.launchChoice(selectedModel),
                 effort: selectedEffort.isEmpty ? nil : selectedEffort,
@@ -526,7 +526,7 @@ struct NewTaskSheet: View {
                 taskType: TaskType(template: template, input: draft.text, notes: ""),
                 images: draft.images,
                 select: host?.showsNewAgent() ?? true
-            )
+            ))
             presets.recordUse(of: template)
             history.record(draft.text, for: template.id, in: project)
             hasStarted = true
