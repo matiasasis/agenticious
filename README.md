@@ -436,8 +436,8 @@ step count, hide the progress bar or show the worktree folder beside the branch.
 errors stay visible. If you hide sidebar actions, open the agent to use them.
 
 [On main](#unreleased-on-main), the details are a list. Most have a switch. **Agent** has a menu:
-**Badge with logo** shows the agent as today, **Plain text** shows its name without the logo or the
-rounded background, and **Hidden** leaves it off the card. Cards you already customized keep their badge.
+**Badge with logo** shows the agent as in 1.7.0, **Plain text** shows its name without the logo or the
+rounded background, and **Hidden** leaves it off the card. Cards that already show the agent keep their badge.
 
 ### Archiving
 

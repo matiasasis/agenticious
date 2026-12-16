@@ -41,6 +41,7 @@ final class TaskCardPreferencesTests: XCTestCase {
         XCTAssertEqual(home.fields.agentStyle, .badge)
         home.selection.wrappedValue.agentStyle = .text
         XCTAssertTrue(home.fields[.agent])
+        XCTAssertEqual(TaskCardPreferences(.sidebar, defaults: defaults).fields.agentStyle, .badge)
 
         let restored = TaskCardPreferences(.home, defaults: defaults)
         XCTAssertEqual(restored.fields.agentStyle, .text)
@@ -50,6 +51,17 @@ final class TaskCardPreferencesTests: XCTestCase {
         XCTAssertEqual(restored.fields, [.agent, .model])
         restored.isCompact = true
         XCTAssertEqual(restored.fields.agentStyle, .hidden)
+    }
+
+    func testPlainTextAgentShowsItsNameThenTheModel() {
+        var fields: TaskCardFields = [.agent, .model]
+        fields.agentStyle = .text
+        XCTAssertEqual(fields.agentText(agent: .codex, model: "GPT-5 · High"), "Codex · GPT-5 · High")
+        XCTAssertEqual(fields.agentText(agent: .codex, model: nil), "Codex")
+        fields.agentStyle = .hidden
+        XCTAssertEqual(fields.agentText(agent: .codex, model: "GPT-5 · High"), "GPT-5 · High")
+        XCTAssertNil(fields.agentText(agent: .codex, model: nil))
+        XCTAssertEqual(TaskCardFields.agentAsText.agentStyle, .hidden)
     }
 
     @MainActor

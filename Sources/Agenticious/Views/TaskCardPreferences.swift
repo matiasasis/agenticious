@@ -18,10 +18,8 @@ struct TaskCardFields: OptionSet, Hashable {
     /// Only read with `.agent`: the agent's name as text instead of its badge.
     static let agentAsText = Self(rawValue: 1 << 12)
 
-    enum AgentStyle: String, CaseIterable, Identifiable {
+    enum AgentStyle: CaseIterable {
         case badge, text, hidden
-
-        var id: String { rawValue }
 
         var title: String {
             switch self {
@@ -38,6 +36,12 @@ struct TaskCardFields: OptionSet, Hashable {
             self[.agent] = newValue != .hidden
             self[.agentAsText] = newValue == .text
         }
+    }
+
+    /// What a card shows in place of the badge: the agent's name when it is text, then the model.
+    func agentText(agent: AgentKind, model: String?) -> String? {
+        let parts = [agentStyle == .text ? agent.displayName : nil, model].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     subscript(field: Self) -> Bool {

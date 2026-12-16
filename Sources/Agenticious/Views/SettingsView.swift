@@ -239,15 +239,17 @@ private struct AppearancePreferencesView: View {
                 .scaledFont(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             let details = cardDetails(cards.selection)
+            let previewWidth = (location == .sidebar ? 276 : 340) * textScale
             let preview = VStack(alignment: .leading, spacing: 12) {
                 Text("Preview").scaledFont(.headline)
                 Group {
                     if location == .sidebar {
-                        SessionRow(session: Self.example, isSelected: false).frame(width: 276 * textScale)
+                        SessionRow(session: Self.example, isSelected: false)
                     } else {
-                        SessionCard(session: Self.example).frame(width: 340 * textScale)
+                        SessionCard(session: Self.example)
                     }
                 }
+                .frame(maxWidth: previewWidth)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             }
@@ -255,7 +257,7 @@ private struct AppearancePreferencesView: View {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 24) {
                     details.frame(minWidth: 250 * textScale, idealWidth: 250 * textScale, maxWidth: .infinity)
-                    preview
+                    preview.frame(width: previewWidth)
                 }
                 VStack(alignment: .leading, spacing: 20) { details; Divider(); preview }
             }
@@ -279,7 +281,7 @@ private struct AppearancePreferencesView: View {
     private func cardDetails(_ fields: Binding<TaskCardFields>) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             PreferencesMenuRow(title: "Agent", picker: Picker("Agent", selection: fields.agentStyle) {
-                ForEach(TaskCardFields.AgentStyle.allCases) { style in
+                ForEach(TaskCardFields.AgentStyle.allCases, id: \.self) { style in
                     Text(style.title).scaledFont(.body, textScale).tag(style)
                 }
             })
@@ -300,11 +302,7 @@ private struct AppearancePreferencesView: View {
     }
 
     private func cardDetail(_ title: String, isOn: Binding<Bool>) -> some View {
-        HStack {
-            Text(title)
-            Spacer()
-            Toggle(title, isOn: isOn).labelsHidden().controlSize(.small)
-        }
+        Toggle(isOn: isOn) { Text(title).frame(maxWidth: .infinity, alignment: .leading) }
     }
 }
 
