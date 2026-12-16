@@ -251,7 +251,7 @@ final class SessionStore: ObservableObject {
         // Once the exit watch has reaped the shell, its pid may belong to another process.
         let processID = session.isRunning && session.terminalView?.process.running == true ? session.terminalView?.process.shellPid : nil
         let retryRemovedWorktree = !includeWorkspace && session.cleanupWorktreeMissing
-        let worktree = session.worktreeRemoved || retryRemovedWorktree ? nil : session.worktree
+        let worktree = session.worktreeRemoved && !retryRemovedWorktree ? nil : session.worktree
         let tasks = approved + (includeWorkspace ? WorkspaceCleanup.tasks(for: session.project) : [])
         let deferred = approved.count < session.cleanupTasks.count
         let directory = session.directory

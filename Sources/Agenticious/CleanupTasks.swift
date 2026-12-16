@@ -37,6 +37,15 @@ struct CleanupTask: Codable, Equatable, Identifiable {
             .filter { !$0.isEmpty && !$0.hasPrefix("#") }
             .map { CleanupTask(command: $0) }
     }
+
+    // Only this complete loop can be satisfied by checking its targets. Extra shell operations must still run.
+    func scratchWorktreeFolder(original: Worktree) -> String? {
+        let loop = #/(?:cd (/[a-zA-Z0-9_./-]+) && )?for d in (/[a-zA-Z0-9_./-]+/scratchpad/wt)/\*; do git worktree remove --force "\$d" 2>/dev/null; done; git worktree prune/#
+        guard let match = command.wholeMatch(of: loop) else { return nil }
+        if let directory = match.1, directory != original.path { return nil }
+        guard !match.2.split(separator: "/").contains("..") else { return nil }
+        return String(match.2)
+    }
 }
 
 extension AgentSession {
@@ -87,8 +96,17 @@ enum CleanupRunner {
         case failed(String)
     }
 
-    // Older archives could delete the worktree before a retry. Never redirect relative paths into the main checkout.
-    static func retryWithoutWorktree(_ task: CleanupTask, environment: [String: String]) -> Outcome {
+    static func retryWithoutWorktree(_ task: CleanupTask, original: Worktree?, environment: [String: String]) -> Outcome {
+        guard task.isApproved else { return .failed("This command needs review.") }
+        if let original, let folder = task.scratchWorktreeFolder(original: original) {
+            do {
+                try Worktrees.verifyScratchWorktreesRemoved(from: folder, in: original.repositoryRoot)
+                return .succeeded
+            } catch {
+                return .failed("Couldn’t verify worktree cleanup. \(error.localizedDescription)")
+            }
+        }
+        // Never redirect arbitrary relative paths into the main checkout.
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)

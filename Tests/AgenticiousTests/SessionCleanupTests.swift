@@ -65,6 +65,38 @@ final class SessionCleanupTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: worktree.path))
     }
 
+    func testMissingWorktreeRetryPreservesExistingAndPrunableTargets() throws {
+        let root = try repository()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let tree = Worktree(repositoryRoot: root.path, path: root.path + "/removed", branch: "demo")
+        let folder = root.appendingPathComponent("scratchpad/wt")
+        let target = folder.appendingPathComponent("review")
+        try git(["worktree", "add", "--detach", target.path], in: root)
+        let task = CleanupTask(command: #"for d in \#(folder.path)/*; do git worktree remove --force "$d" 2>/dev/null; done; git worktree prune"#)
+        func retry() -> CleanupRunner.Outcome {
+            CleanupRunner.retryWithoutWorktree(task, original: tree, environment: [:])
+        }
+
+        XCTAssertNotEqual(retry(), .succeeded)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: target.path))
+        try FileManager.default.removeItem(at: folder)
+        XCTAssertNotEqual(retry(), .succeeded)
+        try git(["worktree", "prune", "--expire", "now"], in: root)
+        XCTAssertEqual(retry(), .succeeded)
+    }
+
+    func testMissingWorktreeRetryRequiresApprovalAndTheOriginalRepository() throws {
+        let root = try repository()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let nested = root.appendingPathComponent("other")
+        try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: false)
+        let tree = Worktree(repositoryRoot: nested.path, path: nested.path + "/removed", branch: "demo")
+        let command = #"for d in \#(root.path)/scratchpad/wt/*; do git worktree remove --force "$d" 2>/dev/null; done; git worktree prune"#
+        let task = CleanupTask(command: command, isApproved: false)
+        XCTAssertEqual(CleanupRunner.retryWithoutWorktree(task, original: tree, environment: [:]), .failed("This command needs review."))
+        XCTAssertNotEqual(CleanupRunner.retryWithoutWorktree(CleanupTask(command: command), original: tree, environment: [:]), .succeeded)
+    }
+
     private func repository() throws -> URL {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

@@ -30,7 +30,7 @@ enum SessionCleanup {
         for (index, task) in approved.enumerated() {
             progress("Cleaning up: \(task.title)…", index)
             let outcome = retryRemovedWorktree
-                ? CleanupRunner.retryWithoutWorktree(task, environment: environment)
+                ? CleanupRunner.retryWithoutWorktree(task, original: worktree, environment: environment)
                 : CleanupRunner.run(task, in: folder, environment: environment)
             switch outcome {
             case .succeeded: result.completedCleanup.append(task.id)
@@ -39,7 +39,7 @@ enum SessionCleanup {
                 result.warnings.append("Cleanup task “\(task.title)” failed (\(reason)). It runs again on retry.")
             }
         }
-        if let worktree, !awaitingApproval, result.failures.isEmpty {
+        if let worktree, !retryRemovedWorktree, !awaitingApproval, result.failures.isEmpty {
             if sharedWorktree {
                 result.warnings.append("Archived the agent, but kept its worktree because another queued agent uses it.")
             } else {
