@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ChunkGridLayout: Layout {
-    static let cardHeight: CGFloat = 56
+    static let cardHeight: CGFloat = 52
     /// The text size: a card holds two lines of title, so it grows taller with them. It doesn't grow wider: more
     /// rows of cards would take the space the activity under them needs.
     var scale: CGFloat = 1
