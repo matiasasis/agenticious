@@ -280,6 +280,8 @@ private struct ChunkHeading: View {
         VStack(alignment: .leading, spacing: 4) {
             Label("Step \(chunk.id) · \(chunk.status.label)", systemImage: chunk.status.symbol)
                 .scaledFont(.caption.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
                 .foregroundStyle(chunk.status.color)
             Text(chunk.title)
                 .scaledFont(.headline)

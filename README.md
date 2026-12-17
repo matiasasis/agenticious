@@ -567,7 +567,7 @@ if needed. For Claude account connectors, choose **Manage in Claude**.
 
 Agent details show saved PR links above the step cards. Full HTTPS PR URLs in task text, Claude tool results, progress notes, and completion summaries are captured automatically. Agents use `set_pull_requests` to attach verified links as soon as they identify or create a PR, including every PR in a stack. Bare numbers must first be resolved against the actual repository by the agent. Links are deduplicated and kept across app restarts, including in History. Existing sessions can report links in progress notes even without the new MCP tool.
 
-Step cards use equal heights; hover a card to read its complete title and note.
+Click a step card to read its full title and note.
 
 ### Activity and terminal
 

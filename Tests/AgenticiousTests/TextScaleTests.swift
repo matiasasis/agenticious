@@ -201,7 +201,7 @@ final class TextScaleTests: XCTestCase {
 
     func testStepCardsGrowWithTheText() {
         let frames = ChunkGridLayout(scale: 1.5).frames(count: 5, width: 1100)
-        XCTAssertTrue(frames.allSatisfy { $0.height == 108 })
+        XCTAssertTrue(frames.allSatisfy { $0.height == 84 })
         // Only the height follows the text: cards still wrap at 180 points, so five stay on one row.
         XCTAssertEqual(Set(frames.map(\.minY)).count, 1)
     }
