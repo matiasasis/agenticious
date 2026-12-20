@@ -115,15 +115,8 @@ struct ActivityView: View {
                 let agent = session.agent
                 let id = session.id
                 let conversation = session.conversationID
-                let directory = session.directory.path
-                let chatPrompt = session.isOngoing ? session.prompt : nil
                 if previousID != conversation { cached = nil; stamp = nil; previousID = conversation }
-                let file = cached
-                let lastStamp = stamp
-                let result = await Task.detached(priority: .utility) {
-                    ActivityTranscript.read(agent: agent, sessionID: id, conversationID: conversation, directory: directory,
-                                            cached: file, stamp: lastStamp, chatPrompt: chatPrompt)
-                }.value
+                let result = await ActivityTranscript.readForDisplay(session: session, cached: cached, stamp: stamp)
                 guard !Task.isCancelled else { return }
                 guard session.conversationID == conversation else { continue }
                 cached = result.url

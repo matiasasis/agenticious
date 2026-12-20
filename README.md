@@ -68,6 +68,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
   Activity. Review the details there or answer in the terminal. Codex approvals stay in the terminal.
 - **Follow up on a Done task** with **Continue**. The reply box opens in Activity.
   **Send** gives the agent your next message. **Cancel** keeps your draft and leaves the task complete.
+  **Unreleased** — [Activity](#activity-and-terminal) also shows the messages you send.
   To archive the task, choose **Mark as finished** on the right of its sidebar card.
 - **[Replies and attachments](#replies-and-attachments)** let you send screenshots, attach files and check context usage.
 - **[Cleanup tasks](#cleanup-tasks)** let you review commands when you finish a task or approve them together in the sidebar.
@@ -575,6 +576,9 @@ Tasks open in **Activity**. Ongoing sessions open in **Conversation**, where **S
 reveals the agent’s actions. Use **Follow latest** to keep new entries in view. Long inputs and output
 can be expanded, errors open automatically and command blocks include copy controls and working folders.
 Web and email links open in their usual apps. File links reveal the selected file in Finder.
+
+**Unreleased** — After you choose **Continue** on a **Done** task, your follow-up appears under
+**You** in Activity once Claude or Codex records it. In 1.11.0, open **Terminal** to see what you sent.
 
 Questions appear in large text above the reply box. In ongoing sessions, **Conversation**
 shows the question from the agent’s log above your answer even when tool calls are hidden.

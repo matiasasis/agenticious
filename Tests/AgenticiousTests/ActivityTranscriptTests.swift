@@ -115,6 +115,46 @@ final class ActivityTranscriptTests: XCTestCase {
         XCTAssertEqual(saved.entries.first?.body, "Saved")
     }
 
+    @MainActor
+    func testCustomTaskActivityShowsFollowUpsAfterContinue() async throws {
+        for agent in AgentKind.allCases {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jsonl")
+            defer { try? FileManager.default.removeItem(at: url) }
+            let session = AgentSession(task: "Update search", agent: agent, project: .none,
+                                       directory: url.deletingLastPathComponent(), taskType: TaskType(template: .custom))
+            session.status = .done("Search updated")
+            func message(_ role: String, _ text: String) -> String {
+                switch agent {
+                case .claude:
+                    return line(["message": ["role": role, "content": [["type": "text", "text": text]]]])
+                case .codex:
+                    return line(["type": "response_item", "payload": ["type": "message", "role": role,
+                                 "content": [["type": role == "user" ? "input_text" : "output_text", "text": text]]]])
+                }
+            }
+            let opening = agent == .claude ? session.prompt : "Agenticious session ID: \(session.id)\n\(session.prompt)"
+            let original = [
+                message("user", opening),
+                message("user", ChunkingPrompt.resume),
+                message("assistant", "Search updated")
+            ]
+            try original.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
+            let first = await ActivityTranscript.readForDisplay(session: session, cached: url, stamp: nil)
+            XCTAssertEqual(first.entries.map(\.body), ["Search updated"])
+
+            session.status = .working
+            let followUp = "Update search to handle accents too"
+            let messages = [message("user", followUp), message("assistant", "Done"), message("user", session.prompt)]
+            let handle = try FileHandle(forWritingTo: url)
+            try handle.seekToEnd()
+            try handle.write(contentsOf: Data(("\n" + messages.joined(separator: "\n") + "\n").utf8))
+            try handle.close()
+            let updated = await ActivityTranscript.readForDisplay(session: session, cached: first.url, stamp: first.stamp)
+            XCTAssertEqual(updated.entries.map(\.kind), [.message, .userMessage, .message, .userMessage])
+            XCTAssertEqual(updated.entries.map(\.body), ["Search updated", followUp, "Done", session.prompt])
+        }
+    }
+
     func testPollingTheSameURLPicksUpAppendedChatReplies() throws {
         for agent in AgentKind.allCases {
             let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jsonl")
