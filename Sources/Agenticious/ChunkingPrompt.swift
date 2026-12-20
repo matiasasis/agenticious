@@ -31,6 +31,8 @@ enum ChunkingPrompt {
     These calls are cheap and don't replace your normal work or your normal replies.
     """
 
+    static let resume = "Continue the unfinished task from where you left off. Review the conversation and current progress, then proceed with the remaining work."
+
     static let ongoingText = """
     This is an ongoing Agenticious session. Follow the preset instructions for each request.
     A step plan is optional. After each iteration, report the result and wait for the next message.

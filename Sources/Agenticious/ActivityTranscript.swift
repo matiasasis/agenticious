@@ -86,6 +86,19 @@ enum ActivityTranscript {
         return folders.contains { FileManager.default.fileExists(atPath: $0.appendingPathComponent("\(id).jsonl").path) }
     }
 
+    @MainActor
+    static func readForDisplay(session: AgentSession, cached: URL?, stamp: TranscriptStamp?) async -> TranscriptResult {
+        let agent = session.agent
+        let id = session.id
+        let conversation = session.conversationID
+        let directory = session.directory.path
+        let prompt = session.prompt
+        return await Task.detached(priority: .utility) {
+            read(agent: agent, sessionID: id, conversationID: conversation, directory: directory,
+                 cached: cached, stamp: stamp, chatPrompt: prompt)
+        }.value
+    }
+
     /// With the `stamp` of the last read and an unchanged log, returns at once without reading it.
     static func read(agent: AgentKind, sessionID: UUID, conversationID: String?, directory: String, cached: URL?,
                      stamp previous: TranscriptStamp? = nil, chatPrompt: String? = nil) -> TranscriptResult {
@@ -200,6 +213,7 @@ enum ActivityTranscript {
     /// Claude marks subagent lines in the agent's log as sidechain lines, which Activity skips.
     static func parse(lines: [String], agent: AgentKind, chatPrompt: String? = nil,
                       onContextUsage: (ContextUsage) -> Void = { _ in }) -> [ActivityEntry] {
+        let openingPrompt = chatPrompt?.trimmingCharacters(in: .whitespacesAndNewlines)
         var entries: [ActivityEntry] = []
         var positions: [String: Int] = [:]
         var question: (id: String, text: String)?
@@ -222,8 +236,18 @@ enum ActivityTranscript {
             positions[entry.id] = entries.count
             entries.append(entry)
         }
+        func userMessage(id: String, content: Any?) -> ActivityEntry? {
+            guard let openingPrompt else { return nil }
+            let body = text(content).trimmingCharacters(in: .whitespacesAndNewlines)
+            if entries.isEmpty, body == openingPrompt { return nil }
+            guard !body.isEmpty, body != ChunkingPrompt.resume,
+                  !body.hasPrefix("Agenticious session ID:"),
+                  !body.hasPrefix("# AGENTS.md instructions"), !body.hasPrefix("<environment_context>"),
+                  !body.hasPrefix("<system-reminder>"), !body.hasPrefix("<task-notification>") else { return nil }
+            return ActivityEntry(id: id, kind: .userMessage, title: "You", body: bounded(body))
+        }
         func appendTool(id: String, name: String, input: [String: Any], directory: String?) {
-            if chatPrompt != nil, positions[id] == nil, let reason = humanQuestion(name: name, input: input) {
+            if openingPrompt != nil, positions[id] == nil, let reason = humanQuestion(name: name, input: input) {
                 question = (id, bounded(reason))
             }
             append(tool(id: id, name: name, input: input, directory: directory))
@@ -241,7 +265,7 @@ enum ActivityTranscript {
                       let message = object["message"] as? [String: Any] else { continue }
                 if message["role"] as? String == "user", object["isMeta"] as? Bool != true,
                    let entry = userMessage(id: object["uuid"] as? String ?? "user-\(index)",
-                                           content: message["content"], chatPrompt: chatPrompt) {
+                                           content: message["content"]) {
                     append(entry)
                 }
                 guard let content = message["content"] as? [[String: Any]] else { continue }
@@ -269,7 +293,7 @@ enum ActivityTranscript {
                 switch item["type"] as? String {
                 case "message" where item["role"] as? String == "user":
                     if let entry = userMessage(id: item["id"] as? String ?? "user-\(index)",
-                                               content: item["content"], chatPrompt: chatPrompt) { append(entry) }
+                                               content: item["content"]) { append(entry) }
                 case "message" where item["role"] as? String == "assistant":
                     append(ActivityEntry(id: item["id"] as? String ?? "line-\(index)", kind: .message, title: "Codex", body: bounded(text(item["content"]))))
                 case "function_call", "custom_tool_call":
@@ -306,16 +330,6 @@ enum ActivityTranscript {
         }
         guard let text = reason?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
         return text
-    }
-
-    private static func userMessage(id: String, content: Any?, chatPrompt: String?) -> ActivityEntry? {
-        guard let chatPrompt else { return nil }
-        let body = text(content).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !body.isEmpty, chatPrompt.isEmpty || !body.contains(chatPrompt),
-              !body.hasPrefix("Agenticious session ID:"),
-              !body.hasPrefix("# AGENTS.md instructions"), !body.hasPrefix("<environment_context>"),
-              !body.hasPrefix("<system-reminder>"), !body.hasPrefix("<task-notification>") else { return nil }
-        return ActivityEntry(id: id, kind: .userMessage, title: "You", body: bounded(body))
     }
 
     private static func tool(id: String, name: String, input: [String: Any], directory: String?) -> ActivityEntry {

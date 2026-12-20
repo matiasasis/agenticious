@@ -479,7 +479,7 @@ final class AgentSession: ObservableObject, Identifiable {
     var resumePrompt: String? {
         guard !isOngoing, conversationID != nil else { return nil }
         if case .done = status { return nil }
-        return "Continue the unfinished task from where you left off. Review the conversation and current progress, then proceed with the remaining work."
+        return ChunkingPrompt.resume
     }
 
     func prepareToResume() {
