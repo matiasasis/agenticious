@@ -70,6 +70,8 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
   **Send** gives the agent your next message. **Cancel** keeps your draft and leaves the task complete.
   **Unreleased** — [Activity](#activity-and-terminal) also shows the messages you send.
   To archive the task, choose **Mark as finished** on the right of its sidebar card.
+- **Context compacted** marks where a long conversation was summarized. Click it to read Claude’s summary.
+  **Unreleased** — see [Activity and terminal](#activity-and-terminal).
 - **[Replies and attachments](#replies-and-attachments)** let you send screenshots, attach files and check context usage.
 - **[Cleanup tasks](#cleanup-tasks)** let you review commands when you finish a task or approve them together in the sidebar.
 - **[Work to review](#work-to-review)** finds changes in idle Git worktrees. Ask an agent what’s worth keeping after cleanup or run an optional project check.
@@ -579,6 +581,11 @@ Web and email links open in their usual apps. File links reveal the selected fil
 
 **Unreleased** — After you choose **Continue** on a **Done** task, your follow-up appears under
 **You** in Activity once Claude or Codex records it. In 1.11.0, open **Terminal** to see what you sent.
+
+**Unreleased** — When a long conversation fills the agent’s memory, Claude or Codex summarizes the earlier
+part and carries on from that summary. Activity marks the spot with a **Context compacted** divider.
+Click it to read Claude’s summary. Codex doesn’t save a readable copy, so its divider has nothing to open.
+In 1.11.0, Claude’s summary appears as a message under **You**, though you didn’t send it.
 
 Questions appear in large text above the reply box. In ongoing sessions, **Conversation**
 shows the question from the agent’s log above your answer even when tool calls are hidden.

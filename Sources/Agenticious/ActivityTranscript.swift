@@ -1,7 +1,7 @@
 import Foundation
 
 struct ActivityEntry: Identifiable, Equatable {
-    enum Kind: String { case message, userMessage, tool, error }
+    enum Kind: String { case message, userMessage, tool, error, compaction }
     enum State: String { case running, completed, failed, unknown }
     let id: String
     let kind: Kind
@@ -217,6 +217,7 @@ enum ActivityTranscript {
         var entries: [ActivityEntry] = []
         var positions: [String: Int] = [:]
         var question: (id: String, text: String)?
+        var compactTrigger: String?
         func append(_ entry: ActivityEntry) {
             if let index = positions[entry.id] {
                 var replacement = entry
@@ -261,8 +262,19 @@ enum ActivityTranscript {
         for (index, line) in lines.enumerated() {
             guard let object = json(line) else { continue }
             if agent == .claude {
-                guard object["isSidechain"] as? Bool != true,
-                      let message = object["message"] as? [String: Any] else { continue }
+                guard object["isSidechain"] as? Bool != true else { continue }
+                if object["type"] as? String == "system", object["subtype"] as? String == "compact_boundary" {
+                    compactTrigger = (object["compactMetadata"] as? [String: Any])?["trigger"] as? String
+                    continue
+                }
+                guard let message = object["message"] as? [String: Any] else { continue }
+                // Claude logs the summary it continues from as a user message: it is not something you sent.
+                if object["isCompactSummary"] as? Bool == true {
+                    append(compaction(id: object["uuid"] as? String ?? "compaction-\(index)", trigger: compactTrigger,
+                                      summary: text(message["content"])))
+                    compactTrigger = nil
+                    continue
+                }
                 if message["role"] as? String == "user", object["isMeta"] as? Bool != true,
                    let entry = userMessage(id: object["uuid"] as? String ?? "user-\(index)",
                                            content: message["content"]) {
@@ -287,6 +299,12 @@ enum ActivityTranscript {
                 if object["type"] as? String == "event_msg", let event = object["payload"] as? [String: Any] {
                     if let entry = codexError(event, index: index) { append(entry) }
                     if let usage = ContextUsage(codexEvent: event) { onContextUsage(usage) }
+                    continue
+                }
+                // Codex encrypts its summary, so only the marker can be shown.
+                if object["type"] as? String == "compacted", let payload = object["payload"] as? [String: Any] {
+                    append(compaction(id: payload["window_id"] as? String ?? "compaction-\(index)", trigger: nil,
+                                      summary: payload["message"] as? String ?? ""))
                     continue
                 }
                 guard object["type"] as? String == "response_item", let item = object["payload"] as? [String: Any] else { continue }
@@ -330,6 +348,20 @@ enum ActivityTranscript {
         }
         guard let text = reason?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
         return text
+    }
+
+    /// Where the provider summarized the earlier conversation to free up its context. The body is the summary, without
+    /// the provider's own bookkeeping tags, and is empty when the provider keeps it unreadable.
+    private static func compaction(id: String, trigger: String?, summary: String) -> ActivityEntry {
+        let title = switch trigger {
+        case "auto": "Context compacted automatically"
+        case "manual": "Context compacted on request"
+        default: "Context compacted"
+        }
+        let body = summary.replacingOccurrences(of: #"<system-reminder>[\s\S]*?</system-reminder>"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"\n{3,}"#, with: "\n\n", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return ActivityEntry(id: id, kind: .compaction, title: title, body: bounded(body))
     }
 
     private static func tool(id: String, name: String, input: [String: Any], directory: String?) -> ActivityEntry {

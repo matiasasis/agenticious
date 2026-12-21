@@ -254,4 +254,33 @@ final class ActivityTranscriptTests: XCTestCase {
         XCTAssertEqual(SessionStore.status(after: [message], turnEnded: true, from: .working, agent: .codex), .yourTurn)
         XCTAssertNil(SessionStore.status(after: [message], turnEnded: true, from: .needsYou("Approve"), agent: .codex))
     }
+
+    func testClaudeCompactionSummaryIsADividerNotYourMessage() {
+        let summary = "This session is being continued from a previous conversation that ran out of context.\n\n"
+            + "<system-reminder>\n<tools-used-before-summary>Bash, Edit</tools-used-before-summary>\n</system-reminder>\nSummary:\n1. Create tickets"
+        let lines = [
+            line(["type": "user", "uuid": "opening", "message": ["role": "user", "content": "Create tickets"]]),
+            line(["type": "system", "subtype": "compact_boundary", "compactMetadata": ["trigger": "auto", "preTokens": 213_427]]),
+            line(["type": "user", "uuid": "summary", "isCompactSummary": true, "isVisibleInTranscriptOnly": true,
+                  "message": ["role": "user", "content": summary]]),
+            line(["type": "user", "uuid": "next", "message": ["role": "user", "content": "What's the status?"]])
+        ]
+        let entries = ActivityTranscript.parse(lines: lines, agent: .claude, chatPrompt: "Create tickets")
+        XCTAssertEqual(entries.map(\.kind), [.compaction, .userMessage])
+        XCTAssertEqual(entries[0].title, "Context compacted automatically")
+        XCTAssertEqual(entries[0].body, "This session is being continued from a previous conversation that ran out of context.\n\nSummary:\n1. Create tickets")
+        XCTAssertEqual(ActivityTranscript.parse(lines: lines, agent: .claude).map(\.kind), [.compaction])
+    }
+
+    func testCodexCompactionShowsAMarkerWithoutASummary() {
+        let lines = [
+            line(["type": "response_item", "payload": ["type": "message", "role": "assistant", "content": "Done."]]),
+            line(["type": "compacted", "payload": ["message": "", "window_id": "w2", "replacement_history": []]]),
+            line(["type": "compacted", "payload": ["message": "", "window_id": "w2", "replacement_history": []]])
+        ]
+        let entries = ActivityTranscript.parse(lines: lines, agent: .codex, chatPrompt: "")
+        XCTAssertEqual(entries.map(\.kind), [.message, .compaction])
+        XCTAssertEqual(entries[1].title, "Context compacted")
+        XCTAssertEqual(entries[1].body, "")
+    }
 }
