@@ -599,6 +599,12 @@ or **Send answers** to respond through the held `PreToolUse` hook. **Answer in t
 Claude’s own menu. A question falls back to the terminal after a day. Claude’s
 [permission requests](#permission-requests) have their own cards.
 
+**Unreleased** — **Send answer** stays at the bottom of the question card. When the options need more
+room than the pane can spare, they scroll inside the card, and **↓ More below** shows while some are
+out of view. The card grows with your window and Text size and leaves room for the conversation
+below it. In 1.11.0, a long question could hide **Send answer** below the cut: scroll inside the
+card or pick an option and press ⌘Return.
+
 Activity reads the session's local Claude or Codex JSONL log every two seconds while visible. Claude sessions are matched by conversation ID. Codex uses its reported conversation ID or a unique marker added to new Agenticious prompts, never just the workspace folder. Older Codex sessions without a known ID may need to finish a turn before activity becomes available. Private reasoning records are not displayed. Provider log formats may change; when a log is unavailable, use the terminal.
 
 The view reads up to the latest 4 MiB, shows at most 200 entries, and labels content truncated beyond 32 KiB per field. Activity history comes from the provider's log, so disabling or deleting those logs also removes that history from this view. No additional transcript copy is saved by Agenticious.

@@ -51,16 +51,13 @@ struct ActivityView: View {
                     .layoutPriority(1)
             }
             if let question = session.pendingQuestion {
-                // Its own height while there is room; in a short pane it shrinks and scrolls, so every option and
-                // Send answers stay within reach.
-                HugUpTo(limit: 460) {
-                    ScrollView {
-                        QuestionCard(session: session, questions: question.questions, openTerminal: openTerminal)
-                            .id(question.toolUseID)
-                            .padding(.horizontal, 20).padding(.bottom, 12)
-                    }
-                }
-                .layoutPriority(1)
+                // Sizes itself: Send stays pinned under the questions, which scroll when they need more of the pane
+                // than it can spare. The gap below stays outside the card, so a cut-off list never runs into the
+                // conversation.
+                QuestionCard(session: session, questions: question.questions, openTerminal: openTerminal)
+                    .id(question.toolUseID)
+                    .padding(.horizontal, 20).padding(.bottom, 12)
+                    .layoutPriority(1)
             }
             ScrollViewReader { proxy in
                 ScrollView {
