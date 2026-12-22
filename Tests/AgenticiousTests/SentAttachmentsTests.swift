@@ -42,6 +42,21 @@ final class SentAttachmentsTests: XCTestCase {
         }
     }
 
+    func testAQueuedMessageIsCleanedUpHoweverItsImageIsLogged() {
+        let text = "[Image #2] this one\n\(note)"
+        let prompts: [Any] = [text, [["type": "text", "text": text]], [["type": "text", "text": text], ["type": "image", "source": [:]]]]
+        for prompt in prompts {
+            for numbers in [[2], []] {
+                let entries = ActivityTranscript.parse(lines: [
+                    line(["type": "attachment", "uuid": "a", "attachment": ["type": "queued_command", "commandMode": "prompt",
+                                                                            "origin": ["kind": "human"], "prompt": prompt, "imagePasteIds": numbers]])
+                ], agent: .claude, chatPrompt: "")
+                XCTAssertEqual(entries.map(\.body), ["this one"])
+                XCTAssertEqual(entries.first?.attachments.images, [nil])
+            }
+        }
+    }
+
     func testALabelYouTypedStays() {
         XCTAssertEqual(claude("[Image #4] [Image #3] was clearer\n\(note)", numbers: [4], sources: []).map(\.body), ["[Image #3] was clearer"])
         XCTAssertEqual(claude("[Image #1] pasted in the terminal", numbers: [1], sources: []).map(\.body), ["[Image #1] pasted in the terminal"])

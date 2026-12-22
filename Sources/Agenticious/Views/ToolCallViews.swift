@@ -1,14 +1,29 @@
 import AppKit
 import SwiftUI
 
-/// What the agent did, in the conversation. Commands and file changes get a card with the start of their text;
-/// everything else (reading, searching, connected tools) is one quiet line. Both open up on request.
+/// How a conversation shows the agent's work. Agents do any kind of work, so what only helps with code is a choice.
+enum ConversationStyle: String, CaseIterable {
+    case simple, code
+
+    static let key = "conversationStyle"
+
+    var title: String {
+        switch self {
+        case .simple: "Simple (default)"
+        case .code: "Code"
+        }
+    }
+}
+
+/// What the agent did, in the conversation: one quiet line each, which opens up on request. In the code style,
+/// commands and file changes get a card with the start of their text.
 struct ToolCallView: View {
     let entry: ActivityEntry
     let isRunning: Bool
+    @AppStorage(ConversationStyle.key) private var style = ConversationStyle.simple
 
     var body: some View {
-        if entry.isCommand || entry.isDiff {
+        if style == .code, entry.isCommand || entry.isDiff {
             ToolCard(entry: entry, isRunning: isRunning)
         } else {
             ToolLine(entry: entry, isRunning: isRunning)
@@ -49,12 +64,12 @@ private struct ToolCard: View {
             }
             .padding(.horizontal, 10).padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(AgenticiousStyle.panel)
+            .background(AgenticiousStyle.raised)
             if showsOutput {
                 ClampedText(text: entry.output, limit: ToolCallLimits.output(entry.state), size: 11.5, name: "output")
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.black.opacity(0.22))
+                    .background(AgenticiousStyle.sunken)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 6))
@@ -77,9 +92,19 @@ private struct ToolLine: View {
     let entry: ActivityEntry
     let isRunning: Bool
     @State private var expanded = false
+    @AppStorage(ConversationStyle.key) private var style = ConversationStyle.simple
+
+    /// A command the agent didn't describe shows its first line.
+    private var detail: String? {
+        entry.detail ?? (entry.isCommand ? entry.body.split(separator: "\n").first.map { String($0.prefix(200)) } : nil)
+    }
+
+    private var output: String { entry.isDiff && entry.state != .failed ? "" : entry.output }
 
     private var symbol: String {
-        switch entry.title {
+        if entry.isCommand { return "terminal" }
+        if entry.isDiff { return "pencil" }
+        return switch entry.title {
         case "Read", "read_file", "view_image": "doc.text"
         case "Glob", "Grep": "magnifyingglass"
         case "WebFetch", "WebSearch": "globe"
@@ -94,8 +119,9 @@ private struct ToolLine: View {
                 HStack(spacing: 8) {
                     Image(systemName: symbol).scaledFrame(width: 16)
                     Text(entry.displayTitle).fixedSize()
-                    if let detail = entry.detail {
-                        Text(detail).scaledFont(.system(size: 11.5, design: .monospaced)).lineLimit(1).truncationMode(.middle)
+                    if let detail {
+                        Text(detail).scaledFont(style == .code ? .system(size: 11.5, design: .monospaced) : .system(size: 12))
+                            .foregroundStyle(.primary.opacity(0.75)).lineLimit(1).truncationMode(.middle)
                     }
                     ToolStateIcon(state: entry.state, isRunning: isRunning)
                     Image(systemName: expanded ? "chevron.down" : "chevron.right").scaledFont(.caption2).opacity(0.6)
@@ -106,7 +132,7 @@ private struct ToolLine: View {
             .buttonStyle(.plain).linkCursor()
             .help(expanded ? "Hide details" : "Show details")
             .accessibilityValue(expanded ? "Expanded" : "Collapsed")
-            if expanded || (entry.state == .failed && !entry.output.isEmpty) { details }
+            if expanded || (entry.state == .failed && !output.isEmpty) { details }
         }
     }
 
@@ -118,15 +144,21 @@ private struct ToolLine: View {
                         .buttonStyle(.plain).linkCursor().help("Show in Finder")
                         .scaledFont(.system(size: 11, design: .monospaced)).foregroundStyle(AgenticiousStyle.violet)
                 }
-                ClampedText(text: entry.body, limit: ToolCallLimits.diff, size: 11.5, name: "input")
+                HStack(alignment: .top) {
+                    ClampedText(text: entry.body, limit: ToolCallLimits.diff, size: 11.5, isDiff: entry.isDiff,
+                                name: entry.isDiff ? "change" : entry.isCommand ? "command" : "input")
+                    if entry.isDiff || entry.isCommand {
+                        CopyButton(text: entry.body, label: entry.isDiff ? "Copy change" : "Copy command")
+                    }
+                }
             }
-            if !entry.output.isEmpty {
+            if !output.isEmpty {
                 if expanded { Divider() }
-                ClampedText(text: entry.output, limit: ToolCallLimits.output(entry.state), size: 11.5, name: "output")
+                ClampedText(text: output, limit: ToolCallLimits.output(entry.state), size: 11.5, name: "output")
             }
         }
         .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 6))
+        .background(AgenticiousStyle.sunken, in: RoundedRectangle(cornerRadius: 6))
         .overlay(RoundedRectangle(cornerRadius: 6)
             .stroke(entry.state == .failed ? AgenticiousStyle.coral.opacity(0.5) : Color.primary.opacity(0.08)))
     }
@@ -171,13 +203,14 @@ struct CopyButton: View {
     }
 }
 
-/// The first lines of a long text in monospace, and a button for the rest. It counts lines as they wrap on screen,
+/// The first lines of a long text, and a button for the rest. It counts lines as they wrap on screen,
 /// so one endless line is cut like many short ones.
 struct ClampedText: View {
     let text: String
     let limit: Int
     var size: CGFloat = 12
     var isDiff = false
+    var isMonospaced = true
     /// What the button names: "Show full command".
     let name: String
     @State private var expanded = false
@@ -222,7 +255,7 @@ struct ClampedText: View {
     }
 
     private func styled(_ text: String) -> Text {
-        let font = ScaledFont.system(size: size, design: .monospaced)
+        let font = ScaledFont.system(size: size, design: isMonospaced ? .monospaced : .default)
         guard isDiff else { return Text(verbatim: text).scaledFont(font, scale) }
         var colored = AttributedString()
         for (index, line) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {

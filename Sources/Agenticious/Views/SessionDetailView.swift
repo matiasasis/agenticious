@@ -11,7 +11,7 @@ struct SessionDetailView: View {
 
     var body: some View {
         GeometryReader { bounds in
-            detail(headerLimit: session.canReplyInline || session.isOngoing ? bounds.size.height / 2 : .infinity)
+            detail(headerLimit: session.showsReplyBox ? bounds.size.height / 2 : .infinity)
         }
     }
 
@@ -316,11 +316,12 @@ struct TerminalContainer: NSViewRepresentable {
         guard let terminal = session.terminalView else { return }
         // The terminal outlives this view, so one started at another text size catches up when it is shown.
         terminal.setFontSize(NSFont.systemFontSize * textScale)
+        terminal.apply(context.environment.appTheme.palette.terminal)
+        container.layer?.backgroundColor = terminal.nativeBackgroundColor.cgColor
         guard terminal.superview !== container else { return }
 
         // Resuming swaps in a new terminal; drop the one whose process ended.
         container.subviews.forEach { $0.removeFromSuperview() }
-        container.layer?.backgroundColor = terminal.nativeBackgroundColor.cgColor
         container.addSubview(terminal)
         container.needsLayout = true
         DispatchQueue.main.async { terminal.window?.makeFirstResponder(terminal) }

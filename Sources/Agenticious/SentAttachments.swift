@@ -19,6 +19,9 @@ struct SentAttachments: Equatable {
         var text = message.trimmingCharacters(in: .whitespacesAndNewlines)
         var attachments = SentAttachments()
         if let (before, after) = split(text, at: imageNote) {
+            // A message sent while Claude works may be logged without its images: the labels still say how many there were.
+            let labels = before.prefixMatch(of: #/\s*(\[Image #\d+\]\s*)*/#).map { String($0.0).components(separatedBy: "[Image #").count - 1 } ?? 0
+            let imageCount = imageCount > 0 ? imageCount : imageNumbers.isEmpty ? labels : imageNumbers.count
             let paths = after.filter { $0.wholeMatch(of: #/\[Image #\d+\]/#) == nil }
             if paths.allSatisfy({ $0.hasPrefix("/") && $0.contains("/images/replies/") }), !paths.isEmpty || imageCount > 0 {
                 attachments.images = paths.map { URL(fileURLWithPath: $0) } + Array(repeating: nil, count: imageCount)

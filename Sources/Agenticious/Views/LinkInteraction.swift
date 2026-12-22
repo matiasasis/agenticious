@@ -32,12 +32,14 @@ struct LinkedMarkdownText: NSViewRepresentable {
         view.textContainer?.widthTracksTextView = true
         view.isHorizontallyResizable = false
         view.isVerticallyResizable = true
-        view.linkTextAttributes = [.foregroundColor: NSColor(AgenticiousStyle.violet), .cursor: NSCursor.pointingHand]
         return view
     }
 
     func updateNSView(_ view: LinkTextView, context: Context) {
-        let content = Self.attributedText(text, scale: context.environment.textScale)
+        // Read here so that a new theme redraws text that is already on screen.
+        let palette = context.environment.appTheme.palette
+        view.linkTextAttributes = [.foregroundColor: NSColor(palette.violet), .cursor: NSCursor.pointingHand]
+        let content = Self.attributedText(text, scale: context.environment.textScale, palette: palette)
         if view.textStorage?.isEqual(to: content) != true {
             view.textStorage?.setAttributedString(content)
             view.window?.invalidateCursorRects(for: view)
@@ -49,7 +51,7 @@ struct LinkedMarkdownText: NSViewRepresentable {
         return nsView.fittingSize(width: width)
     }
 
-    static func attributedText(_ text: String, scale: CGFloat = 1) -> NSAttributedString {
+    static func attributedText(_ text: String, scale: CGFloat = 1, palette: ThemePalette = .agenticious) -> NSAttributedString {
         let parsed = (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
         let result = NSMutableAttributedString()
         for run in parsed.runs {
@@ -58,10 +60,10 @@ struct LinkedMarkdownText: NSViewRepresentable {
             var font = intent.contains(.code) ? NSFont.monospacedSystemFont(ofSize: 13 * scale, weight: .regular) : NSFont.systemFont(ofSize: 13 * scale)
             if intent.contains(.stronglyEmphasized) { font = NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask) }
             if intent.contains(.emphasized) { font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask) }
-            var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.labelColor]
+            var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: palette.nsText]
             if let url = run.link, SafeLink.opens(url) {
                 attributes[.link] = url
-                attributes[.foregroundColor] = NSColor(AgenticiousStyle.violet)
+                attributes[.foregroundColor] = NSColor(palette.violet)
                 attributes[.cursor] = NSCursor.pointingHand
             }
             result.append(NSAttributedString(string: value, attributes: attributes))

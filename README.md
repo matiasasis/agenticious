@@ -34,13 +34,16 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 
 These changes are on `main` and arrive with the next release. The current download works as described in 1.12.1.
 
+- **Queue messages while the agent works.** Press **Return** and your message waits [above the reply box](#queued-messages).
+  It goes out when the agent’s turn ends. Edit it, delete it or choose **Send now**.
+- **Pick a theme.** Choose **Agenticious** or **BlackFox** in [Settings → Preferences → Appearance](#theme).
 - **A cleaner conversation.** In [Activity and Conversation](#activity-and-terminal), the agent’s replies read as plain
   text. Your messages stand out in a dark box as you typed them.
-- **Commands that don’t fill the screen.** You see the first lines of a command and of what it printed.
-  Choose **Show full command** or **Show full output** for the rest. Reading and searching take one line each.
 - **Your messages show only your words.** Images you attached appear as thumbnails under the text and files by name,
   in place of the instructions and paths Agenticious sends the agent. See [Activity](#activity-and-terminal).
-- **File changes show what was removed and added**, in color.
+- **One line for each thing the agent does.** Click a line for the details. Failures open by themselves.
+- **A Code style for software work.** It shows the start of each command, what it printed and the lines changed in each file.
+  Turn it on in [Settings → Preferences → Appearance](#conversation-style).
 - **Tool calls show from the start** in Conversation. Turn off **Show tool calls** to see only messages; the app remembers your choice.
 - **New messages appear sooner**, usually in under a second.
 
@@ -60,9 +63,9 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 | Start a task or a conversation | [Summon and workspaces](#summon-and-workspaces) · [Model selection](#model-selection) · [Ongoing sessions](#ongoing-sessions) |
 | Reuse a workflow | [Task presets](#task-presets-and-skills) · [Skills](#skills) · [Shortcuts](#shortcuts) · [Stream Deck](#stream-deck) |
 | Run agents in parallel | [Worktrees](#worktrees) · [Folder trust](#folder-trust) · [Subagents](#subagents) |
-| Follow progress and respond | [Activity and terminal](#activity-and-terminal) · [Replies and attachments](#replies-and-attachments) · [Permission requests](#permission-requests) · [Pull request links](#pull-request-links) |
+| Follow progress and respond | [Activity and terminal](#activity-and-terminal) · [Replies and attachments](#replies-and-attachments) · [Queued messages](#queued-messages) · [Permission requests](#permission-requests) · [Pull request links](#pull-request-links) |
 | Find, resume or finish work | [Queue and History](#navigation-and-menu-bar) · [Archiving](#archiving) · [Cleanup](#cleanup-tasks) · [Work to review](#work-to-review) · [Ended tasks](#ended-tasks) |
-| Customize the app | [Cards and status colors](#settings-and-the-menu-bar) · [Text size](#text-size) · [Notifications](#notifications-and-sounds) |
+| Customize the app | [Theme](#theme) · [Cards and status colors](#settings-and-the-menu-bar) · [Text size](#text-size) · [Notifications](#notifications-and-sounds) |
 | Check connections and usage | [Coding agents](#coding-agents-and-the-welcome-guide) · [Providers](#provider-diagnostics) · [Usage and refresh intervals](#usage-and-background-refresh) |
 | Fix a startup issue or update | [Startup problems](#when-an-agent-doesnt-start) · [Updates](#updates) |
 
@@ -112,7 +115,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 
 In **Activity** or **Conversation**, use the reply box when the agent asks for input or finishes a turn.
 For a **Done** task, choose **Continue** first. In an ongoing session you can draft a reply while the agent
-works. Send it when the agent is ready.
+works. Send it when the agent is ready. (**Unreleased:** you can [send it to a queue](#queued-messages) at any time.)
 
 | To | In the reply box |
 | --- | --- |
@@ -133,6 +136,26 @@ on archive. Files selected with **+** stay in their original location.
 Image paste in replies shipped in [1.5.0](https://github.com/matiasasis/agenticious/releases/tag/v1.5.0).
 The reply box gained the file picker and context ring in 1.6.0. Check your version next to **Agenticious**
 at the top of the sidebar and open [Settings → Updates](#updates).
+
+### Queued messages
+
+**Unreleased.** The reply box stays open while the agent works, in tasks and ongoing sessions. Press **Return** and
+the message joins the queue above the box. When the agent’s turn ends, the first message goes out. The rest follow
+one at a time, each after the next turn.
+
+| To | In the queue |
+| --- | --- |
+| Send a message without waiting | Choose **Send now**, or press **Return** again in the empty box for the first one. The agent reads it at its next step and keeps the work it has done. |
+| Change a message | Click the pencil. The message and its attachments move back to the reply box. |
+| Remove one or all | Click the trash, or choose **Clear all** (**⌥⌘⌫**). |
+
+A queued message never answers for you. If the agent asks a question or needs permission, the queue waits until you
+respond. **Send now** also holds back when the terminal may be showing a menu, such as a Codex approval, because
+Return would pick an option there.
+
+Finishing a task with messages in its queue continues the task instead of archiving it. You get no “ready” alert between queued
+messages. The queue lasts until you quit Agenticious or archive the agent. If the agent stops, its queue goes out
+after you resume it and its turn ends.
 
 ## Run
 
@@ -509,7 +532,7 @@ The sidebar stays visible. Choose **Back to queue** to return to the overview. T
 shows an “A” with a spark and a count when agents need your attention.
 
 In **Preferences**, use **General** for worktree defaults, [workspace trust](#folder-trust) and Summon window placement, **Coding agents**
-to choose providers, and **Appearance** for text size, task cards and status colors. **Notifications** controls alerts. **Background refresh** sets how often the app checks
+to choose providers, and **Appearance** for the [theme](#theme) (unreleased), text size, task cards and status colors. **Notifications** controls alerts. **Background refresh** sets how often the app checks
 provider connections, usage limits and new models while active.
 
 In **Appearance → Task cards**, select **Sidebar** or **Home**. Choose **Regular** or **Compact**
@@ -527,6 +550,16 @@ turned on in macOS, all three dots stay visible.
 In **Appearance → Status colors**, select a status and choose a swatch or **Custom** color.
 The preview shows the result on a card. **Restore defaults** resets all status colors.
 
+### Theme
+
+**Unreleased.** In **Settings → Preferences → Appearance → Theme**, choose **Agenticious** (the default) or **BlackFox**,
+a softer gray and blue look. The whole app changes at once, open terminals included. Your
+[status colors](#settings-and-the-menu-bar) stay as you set them, and Stream Deck keys keep the Agenticious colors.
+Agents that choose their own exact terminal colors keep them.
+
+BlackFox uses the colors of [BlackFox for Zed](https://github.com/matejcerny/BlackFoxZed) by Matěj Černý.
+Launching with `-appTheme blackfox` starts the app in that theme.
+
 ### Archiving
 
 Choose **Archive** for a task or **End session** for an ongoing conversation. You can also right-click
@@ -537,6 +570,16 @@ launch configuration. After a restart, Agenticious identifies leftover processes
 It preserves History and Git branches. It keeps worktrees with uncommitted changes, another queued
 agent or pending cleanup approval. The main checkout and shared scratch folder stay in place.
 Archived activity loads once without background polling.
+
+### Conversation style
+
+**Unreleased.** **Settings → Preferences → Appearance → Conversation style** sets how **Activity** and **Conversation** show the agent’s work.
+It applies at once, to every agent.
+
+| Style | What you see |
+| --- | --- |
+| **Simple** (default) | One line for each thing the agent does, with its own description when it gives one. Your messages use the regular font. |
+| **Code** | Also each command’s folder, its first 3 lines and the first 6 lines it printed (14 when it failed). File changes show their first 10 lines, removed ones marked `-` and added ones `+`. Your messages use a code font. |
 
 ### Text size
 
@@ -597,10 +640,9 @@ Web and email links open in their usual apps. File links reveal the selected fil
 - Images you attached to a reply appear as thumbnails under your text. Click one to open it. Attached files appear by name;
   click one to show it in Finder. An image whose saved copy is gone, such as after archiving, shows as **Image**.
   The agent still receives the paths, which you can see in **Terminal** or the provider's log.
-- A command shows its folder, its first 3 lines and the first 6 lines it printed (14 when it failed).
-  **Show full command** and **Show full output** open the rest, and **Show less** closes it.
-- A file change shows its first 10 lines, removed ones marked `-` and added ones `+`. Click the file’s name to show it in Finder.
-- Reading, searching and connected tools take one line. Click it for the details. A failure opens by itself.
+- Each thing the agent does takes one line. Click it for the details, such as the command it ran or the lines it changed.
+  A failure opens by itself. Long text starts with its first lines and a **Show full…** button.
+- For software work, choose the **Code** [conversation style](#conversation-style) to see commands and file changes without clicking.
 - **Show tool calls** is on until you turn it off, and the app remembers your choice.
 - The reply box fills the bottom edge. Its placeholder has the shortcut for a new line.
 

@@ -90,7 +90,7 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
         switch self {
         case .general: "gearshape"
         case .agents: "terminal"
-        case .appearance: "textformat.size"
+        case .appearance: "paintpalette"
         case .notifications: "bell.badge"
         case .refresh: "arrow.triangle.2.circlepath"
         }
@@ -198,6 +198,7 @@ private struct AppearancePreferencesView: View {
     private var sidebar = TaskCardPreferences(.sidebar)
     private var home = TaskCardPreferences(.home)
     @AppStorage(TextScale.key) private var storedTextScale = 1.0
+    @AppStorage(ConversationStyle.key) private var conversationStyle = ConversationStyle.simple
     @Environment(\.textScale) private var textScale
 
     /// A size between two steps (from `-textScale`) shows as the nearer one.
@@ -206,6 +207,7 @@ private struct AppearancePreferencesView: View {
     }
 
     var body: some View {
+        PreferencesPanel { ThemePicker() }
         PreferencesPanel {
             PreferencesMenuRow(title: "Text size", picker: Picker("Text size", selection: textSize) {
                 ForEach(TextScale.steps, id: \.self) { step in
@@ -217,6 +219,15 @@ private struct AppearancePreferencesView: View {
         }
         PreferencesPanel {
             StatusColorSettings()
+        }
+        PreferencesPanel {
+            PreferencesMenuRow(title: "Conversation style", picker: Picker("Conversation style", selection: $conversationStyle) {
+                ForEach(ConversationStyle.allCases, id: \.self) { style in
+                    Text(style.title).scaledFont(.body, textScale).tag(style)
+                }
+            })
+            Text("Simple shows each thing the agent does on one line. Click a line for the details. Code is for software work: it also shows the start of every command and the lines changed in each file.")
+                .scaledFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         PreferencesPanel {
             HStack {

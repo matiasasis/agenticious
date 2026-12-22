@@ -208,6 +208,12 @@ final class AgentSession: ObservableObject, Identifiable {
     /// clear one: the main agent's tool events and turn ends say nothing about another agent's menu.
     private(set) var terminalMenus: [PermissionRequest] = []
     let replyDraft = MessageDraft()
+    /// Replies waiting for the agent's turn to end, first to go first. Kept until the app quits, not saved.
+    @Published var queue: [QueuedMessage] = []
+    /// Why a queued message is still here after an attempt to send it.
+    @Published var queueProblem: String?
+    /// When a reply was last typed in. A log not written since says nothing about the turn that reply started.
+    var lastReplyAt = Date.distantPast
     @Published var contextUsage: ContextUsage?
     @Published var isComposingFollowUp = false
     /// A question Claude asked with AskUserQuestion, waiting for an answer in Activity.
@@ -274,6 +280,7 @@ final class AgentSession: ObservableObject, Identifiable {
     var canAutoFinalize: Bool {
         taskType?.autoFinalize == true && !isOngoing && canMarkFinished
             && pendingPermissions.isEmpty && pendingQuestion == nil && !isAwaitingPermission && terminalMenus.isEmpty
+            && queue.isEmpty
     }
 
     var canContinue: Bool {
@@ -420,6 +427,25 @@ final class AgentSession: ObservableObject, Identifiable {
     /// Permission menus, startup prompts and held questions take keystrokes as choices, so they're answered elsewhere.
     var canReplyInline: Bool {
         hasReplyTarget && statusOpensReplyBox
+    }
+
+    /// The agent's turn is over and it asked nothing: a queued message would otherwise pass for the answer.
+    var canTakeQueuedMessage: Bool {
+        guard hasReplyTarget, !isAwaitingPermission else { return false }
+        if case .done = status { return true }
+        return status == .yourTurn || status == .waiting
+    }
+
+    /// The agent is in the middle of a turn, where both CLIs take a message and read it at their next step.
+    var canSendDuringTurn: Bool {
+        hasReplyTarget && !isAwaitingPermission && status == .working
+    }
+
+    /// There to write in while the agent works too: what is sent then waits in the queue.
+    var showsReplyBox: Bool {
+        if canReplyInline { return true }
+        guard isRunning, !isMarkedFinished, !isArchiving, pendingQuestion == nil, pendingPermissions.isEmpty else { return false }
+        return isOngoing || (startupPrompt == nil && [.starting, .working, .waiting].contains(status))
     }
 
     var hasReplyTarget: Bool {
