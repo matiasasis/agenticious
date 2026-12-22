@@ -69,6 +69,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 - **Follow up on a Done task** with **Continue**. The reply box opens in Activity.
   **Send** gives the agent your next message. **Cancel** keeps your draft and leaves the task complete.
   [Activity](#activity-and-terminal) also shows the messages you send.
+  **Unreleased** — only messages you wrote appear under **You**.
   To archive the task, choose **Mark as finished** on the right of its sidebar card.
 - **Context compacted** marks where a long conversation was summarized. Click it to read Claude’s summary.
   See [Activity and terminal](#activity-and-terminal).
@@ -581,6 +582,10 @@ Web and email links open in their usual apps. File links reveal the selected fil
 
 After you choose **Continue** on a **Done** task, your follow-up appears under
 **You** in Activity once Claude or Codex records it.
+
+**Unreleased** — Only messages you wrote appear under **You**, including ones you send while Claude is
+working. Text the agent loads for itself, such as a skill’s instructions, stays hidden.
+In 1.12.0, that text can appear under **You**, though you didn’t send it.
 
 When a long conversation fills the agent’s memory, Claude or Codex summarizes the earlier
 part and carries on from that summary. Activity marks the spot with a **Context compacted** divider.
