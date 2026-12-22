@@ -13,7 +13,7 @@ struct CleanupReviewView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Label("Review cleanup", systemImage: "checklist")
+            Label { Text("Review cleanup") } icon: { BroomIcon(size: 24) }
                 .scaledFont(.title2.bold())
             Text("Selected commands run on your Mac outside the agent’s sandbox. Deferred commands stay in Cleanup. Approved and workspace commands still run.")
                 .foregroundStyle(.secondary)
@@ -61,55 +61,6 @@ struct CleanupReviewView: View {
         .padding(24)
         .frame(width: 620 * min(scale, 1.4))
         .background(AgenticiousStyle.ink)
-    }
-}
-
-struct CleanupButton: View {
-    @EnvironmentObject private var store: SessionStore
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let progress = store.cleanupProgress
-        let count = progress?.remaining ?? store.cleanupCount
-        let selected = store.selection == .cleanup
-        if count > 0 || selected || progress != nil || store.isCleaningUp {
-            Button(action: store.showCleanup) {
-                label(count)
-                    .foregroundStyle(selected ? AgenticiousStyle.lime : .orange)
-                    .background(AgenticiousStyle.panel)
-                    .overlay {
-                        if let progress {
-                            label(count)
-                                .environment(\.colorScheme, .light)
-                                .foregroundStyle(AgenticiousStyle.ink)
-                                .background(.orange)
-                                .mask {
-                                    Rectangle()
-                                        .scaleEffect(x: progress.fractionRemaining, anchor: .leading)
-                                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: count)
-                                }
-                                .accessibilityHidden(true)
-                        }
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-            }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(selected ? .isSelected : [])
-            .accessibilityValue(progress.map { "\(count) of \($0.total) remaining" } ?? "\(count)")
-        }
-    }
-
-    private func label(_ count: Int) -> some View {
-        HStack(spacing: 12) {
-            Label("Cleanup", systemImage: "checklist")
-            if store.isCleaningUp {
-                ProgressView().controlSize(.small).accessibilityLabel("Cleaning up")
-            }
-            Spacer()
-            Text("\(count)").monospacedDigit()
-        }
-        .scaledFont(.callout.weight(.semibold))
-        .padding(14)
     }
 }
 

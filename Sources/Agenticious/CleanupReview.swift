@@ -51,8 +51,6 @@ struct CleanupProgress {
         remaining = total
     }
 
-    var fractionRemaining: Double { Double(remaining) / Double(total) }
-
     mutating func advance(to count: Int) {
         remaining = min(remaining, count)
     }

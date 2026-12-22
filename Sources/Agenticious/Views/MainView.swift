@@ -1,7 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// One window: projects and their agents on the left; the selected agent (with its live terminal) or an overview on the right.
+/// One window: projects and their agents on the left; the selected agent (with its live terminal) or an overview on the right;
+/// the footer below both.
 struct MainView: View {
     @AppStorage(StatusPalette.key) private var palette = StatusPalette()
     @EnvironmentObject private var store: SessionStore
@@ -10,17 +11,21 @@ struct MainView: View {
     @Environment(\.textScale) private var textScale
 
     var body: some View {
-        NavigationSplitView {
-            Sidebar()
-                // Wider with the text, or the project names and the wordmark are cut short.
-                .navigationSplitViewColumnWidth(min: 260 * textScale, ideal: 300 * textScale, max: 420 * textScale)
-        } detail: {
-            VStack(spacing: 0) {
-                ControlRoomBar()
-                detail
+        // Stacked for the same reason as the sidebar: insets on macOS 27 make clicks land in the wrong place.
+        VStack(spacing: 0) {
+            NavigationSplitView {
+                Sidebar()
+                    // Wider with the text, or the project names and the wordmark are cut short.
+                    .navigationSplitViewColumnWidth(min: 260 * textScale, ideal: 300 * textScale, max: 420 * textScale)
+            } detail: {
+                VStack(spacing: 0) {
+                    ControlRoomBar()
+                    detail
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .background(AgenticiousStyle.ink)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(AgenticiousStyle.ink)
+            FooterBar()
         }
         .tint(AgenticiousStyle.lime)
         .environment(\.statusPalette, palette)
@@ -192,34 +197,6 @@ private struct Sidebar: View {
                 .buttonStyle(PillButtonStyle(tint: AgenticiousStyle.lime, fillsWidth: true))
                 .disabled(store.sessionsToFinish.isEmpty)
                 .help("Move all done agents across workspaces to History")
-            CleanupButton()
-            if let report = store.workReport, !report.findings.isEmpty {
-                Button { store.showsWorkReport = true } label: {
-                    HStack {
-                        Label("Work to review", systemImage: "doc.text.magnifyingglass")
-                        Spacer()
-                        Text(report.findings.count, format: .number).monospacedDigit()
-                    }
-                    .scaledFont(.callout.weight(.semibold))
-                    .foregroundStyle(AgenticiousStyle.lime)
-                    .padding(14)
-                    .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 12))
-                }
-                .buttonStyle(.plain)
-            }
-            Button { store.selection = .history } label: {
-                HStack(spacing: 12) {
-                    Label("History", systemImage: "clock.arrow.circlepath")
-                    Spacer()
-                    Text("\(store.count(in: .finished))").monospacedDigit().foregroundStyle(.secondary)
-                }
-                .scaledFont(.callout.weight(.semibold))
-                .padding(14)
-                .foregroundStyle(store.selection == .history ? AgenticiousStyle.lime : .primary)
-                .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 12))
-            }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(store.selection == .history ? .isSelected : [])
         }
         .padding(12).background(AgenticiousStyle.ink)
     }
@@ -512,7 +489,7 @@ private struct TaskCardContent: View {
                 notice(summary, symbol: "exclamationmark.triangle.fill", color: palette.foreground(status))
             }
             if !session.unapprovedCleanup.isEmpty {
-                Label("Cleanup pending · \(session.unapprovedCleanup.count)", systemImage: "checklist")
+                Label { Text("Cleanup pending · \(session.unapprovedCleanup.count)") } icon: { BroomIcon(size: 14) }
                     .scaledFont(.caption.weight(.semibold)).foregroundStyle(.orange)
             }
             if let tree = session.worktree { location(tree) }

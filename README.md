@@ -30,6 +30,15 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 4. Open the agent’s card. Follow a task in **Activity** or an ongoing session in **Conversation**.
    When the agent is ready, [send a reply](#replies-and-attachments) or open **Terminal** to answer a startup prompt.
 
+## Unreleased
+
+These changes are in the source code and will be in the next download.
+
+- **A footer along the bottom of the window.** [History, Cleanup and Work to review](#the-footer) are now small icons there,
+  on every screen, which leaves more room for agents in the sidebar. Rest the pointer on an icon to see its name and what’s waiting.
+- **A broom for Cleanup.** It is always in the footer: orange with a number when commands need review, dimmed when there are none.
+  In 1.13.0 and earlier, all three are buttons at the bottom of the sidebar.
+
 ## What's new in 1.13.0
 
 - **Queue messages while the agent works.** Press **Return** and your message waits [above the reply box](#queued-messages).
@@ -55,7 +64,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 | Reuse a workflow | [Task presets](#task-presets-and-skills) · [Skills](#skills) · [Shortcuts](#shortcuts) · [Stream Deck](#stream-deck) |
 | Run agents in parallel | [Worktrees](#worktrees) · [Folder trust](#folder-trust) · [Subagents](#subagents) |
 | Follow progress and respond | [Activity and terminal](#activity-and-terminal) · [Replies and attachments](#replies-and-attachments) · [Queued messages](#queued-messages) · [Permission requests](#permission-requests) · [Pull request links](#pull-request-links) |
-| Find, resume or finish work | [Queue and History](#navigation-and-menu-bar) · [Archiving](#archiving) · [Cleanup](#cleanup-tasks) · [Work to review](#work-to-review) · [Ended tasks](#ended-tasks) |
+| Find, resume or finish work | [Queue and History](#navigation-and-menu-bar) · [Footer](#the-footer) · [Archiving](#archiving) · [Cleanup](#cleanup-tasks) · [Work to review](#work-to-review) · [Ended tasks](#ended-tasks) |
 | Customize the app | [Theme](#theme) · [Cards and status colors](#settings-and-the-menu-bar) · [Text size](#text-size) · [Notifications](#notifications-and-sounds) |
 | Check connections and usage | [Coding agents](#coding-agents-and-the-welcome-guide) · [Providers](#provider-diagnostics) · [Usage and refresh intervals](#usage-and-background-refresh) |
 | Fix a startup issue or update | [Startup problems](#when-an-agent-doesnt-start) · [Updates](#updates) |
@@ -80,7 +89,8 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 - **[Queued messages](#queued-messages)** let you write while the agent works. Each one goes out when the agent’s turn ends.
 - **[Theme](#theme)** and **[Conversation style](#conversation-style)** set how the app looks and how much of the agent’s work you see.
 - **[Replies and attachments](#replies-and-attachments)** let you send screenshots, attach files and check context usage.
-- **[Cleanup tasks](#cleanup-tasks)** let you review commands when you finish a task or approve them together in the sidebar.
+- **[Cleanup tasks](#cleanup-tasks)** let you review commands when you finish a task or approve them together in **Cleanup**.
+- **[The footer](#the-footer)** (unreleased) opens History, Cleanup and Work to review from any screen.
 - **[Work to review](#work-to-review)** finds changes in idle Git worktrees. Ask an agent what’s worth keeping after cleanup or run an optional project check.
 - **Software updates**: check Agenticious, Claude Code, Codex and Oh My Zsh in Settings → Updates. The globe shows how many updates are available.
   Install an Agenticious update once no agent is working.
@@ -275,6 +285,7 @@ agent shows **Needs you**; open its terminal to answer.
 | `Sources/Agenticious/ModelCatalog.swift` | The model families, versions and thinking efforts the Summon window offers for each agent |
 | `Sources/Agenticious/ProjectDetails.swift` | Finds a project's own icon (the most recently changed favicon, touch icon, app icon or logo) and its repository owner |
 | `Sources/Agenticious/NewWorkspace.swift` | Creates a workspace folder with its icon and the notes agents keep there; adds finished tasks to its history |
+| `Sources/Agenticious/Views/FooterBar.swift` | The footer: History, Cleanup and Work to review, and the broom icon |
 | `Sources/Agenticious/Views/AddWorkspaceSheet.swift` | Add workspace: open a folder or create a new one |
 | `Sources/Agenticious/ModelNews.swift` | Notices models an agent has just added, announces them and marks them **New** |
 | `Sources/Agenticious/AgentClients.swift` | Which coding agents you use, and which CLIs the login shell finds |
@@ -447,6 +458,19 @@ Select a card to see its messages, or right-click for session actions.
 Below the Agenticious name at the top of the sidebar, **Agents** counts tasks outside history,
 **Working** counts starting or actively working agents, and **Needs you** counts agents blocked
 on your input or approval, including **Permission required**. Waiting and idle processes do not count as working.
+
+#### The footer
+
+**Unreleased.** A thin bar along the bottom of the window stays in place on every screen. In 1.13.0 and
+earlier, these are labeled buttons at the bottom of the sidebar.
+
+| Icon | Opens | What it shows |
+| --- | --- | --- |
+| Clock with an arrow | **History** | The tooltip counts your finished agents. |
+| Broom | [Cleanup](#cleanup-tasks) | The number of commands to review, in orange. It is dimmed at zero, and a spinner replaces it during cleanup. |
+| Page with a magnifying glass | [Work to review](#work-to-review) | The number of findings. It appears only when there are some. |
+
+Rest the pointer on an icon to see its name and details. **Mark all as finished**, warnings and update cards stay in the sidebar.
 
 ### Usage and background refresh
 
@@ -730,19 +754,20 @@ Review the full command under **From the agent** before you choose **Approve**. 
 outside the agent’s sandbox. Choose **Don't run this** to remove a command from the agent’s list. Commands saved before 1.6.0 keep their
 previous behavior.
 
-The **Cleanup** count in the sidebar includes commands awaiting approval and archived items that need a retry.
+The **Cleanup** count, beside the broom in [the footer](#the-footer), includes commands awaiting approval and archived items that need a retry.
 Select it to see them by workspace and task. **Approve** schedules a command for when the agent stops.
 For an archived task, **Approve & run** or **Retry** runs just that item. **Discard** forgets it without
 running it. Resolving the last item releases a clean, unshared worktree.
 
 Review every command before choosing **Approve and run** across workspaces. You return to the previous page
 while archived commands run in the background, including retries. Other agents’ commands wait until
-they finish. The orange fill and count show how many items remain in this batch. At zero, the button
-disappears unless a command failed or more items need review. Busy sessions and commands added
+they finish. The count shows how many items remain in this batch. At zero, the broom dims
+unless a command failed or more items need review. In 1.13.0 and earlier, the button is in the sidebar,
+an orange fill also tracks progress, and the button disappears at zero. Busy sessions and commands added
 after approval stay out of the batch. Choose **Back** to leave Cleanup without approving anything.
 
 **Back** and **Approve and run** stay visible as you scroll or discard items in a long list.
-A spinner beside **Cleanup** appears during cleanup and disappears when the work finishes.
+A spinner takes the broom’s place during cleanup, and the broom returns when the work finishes.
 If Git keeps a worktree with changes, choose **Investigate…** to [review the work](#work-to-review).
 
 If an archived worktree is already gone, Cleanup shows a warning and runs each retry in an empty
@@ -793,8 +818,8 @@ folder and counts. **Show in Finder** lets you look through the files yourself.
 To check projects independently of cleanup, go to **Settings → Preferences → Background refresh
 → Work to review**. Choose **Refresh** for a single check or set an interval of six hours, one day
 or one week. The default is **Only when I press Refresh**. Scheduled checks run while Agenticious
-is in front and catch up when you return. Open **Work to review** in the sidebar when there
-are findings, or **View results** in Preferences. Refresh after saving or publishing your work.
+is in front and catch up when you return. Open **Work to review** in [the footer](#the-footer)
+(the sidebar in 1.13.0 and earlier) when there are findings, or **View results** in Preferences. Refresh after saving or publishing your work.
 
 The check covers the main checkout and registered Git worktrees of favorite projects and projects
 in your queue or History. It skips checkouts used by queued, running or archiving agents.
