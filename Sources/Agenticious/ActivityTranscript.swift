@@ -8,6 +8,8 @@ struct ActivityEntry: Identifiable, Equatable {
     var title: String
     var body: String
     var inReplyTo: String?
+    /// Sent with your message, and shown under it rather than in its text.
+    var attachments = SentAttachments()
     var output = ""
     var directory: String?
     var file: String?
@@ -243,13 +245,17 @@ enum ActivityTranscript {
             positions[entry.id] = entries.count
             entries.append(entry)
         }
-        func userMessage(id: String, content: Any?) -> ActivityEntry? {
+        func userMessage(id: String, content: Any?, imageNumbers: Any? = nil) -> ActivityEntry? {
             guard let openingPrompt else { return nil }
             let body = text(content).trimmingCharacters(in: .whitespacesAndNewlines)
             if entries.isEmpty, body == openingPrompt { return nil }
             guard !body.isEmpty, body != ChunkingPrompt.resume,
                   !providerPrefixes.contains(where: body.hasPrefix) else { return nil }
-            return ActivityEntry(id: id, kind: .userMessage, title: "You", body: bounded(body))
+            let images = (content as? [[String: Any]] ?? []).filter { $0["type"] as? String == "image" }.count
+            let sent = SentAttachments.split(body, imageCount: images, imageNumbers: imageNumbers as? [Int] ?? [])
+            var entry = ActivityEntry(id: id, kind: .userMessage, title: "You", body: bounded(sent.text))
+            entry.attachments = sent.attachments
+            return entry
         }
         func appendTool(id: String, name: String, input: [String: Any], directory: String?) {
             if openingPrompt != nil, positions[id] == nil, let reason = humanQuestion(name: name, input: input) {
@@ -272,7 +278,8 @@ enum ActivityTranscript {
                     continue
                 }
                 if let content = queuedMessage(object) {
-                    if let entry = userMessage(id: object["uuid"] as? String ?? "user-\(index)", content: content) { append(entry) }
+                    if let entry = userMessage(id: object["uuid"] as? String ?? "user-\(index)", content: content,
+                                               imageNumbers: (object["attachment"] as? [String: Any])?["imagePasteIds"]) { append(entry) }
                     continue
                 }
                 // Claude also logs copies of what it sent to the model, such as skill text and "Tool loaded.", with the
@@ -288,10 +295,13 @@ enum ActivityTranscript {
                 }
                 if message["role"] as? String == "user", isFromHuman(object),
                    let entry = userMessage(id: object["uuid"] as? String ?? "user-\(index)",
-                                           content: message["content"]) {
+                                           content: message["content"], imageNumbers: object["imagePasteIds"]) {
                     append(entry)
                 }
                 guard let content = message["content"] as? [[String: Any]] else { continue }
+                if object["isMeta"] as? Bool == true, let parent = object["parentUuid"] as? String, let position = positions[parent] {
+                    entries[position].attachments.locateImages(content.compactMap { ($0["text"] as? String).flatMap(SentAttachments.imageSource) })
+                }
                 for (blockIndex, block) in content.enumerated() {
                     switch block["type"] as? String {
                     case "text" where message["role"] as? String == "assistant":
