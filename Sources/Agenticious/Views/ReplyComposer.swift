@@ -19,10 +19,11 @@ struct ReplyComposer: View {
 
     @State private var attachmentError: String?
 
-    private var canSend: Bool { session.canReplyInline && !session.replyDraft.isEmpty }
+    private var sendLabel: String { session.canReplyInline ? "Send message" : "Add to queue" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            if !session.queue.isEmpty { MessageQueueView(session: session) }
             if let attention = session.presentedStatus.attention {
                 AttentionLabel(reason: attention.reason, symbol: attention.symbol, kind: session.statusKind)
                     .lineLimit(4).padding(.horizontal, 14).padding(.top, 10)
@@ -30,14 +31,14 @@ struct ReplyComposer: View {
             MessageComposer(draft: session.replyDraft, voiceOverLabel: "Reply", placeholder: placeholder,
                             focusOnAppear: session.isComposingFollowUp, isFlat: true, onSubmit: send) {
                 if !session.canReplyInline {
-                    Text("Send when the agent is ready.").scaledFont(.caption).foregroundStyle(.secondary)
+                    Text("Goes out when the agent’s turn ends.").scaledFont(.caption).foregroundStyle(.secondary)
                 }
                 if session.isComposingFollowUp {
                     Button("Cancel") { session.isComposingFollowUp = false }
                         .help("Keep your draft and return to the completed task.")
                 }
                 ContextMeter(usage: session.contextUsage)
-                ComposerSendButton(label: "Send message", isEnabled: canSend, action: send)
+                ComposerSendButton(label: sendLabel, isEnabled: !session.replyDraft.isEmpty, action: send)
                     .keyboardShortcut(.return, modifiers: .command)
             }
             if let attachmentError {
@@ -55,10 +56,18 @@ struct ReplyComposer: View {
     }
 
     private func send() {
-        guard canSend else { return }
+        attachmentError = nil
+        guard !session.replyDraft.isEmpty else {
+            // Return again, with nothing more to say, hurries the first one along.
+            if !session.canReplyInline, let next = session.queue.first { store.sendQueued(next.id, to: session) }
+            return
+        }
+        guard session.canReplyInline else {
+            if let message = session.replyDraft.takeForQueue() { session.queue.append(message) }
+            return
+        }
         do {
             try session.replyDraft.submit { try store.reply($0, images: session.replyDraft.images, to: session) }
-            attachmentError = nil
         } catch {
             attachmentError = "Couldn’t save the attached images. " + error.localizedDescription
         }

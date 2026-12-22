@@ -100,9 +100,10 @@ struct ActivityView: View {
                 .onChange(of: entries) { _, _ in if followLatest { proxy.scrollTo("latest", anchor: .bottom) } }
                 .onChange(of: session.isWorking) { _, _ in if followLatest { proxy.scrollTo("latest", anchor: .bottom) } }
             }
-            if session.canReplyInline || (session.isOngoing && session.isRunning && !session.isMarkedFinished
-                                          && session.pendingQuestion == nil && session.pendingPermissions.isEmpty) {
+            if session.showsReplyBox {
                 ReplyComposer(session: session).id(session.id)
+            } else if !session.queue.isEmpty {
+                MessageQueueView(session: session)
             }
         }
         .background(AgenticiousStyle.ink)
