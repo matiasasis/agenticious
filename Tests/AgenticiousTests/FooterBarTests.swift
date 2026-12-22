@@ -82,6 +82,7 @@ final class FooterBarTests: XCTestCase {
 private struct FooterBench {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     let store: SessionStore
+    private let savedScale = UserDefaults.standard.object(forKey: TextScale.key)
     let findings = [WorkFinding(path: "/tmp/app", branch: "fix-login", changed: 2, untracked: 0, localCommits: 1),
                     WorkFinding(path: "/tmp/site", branch: "main", changed: 0, untracked: 3, localCommits: 0)]
 
@@ -99,9 +100,10 @@ private struct FooterBench {
         store = SessionStore(databaseURL: url, port: 0)
     }
 
-    /// Like the app's: the content runs under a hidden title bar.
+    /// Like the app's: the content runs under a hidden title bar, and the text size comes from the saved setting.
     func window(scale: CGFloat) -> NSWindow {
-        let host = NSHostingView(rootView: MainView().environment(\.accessibilityEnabled, true).environment(\.textScale, scale)
+        UserDefaults.standard.set(Double(scale), forKey: TextScale.key)
+        let host = NSHostingView(rootView: MainView().environment(\.accessibilityEnabled, true)
             .agenticiousEnvironment(store).frame(minWidth: 960, minHeight: 600))
         let window = NSWindow(contentRect: CGRect(x: 100, y: 100, width: 960, height: 600),
                               styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
@@ -148,5 +150,8 @@ private struct FooterBench {
             .write(to: URL(fileURLWithPath: directory).appendingPathComponent("\(name).png"))
     }
 
-    func close() { try? FileManager.default.removeItem(at: folder) }
+    func close() {
+        UserDefaults.standard.set(savedScale, forKey: TextScale.key)
+        try? FileManager.default.removeItem(at: folder)
+    }
 }
