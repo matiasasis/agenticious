@@ -5,11 +5,16 @@ enum AgenticiousStyle {
         usedPercent >= 90 ? .red : usedPercent >= 70 ? .orange : lime
     }
 
-    static let ink = Color(red: 0.055, green: 0.045, blue: 0.09)
-    static let panel = Color(red: 0.10, green: 0.08, blue: 0.15)
-    static let lime = Color(red: 0.72, green: 0.95, blue: 0.38)
-    static let violet = Color(red: 0.76, green: 0.49, blue: 0.96)
-    static let coral = Color(red: 0.98, green: 0.56, blue: 0.50)
+    private static var palette: ThemePalette { ThemeStore.shared.theme.palette }
+    static var ink: Color { palette.ink }
+    static var panel: Color { palette.panel }
+    static var lime: Color { palette.lime }
+    static var violet: Color { palette.violet }
+    static var coral: Color { palette.coral }
+    static var raised: Color { palette.raised }
+    static var sunken: Color { palette.sunken }
+    static var field: Color { palette.field }
+    static var nsText: NSColor { palette.nsText }
 }
 
 struct ControlRoomHero: View {

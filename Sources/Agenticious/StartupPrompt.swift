@@ -48,6 +48,35 @@ enum StartupPrompt: Equatable {
     }
 }
 
+/// A menu in the terminal reads Return as a choice, often "Yes". Claude's are known from its hooks; Codex reports
+/// none of its approvals, so its screen decides. When in doubt this says there is one, and the message stays queued.
+enum TerminalMenu {
+    static func mayBeOpen(in terminal: Terminal, agent: AgentKind) -> Bool {
+        let text = text(of: terminal)
+        if questions.contains(where: text.contains) { return true }
+        let menus = ["would you like to ", "do you want to ", "to confirm", "to submit", "esc to cancel", "enter to select"]
+        if menus.contains(where: text.contains) { return true }
+        // Codex shows this line while it works and takes messages, and a menu covers it.
+        return agent == .codex && !text.contains("to interrupt")
+    }
+
+    /// Only the CLIs' own full questions, for when the message itself is on the screen and could hold looser words.
+    static func isOpen(in terminal: Terminal) -> Bool {
+        let text = text(of: terminal)
+        return questions.contains(where: text.contains)
+    }
+
+    private static let questions = [
+        "would you like to run the following command?", "would you like to make the following edits?",
+        "would you like to grant these permissions?", "would you like to send input to the existing terminal?",
+        "enter to confirm or esc", "do you want to proceed?"
+    ]
+
+    private static func text(of terminal: Terminal) -> String {
+        TerminalScreen.rows(of: terminal).joined(separator: " ").split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
+    }
+}
+
 /// Full-screen dialogs a CLI shows before its first turn. All fragments must show, so its transcript can't match.
 enum CLIScreen: CaseIterable, Equatable {
     case claudeTheme, claudeLogin, claudeAPIKey, codexUpdate, codexSignIn

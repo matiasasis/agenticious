@@ -570,6 +570,7 @@ final class SessionStore: ObservableObject {
         let terminal = AgentTerminalView(frame: NSRect(x: 0, y: 0, width: 900, height: 500))
         // Before the process exists, so the CLI starts on the grid it will keep.
         terminal.setFontSize(NSFont.systemFontSize * TextScale.clamped(UserDefaults.standard.double(forKey: TextScale.key)))
+        terminal.apply(ThemeStore.shared.theme.palette.terminal)
         let bridge = TerminalBridge { [weak self, weak session, weak terminal] exitCode in
             guard let self, let session, let terminal, !session.isArchiving, session.isRunning,
                   session.terminalView === terminal else { return }
@@ -663,11 +664,12 @@ final class SessionStore: ObservableObject {
                         cached = url
                         stamp = current
                         isBaseline = false
-                        if isNew, ended, [.starting, .working].contains(session.status), session.terminalView === terminal {
+                        if isNew, ended, (current.modified ?? .distantPast) > session.lastReplyAt, [.starting, .working].contains(session.status), session.terminalView === terminal {
                             let oldStatus = session.status
                             EventInterpreter.apply("codex-notify", [:], to: session)
                             notifyTransition(from: oldStatus, for: session)
                             updateBadge()
+                            sendQueuedSoon(to: session)
                         }
                     }
                 }
@@ -702,11 +704,12 @@ final class SessionStore: ObservableObject {
             }
             if !result.isUnchanged {
                 session.startupProgress.update(from: result)
-                if let status = Self.status(after: result.entries, turnEnded: isNewActivity && result.turnEnded, from: session.status, agent: session.agent) {
+                if let status = Self.status(after: result.entries, turnEnded: isNewActivity && result.turnEnded && (result.stamp?.modified ?? .distantPast) > session.lastReplyAt, from: session.status, agent: session.agent) {
                     let oldStatus = session.status
                     session.status = status
                     notifyTransition(from: oldStatus, for: session)
                     updateBadge()
+                    if status == .yourTurn { sendQueuedSoon(to: session) }
                 }
             }
             if session.conversationID == nil, let conversation = result.conversationID {
@@ -908,6 +911,8 @@ final class SessionStore: ObservableObject {
         notifyTransition(from: oldStatus, for: session, noticed: event.name == "Notification")
         if EventInterpreter.shouldAutoFinalize(event.name, payload, in: session) {
             runArchive(session)
+        } else if ["Stop", "codex-notify", "Notification"].contains(event.name), PermissionRequest.agentID(in: payload) == nil {
+            sendQueuedSoon(to: session)
         }
         updateBadge()
         return nil
@@ -918,6 +923,8 @@ final class SessionStore: ObservableObject {
     private func notifyTransition(from oldStatus: SessionStatus, for session: AgentSession, noticed: Bool = false) {
         if !session.presentedStatus.needsAttention { quietWaits.remove(session.id) }
         let oldStatus = noticed && quietWaits.remove(session.id) != nil ? .working : oldStatus
+        // The agent is about to carry on with what is queued, so it isn't your turn yet.
+        guard session.queue.isEmpty || !session.canTakeQueuedMessage else { return }
         guard let event = AgentAlert.transition(from: oldStatus, to: session.presentedStatus) else { return }
         notifications.notify(event, sessionID: session.id, message: event.message(task: session.task))
     }
@@ -1070,6 +1077,13 @@ final class SessionStore: ObservableObject {
             updateStartupPrompt(of: session, terminal: terminal, shellWait: nil)
             guard session.canReplyInline else { return false }
         }
+        try type(text, images: images, into: terminal, of: session)
+        return true
+    }
+
+    /// Pastes the message and presses Return. Callers have made sure that no menu is there to take the keys.
+    private func type(_ text: String, images: [PastedImage], into terminal: AgentTerminalView, of session: AgentSession,
+                      duringTurn: Bool = false) throws {
         let message = images.isEmpty ? text : try PastedImage.replyMessage(
             text, images: images, sessionDirectory: AgentLauncher.sessionDirectory(for: session.id))
         if terminal.getTerminal().bracketedPasteMode {
@@ -1078,14 +1092,73 @@ final class SessionStore: ObservableObject {
             terminal.send(txt: message)
         }
         session.status = .working
+        session.lastReplyAt = Date()
         updateBadge()
+        if duringTurn { return pressReturn(in: terminal, of: session) }
         // Submit separately so the CLI recognizes Return after processing the paste.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
             guard session.hasReplyTarget, session.terminalView === terminal,
                   session.status == .working || session.statusOpensReplyBox else { return }
             terminal.send(txt: "\r")
         }
-        return true
+    }
+
+    /// Mid-turn, a menu can open between the paste and Return, which would then answer it. The text waits in the
+    /// CLI's own box until the menu is gone, for up to two minutes.
+    private func pressReturn(in terminal: AgentTerminalView, of session: AgentSession, triesLeft: Int = 240) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + (triesLeft == 240 ? 0.2 : 0.5)) { [weak self, weak session, weak terminal] in
+            guard let self, let session, let terminal, session.isRunning, session.terminalView === terminal else { return }
+            let isClear = session.hasReplyTarget && !session.isAwaitingPermission
+                && !TerminalMenu.isOpen(in: terminal.getTerminal())
+            if isClear {
+                terminal.send(txt: "\r")
+            } else if triesLeft > 1 {
+                pressReturn(in: terminal, of: session, triesLeft: triesLeft - 1)
+            } else {
+                alert = AppMessage("Your message wasn’t sent", "It’s typed in the terminal. Answer the question there, then press Return to send it.")
+            }
+        }
+    }
+
+    // MARK: - Queue
+
+    /// A turn just ended: the first queued message goes next, and the rest wait for the turns after it.
+    /// The CLI gets a moment to come back to its prompt.
+    func sendQueuedSoon(to session: AgentSession) {
+        guard !session.queue.isEmpty else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self, weak session] in
+            guard let self, let session, session.canTakeQueuedMessage, let next = session.queue.first else { return }
+            guard !sendQueued(next.id, to: session) else { return }
+            // The alert held back for this message is due after all.
+            guard let event = AgentAlert.transition(from: .working, to: session.presentedStatus) else { return }
+            notifications.notify(event, sessionID: session.id, message: event.message(task: session.task))
+        }
+    }
+
+    /// Sends one queued message, whatever its place. While the agent works, it reads the message at its next step
+    /// and keeps what it has done. The message stays queued, with the reason, when it can't go.
+    @discardableResult
+    func sendQueued(_ id: UUID, to session: AgentSession) -> Bool {
+        guard let index = session.queue.firstIndex(where: { $0.id == id }), let terminal = session.terminalView else { return false }
+        let duringTurn = session.canSendDuringTurn
+        guard duringTurn || session.canTakeQueuedMessage || session.canReplyInline else {
+            session.queueProblem = "\(session.agent.displayName) can’t take a message right now. It stays in the queue."
+            return false
+        }
+        guard !duringTurn || !TerminalMenu.mayBeOpen(in: terminal.getTerminal(), agent: session.agent) else {
+            session.queueProblem = "\(session.agent.displayName) may be asking something in the terminal. The message goes out when its turn ends."
+            return false
+        }
+        let queued = session.queue[index]
+        do {
+            try type(queued.message, images: queued.images, into: terminal, of: session, duringTurn: duringTurn)
+            session.queue.remove(at: index)
+            session.queueProblem = nil
+            return true
+        } catch {
+            session.queueProblem = "Couldn’t save the attached images. " + error.localizedDescription
+            return false
+        }
     }
 
     /// Claude redraws its status line after every message, so this doubles as the feed for the toolbar's Claude limits.

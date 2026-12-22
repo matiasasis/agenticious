@@ -90,7 +90,7 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
         switch self {
         case .general: "gearshape"
         case .agents: "terminal"
-        case .appearance: "textformat.size"
+        case .appearance: "paintpalette"
         case .notifications: "bell.badge"
         case .refresh: "arrow.triangle.2.circlepath"
         }
@@ -206,6 +206,7 @@ private struct AppearancePreferencesView: View {
     }
 
     var body: some View {
+        PreferencesPanel { ThemePicker() }
         PreferencesPanel {
             PreferencesMenuRow(title: "Text size", picker: Picker("Text size", selection: textSize) {
                 ForEach(TextScale.steps, id: \.self) { step in

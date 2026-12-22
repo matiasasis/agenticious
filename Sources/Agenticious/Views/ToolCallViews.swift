@@ -49,12 +49,12 @@ private struct ToolCard: View {
             }
             .padding(.horizontal, 10).padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(AgenticiousStyle.panel)
+            .background(AgenticiousStyle.raised)
             if showsOutput {
                 ClampedText(text: entry.output, limit: ToolCallLimits.output(entry.state), size: 11.5, name: "output")
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.black.opacity(0.22))
+                    .background(AgenticiousStyle.sunken)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 6))
@@ -126,7 +126,7 @@ private struct ToolLine: View {
             }
         }
         .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 6))
+        .background(AgenticiousStyle.sunken, in: RoundedRectangle(cornerRadius: 6))
         .overlay(RoundedRectangle(cornerRadius: 6)
             .stroke(entry.state == .failed ? AgenticiousStyle.coral.opacity(0.5) : Color.primary.opacity(0.08)))
     }

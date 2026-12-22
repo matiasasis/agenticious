@@ -65,7 +65,7 @@ struct AgenticiousApp: App {
             MenuBarContent()
                 .environmentObject(store.usage)
                 .environmentObject(store.clients)
-                .textScaled()
+                .textScaled().themed()
         } label: {
             HStack(spacing: 4) {
                 Image(nsImage: AgenticiousMenuIcon.image)
@@ -94,7 +94,7 @@ extension View {
             .environmentObject(store.summon)
             .environmentObject(store.updates)
             .environmentObject(store.updater)
-            .textScaled()
+            .textScaled().themed()
     }
 }
 
