@@ -11,7 +11,7 @@ struct SessionDetailView: View {
 
     var body: some View {
         GeometryReader { bounds in
-            detail(headerLimit: session.canReplyInline || session.isOngoing ? bounds.size.height / 2 : .infinity)
+            detail(headerLimit: session.showsReplyBox ? bounds.size.height / 2 : .infinity)
         }
     }
 

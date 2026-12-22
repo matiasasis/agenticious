@@ -75,11 +75,17 @@ final class ReplyComposerTests: XCTestCase {
         session.status = .working
         editor.keyDown(with: try returnKey())
         XCTAssertTrue((try? Data(contentsOf: output))?.isEmpty ?? true)
-        XCTAssertFalse(session.replyDraft.isEmpty)
+        XCTAssertTrue(session.replyDraft.isEmpty)
+        let queued = try XCTUnwrap(session.queue.first, "what is sent while the agent works waits in the queue")
+        session.queue = []
+        session.replyDraft.restore(queued)
+        view.layoutSubtreeIfNeeded()
         session.status = .needsYou("Approve in Terminal")
         session.isAwaitingPermission = true
         editor.keyDown(with: try returnKey())
         XCTAssertTrue((try? Data(contentsOf: output))?.isEmpty ?? true)
+        session.replyDraft.restore(try XCTUnwrap(session.queue.popLast()))
+        view.layoutSubtreeIfNeeded()
         session.isAwaitingPermission = false
         session.status = .yourTurn
         editor.keyDown(with: try returnKey())
@@ -122,8 +128,10 @@ final class ReplyComposerTests: XCTestCase {
         let scroll = try XCTUnwrap(editor.enclosingScrollView)
         XCTAssertEqual(scroll.frame.height, 160)
         XCTAssertGreaterThan(editor.frame.height, scroll.frame.height)
+        let draft = editor.string
         editor.keyDown(with: try returnKey())
-        XCTAssertEqual(chat.replyDraft.text, editor.string)
+        XCTAssertTrue(chat.replyDraft.isEmpty)
+        XCTAssertEqual(chat.queue.map(\.text), [draft])
     }
 
     @MainActor
