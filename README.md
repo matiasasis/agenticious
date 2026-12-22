@@ -30,16 +30,16 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 4. Open the agent’s card. Follow a task in **Activity** or an ongoing session in **Conversation**.
    When the agent is ready, [send a reply](#replies-and-attachments) or open **Terminal** to answer a startup prompt.
 
-## What's new in 1.11.0
+## What's new in 1.12.0
 
-- **Find unfinished work.** Use [Work to review](#work-to-review) in Background refresh to check idle Git
-  worktrees for changed files and local commits. Checks are manual by default. If cleanup leaves a
-  worktree behind, choose **Investigate…** to inspect it or ask an agent what to keep.
-- **Follow cleanup as it runs.** A spinner shows when cleanup is active. **Back** and
-  **Approve and run** stay visible as you scroll. Review every command before approving across workspaces.
-- **Resolve stuck retries.** [Cleanup](#cleanup-tasks) identifies stopped Docker containers and
-  checks whether certain older worktree cleanup commands have already finished.
-- **Preview pasted images.** Screenshots in Task input and replies now line up with the message text.
+- **See your follow-ups in Activity.** After you choose **Continue** on a **Done** task, the message
+  you send appears under **You** in [Activity](#activity-and-terminal), alongside the agent’s replies.
+- **Shorter step cards.** Task step cards take less room, so more of Activity stays in view.
+  Click a card to read its full title and note.
+- **Context compacted divider.** When Claude or Codex summarizes a long conversation, Activity marks
+  the spot with a divider instead of showing the summary as a message from you. Click it to read Claude’s summary.
+- **Send answer stays in view.** On a long question card, the options scroll inside the card while
+  **Send answer** stays at the bottom. The card grows with your window and Text size.
 
 See [all releases](https://github.com/matiasasis/agenticious/releases) for downloads, checksums and earlier changes.
 
@@ -68,10 +68,10 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
   Activity. Review the details there or answer in the terminal. Codex approvals stay in the terminal.
 - **Follow up on a Done task** with **Continue**. The reply box opens in Activity.
   **Send** gives the agent your next message. **Cancel** keeps your draft and leaves the task complete.
-  **Unreleased** — [Activity](#activity-and-terminal) also shows the messages you send.
+  [Activity](#activity-and-terminal) also shows the messages you send.
   To archive the task, choose **Mark as finished** on the right of its sidebar card.
 - **Context compacted** marks where a long conversation was summarized. Click it to read Claude’s summary.
-  **Unreleased** — see [Activity and terminal](#activity-and-terminal).
+  See [Activity and terminal](#activity-and-terminal).
 - **[Replies and attachments](#replies-and-attachments)** let you send screenshots, attach files and check context usage.
 - **[Cleanup tasks](#cleanup-tasks)** let you review commands when you finish a task or approve them together in the sidebar.
 - **[Work to review](#work-to-review)** finds changes in idle Git worktrees. Ask an agent what’s worth keeping after cleanup or run an optional project check.
@@ -579,13 +579,12 @@ reveals the agent’s actions. Use **Follow latest** to keep new entries in view
 can be expanded, errors open automatically and command blocks include copy controls and working folders.
 Web and email links open in their usual apps. File links reveal the selected file in Finder.
 
-**Unreleased** — After you choose **Continue** on a **Done** task, your follow-up appears under
-**You** in Activity once Claude or Codex records it. In 1.11.0, open **Terminal** to see what you sent.
+After you choose **Continue** on a **Done** task, your follow-up appears under
+**You** in Activity once Claude or Codex records it.
 
-**Unreleased** — When a long conversation fills the agent’s memory, Claude or Codex summarizes the earlier
+When a long conversation fills the agent’s memory, Claude or Codex summarizes the earlier
 part and carries on from that summary. Activity marks the spot with a **Context compacted** divider.
 Click it to read Claude’s summary. Codex doesn’t save a readable copy, so its divider has nothing to open.
-In 1.11.0, Claude’s summary appears as a message under **You**, though you didn’t send it.
 
 Questions appear in large text above the reply box. In ongoing sessions, **Conversation**
 shows the question from the agent’s log above your answer even when tool calls are hidden.
@@ -599,11 +598,10 @@ or **Send answers** to respond through the held `PreToolUse` hook. **Answer in t
 Claude’s own menu. A question falls back to the terminal after a day. Claude’s
 [permission requests](#permission-requests) have their own cards.
 
-**Unreleased** — **Send answer** stays at the bottom of the question card. When the options need more
+**Send answer** stays at the bottom of the question card. When the options need more
 room than the pane can spare, they scroll inside the card, and **↓ More below** shows while some are
 out of view. The card grows with your window and Text size and leaves room for the conversation
-below it. In 1.11.0, a long question could hide **Send answer** below the cut: scroll inside the
-card or pick an option and press ⌘Return.
+below it.
 
 Activity reads the session's local Claude or Codex JSONL log every two seconds while visible. Claude sessions are matched by conversation ID. Codex uses its reported conversation ID or a unique marker added to new Agenticious prompts, never just the workspace folder. Older Codex sessions without a known ID may need to finish a turn before activity becomes available. Private reasoning records are not displayed. Provider log formats may change; when a log is unavailable, use the terminal.
 
@@ -791,7 +789,18 @@ plugin links on the [download page](https://matiasasis.github.io/agenticious/) a
 ## Earlier releases
 
 <details>
-<summary>Highlights from 1.1.0 through 1.10.0</summary>
+<summary>Highlights from 1.1.0 through 1.11.0</summary>
+
+### What's new in 1.11.0
+
+- **Find unfinished work.** Use [Work to review](#work-to-review) in Background refresh to check idle Git
+  worktrees for changed files and local commits. Checks are manual by default. If cleanup leaves a
+  worktree behind, choose **Investigate…** to inspect it or ask an agent what to keep.
+- **Follow cleanup as it runs.** A spinner shows when cleanup is active. **Back** and
+  **Approve and run** stay visible as you scroll. Review every command before approving across workspaces.
+- **Resolve stuck retries.** [Cleanup](#cleanup-tasks) identifies stopped Docker containers and
+  checks whether certain older worktree cleanup commands have already finished.
+- **Preview pasted images.** Screenshots in Task input and replies now line up with the message text.
 
 ### What's new in 1.10.0
 
