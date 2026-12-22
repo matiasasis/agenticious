@@ -30,16 +30,12 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 4. Open the agent’s card. Follow a task in **Activity** or an ongoing session in **Conversation**.
    When the agent is ready, [send a reply](#replies-and-attachments) or open **Terminal** to answer a startup prompt.
 
-## What's new in 1.12.0
+## What's new in 1.12.1
 
-- **See your follow-ups in Activity.** After you choose **Continue** on a **Done** task, the message
-  you send appears under **You** in [Activity](#activity-and-terminal), alongside the agent’s replies.
-- **Shorter step cards.** Task step cards take less room, so more of Activity stays in view.
-  Click a card to read its full title and note.
-- **Context compacted divider.** When Claude or Codex summarizes a long conversation, Activity marks
-  the spot with a divider instead of showing the summary as a message from you. Click it to read Claude’s summary.
-- **Send answer stays in view.** On a long question card, the options scroll inside the card while
-  **Send answer** stays at the bottom. The card grows with your window and Text size.
+- **Only your messages appear under You.** Skill instructions and other text the agent loads for itself
+  no longer look like messages from you in [Activity or Conversation](#activity-and-terminal).
+- **Messages sent while Claude is working** now appear as you typed them.
+- **Images in Codex messages** no longer add tags or the starting prompt to your text.
 
 See [all releases](https://github.com/matiasasis/agenticious/releases) for downloads, checksums and earlier changes.
 
@@ -69,7 +65,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 - **Follow up on a Done task** with **Continue**. The reply box opens in Activity.
   **Send** gives the agent your next message. **Cancel** keeps your draft and leaves the task complete.
   [Activity](#activity-and-terminal) also shows the messages you send.
-  **Unreleased** — only messages you wrote appear under **You**.
+  Only messages you wrote appear under **You**.
   To archive the task, choose **Mark as finished** on the right of its sidebar card.
 - **Context compacted** marks where a long conversation was summarized. Click it to read Claude’s summary.
   See [Activity and terminal](#activity-and-terminal).
@@ -583,9 +579,8 @@ Web and email links open in their usual apps. File links reveal the selected fil
 After you choose **Continue** on a **Done** task, your follow-up appears under
 **You** in Activity once Claude or Codex records it.
 
-**Unreleased** — Only messages you wrote appear under **You**, including ones you send while Claude is
+Only messages you wrote appear under **You**, including ones you send while Claude is
 working. Text the agent loads for itself, such as a skill’s instructions, stays hidden.
-In 1.12.0, that text can appear under **You**, though you didn’t send it.
 
 When a long conversation fills the agent’s memory, Claude or Codex summarizes the earlier
 part and carries on from that summary. Activity marks the spot with a **Context compacted** divider.
@@ -794,7 +789,18 @@ plugin links on the [download page](https://matiasasis.github.io/agenticious/) a
 ## Earlier releases
 
 <details>
-<summary>Highlights from 1.1.0 through 1.11.0</summary>
+<summary>Highlights from 1.1.0 through 1.12.0</summary>
+
+### What's new in 1.12.0
+
+- **See your follow-ups in Activity.** After you choose **Continue** on a **Done** task, the message
+  you send appears under **You** in [Activity](#activity-and-terminal), alongside the agent’s replies.
+- **Shorter step cards.** Task step cards take less room, so more of Activity stays in view.
+  Click a card to read its full title and note.
+- **Context compacted divider.** When Claude or Codex summarizes a long conversation, Activity marks
+  the spot with a divider instead of showing the summary as a message from you. Click it to read Claude’s summary.
+- **Send answer stays in view.** On a long question card, the options scroll inside the card while
+  **Send answer** stays at the bottom. The card grows with your window and Text size.
 
 ### What's new in 1.11.0
 
