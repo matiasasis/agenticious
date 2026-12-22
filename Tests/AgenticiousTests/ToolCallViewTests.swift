@@ -121,6 +121,66 @@ final class ToolCallViewTests: XCTestCase {
     }
 
     @MainActor
+    func testYourMessagesSitOnTheRightAsWideAsTheirText() throws {
+        func bubble(_ text: String) throws -> CGRect {
+            let entry = ActivityEntry(id: "u", kind: .userMessage, title: "You", body: text)
+            let host = host(ActivityCard(entry: entry, agent: .claude), width: 700)
+            XCTAssertNil(button("Show full message", in: host), text)
+            let group = try XCTUnwrap(elements(host).first { ($0.accessibilityLabel?() as String?) == entry.displayTitle })
+            let frame = try XCTUnwrap(group.accessibilityFrame?())
+            return try XCTUnwrap(host.window).convertFromScreen(frame)
+        }
+        let short = try bubble("ok, lets do it")
+        XCTAssertEqual(short.maxX, 700, accuracy: 1)
+        XCTAssertLessThan(short.width, 180)
+        for count in stride(from: 12, through: 40, by: 4) {
+            let long = try bubble(String(repeating: "some words ", count: count))
+            XCTAssertEqual(long.maxX, 700, accuracy: 1)
+            XCTAssertLessThanOrEqual(long.width, 620)
+        }
+    }
+
+    @MainActor
+    func testAConversationHidesToolCallsUntilAskedFor() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("projects/x"), withIntermediateDirectories: true)
+        setenv("CLAUDE_CONFIG_DIR", folder.path, 1)
+        let name = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer {
+            unsetenv("CLAUDE_CONFIG_DIR")
+            defaults.removePersistentDomain(forName: name)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let blocks: [[String: Any]] = [["type": "text", "text": "All done."],
+                                       ["type": "tool_use", "id": "t", "name": "Read", "input": ["file_path": "/tmp/notes.md"]]]
+        let log = blocks.enumerated().map { index, block in
+            line(["type": "assistant", "uuid": "m\(index)", "message": ["id": "m\(index)", "role": "assistant", "content": [block]]])
+        }
+        try log.joined(separator: "\n").write(to: folder.appendingPathComponent("projects/x/chat.jsonl"), atomically: true, encoding: .utf8)
+        let session = AgentSession(task: "Hi", agent: .claude, project: .none, directory: URL(fileURLWithPath: "/tmp"),
+                                   taskType: TaskType(template: TaskTemplate(name: "Chat", sessionMode: .ongoing), input: "Hi"))
+        session.conversationID = "chat"
+        let store = SessionStore(databaseURL: folder.appendingPathComponent("test.sqlite"), port: 0)
+        let view = host(ActivityView(session: session, openTerminal: {}).frame(height: 600).defaultAppStorage(defaults)
+            .environmentObject(store).environmentObject(store.updates), width: 700)
+        func views(_ root: NSView) -> [NSView] { [root] + root.subviews.flatMap(views) }
+        func hasReply() -> Bool { views(view).contains { ($0 as? NSTextView)?.string == "All done." } }
+        // Rows in a lazy stack aren't in the accessibility tree here, so the conversation's height tells them apart.
+        func height() throws -> CGFloat { try XCTUnwrap(views(view).lazy.compactMap { ($0 as? NSScrollView)?.documentView }.first).frame.height }
+        for _ in 0..<60 where !hasReply() { try await Task.sleep(for: .milliseconds(50)); settle(view) }
+        XCTAssertTrue(hasReply())
+        settle(view)
+        let messagesOnly = try height()
+        defaults.set(true, forKey: "showToolCalls")
+        for _ in 0..<20 where try height() == messagesOnly { try await Task.sleep(for: .milliseconds(50)); settle(view) }
+        XCTAssertGreaterThan(try height(), messagesOnly + 20)
+        defaults.removeObject(forKey: "showToolCalls")
+        for _ in 0..<20 where try height() != messagesOnly { try await Task.sleep(for: .milliseconds(50)); settle(view) }
+        XCTAssertEqual(try height(), messagesOnly)
+    }
+
+    @MainActor
     func testConversationSnapshot() throws {
         guard let path = ProcessInfo.processInfo.environment["REPLY_SNAPSHOT_DIR"] else { return }
         var entries = [

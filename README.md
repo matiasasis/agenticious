@@ -38,6 +38,9 @@ These changes are in the source code and will be in the next download.
   on every screen, which leaves more room for agents in the sidebar. Rest the pointer on an icon to see its name and what’s waiting.
 - **A broom for Cleanup.** It is always in the footer: orange with a number when commands need review, dimmed when there are none.
   In 1.13.0 and earlier, all three are buttons at the bottom of the sidebar.
+- **Your messages are back on the right**, in a bubble as wide as what you typed. The agent’s replies stay on the left. See [Activity](#activity-and-terminal).
+- **Conversation shows only messages at first.** Turn on **Show tool calls** to see the commands and other actions too. If you already
+  changed that setting, the app keeps your choice.
 
 ## What's new in 1.13.0
 
@@ -651,13 +654,15 @@ shows or hides the agent’s actions. Use **Follow latest** to keep new entries 
 Web and email links open in their usual apps. File links reveal the selected file in Finder.
 
 - Replies are plain text, with a copy button under the last one of each turn. Your messages sit in a dark box.
+  **Unreleased:** your messages sit in a bubble on the right.
 - Images you attached to a reply appear as thumbnails under your text. Click one to open it. Attached files appear by name;
   click one to show it in Finder. An image whose saved copy is gone, such as after archiving, shows as **Image**.
   The agent still receives the paths, which you can see in **Terminal** or the provider's log.
 - Each thing the agent does takes one line. Click it for the details, such as the command it ran or the lines it changed.
   A failure opens by itself. Long text starts with its first lines and a **Show full…** button.
 - For software work, choose the **Code** [conversation style](#conversation-style) to see commands and file changes without clicking.
-- **Show tool calls** is on until you turn it off, and the app remembers your choice.
+- **Show tool calls** is on until you turn it off, and the app remembers your choice. **Unreleased:** it’s off until you turn it on.
+  **Activity** always shows what the agent does.
 - The reply box fills the bottom edge. Its placeholder has the shortcut for a new line.
 
 After you choose **Continue** on a **Done** task, your follow-up appears under
@@ -850,7 +855,8 @@ to work together over multiple turns. The three ongoing starters have different 
   unless requested. These are instructions to the agent. Project and provider rules can still apply.
 
 For a git project, check **Own worktree** for an isolated copy or turn it off to work in the current checkout.
-Choose **Start session**. In **Conversation**, use **Show tool calls** to show or hide what the agent did (on by default). A step plan
+Choose **Start session**. In **Conversation**, use **Show tool calls** to show or hide what the agent did
+(on by default in 1.13.0, off by default in the next version). A step plan
 is optional. When the agent replies, the session stays open for your next message, even if all steps are done.
 **End session** stops the agent, saves the conversation in History and runs cleanup. Worktrees with uncommitted
 changes are preserved.

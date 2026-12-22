@@ -9,27 +9,36 @@ struct SentAttachmentsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !attachments.images.isEmpty {
-                ScrollView(.horizontal) {
-                    HStack(spacing: 8) {
-                        ForEach(Array(attachments.images.enumerated()), id: \.offset) { _, url in SentImage(url: url) }
-                    }.padding(1)
-                }.scrollIndicators(.hidden)
+                AttachmentRow {
+                    ForEach(Array(attachments.images.enumerated()), id: \.offset) { _, url in SentImage(url: url) }
+                }
             }
             if !attachments.files.isEmpty {
-                ScrollView(.horizontal) {
-                    HStack(spacing: 8) {
-                        ForEach(Array(attachments.files.enumerated()), id: \.offset) { _, file in
-                            Button { SafeLink.reveal(file.path) } label: {
-                                Label(file.lastPathComponent, systemImage: "doc")
-                                    .lineLimit(1).truncationMode(.middle).frame(maxWidth: 240)
-                                    .attachmentPill()
-                            }
-                            .buttonStyle(.plain).linkCursor()
-                            .help("Show in Finder: \(file.path)")
+                AttachmentRow {
+                    ForEach(Array(attachments.files.enumerated()), id: \.offset) { _, file in
+                        Button { SafeLink.reveal(file.path) } label: {
+                            Label(file.lastPathComponent, systemImage: "doc")
+                                .lineLimit(1).truncationMode(.middle).frame(maxWidth: 240)
+                                .attachmentPill()
                         }
+                        .buttonStyle(.plain).linkCursor()
+                        .help("Show in Finder: \(file.path)")
                     }
-                }.scrollIndicators(.hidden)
+                }
             }
+        }
+    }
+}
+
+/// As wide as what's in it, and scrolls only when that doesn't fit. A scroll view alone would stretch the bubble.
+private struct AttachmentRow<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        let row = HStack(spacing: 8) { content }.padding(1).fixedSize(horizontal: true, vertical: false)
+        ViewThatFits(in: .horizontal) {
+            row
+            ScrollView(.horizontal) { row }.scrollIndicators(.hidden)
         }
     }
 }

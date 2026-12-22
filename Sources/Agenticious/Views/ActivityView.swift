@@ -8,7 +8,7 @@ struct ActivityView: View {
     @State private var notice: String?
     @State private var loadedSession: UUID?
     @State private var followLatest = true
-    @AppStorage("showToolCalls") private var showTools = true
+    @AppStorage("showToolCalls") private var showTools = false
     @Environment(\.textScale) private var textScale
 
     private var emptyState: some View {
@@ -153,6 +153,7 @@ struct ActivityCard: View {
     /// The agent's last words before it was your turn, which get a copy button.
     var endsTurn = false
     @AppStorage(ConversationStyle.key) private var style = ConversationStyle.simple
+    @Environment(\.textScale) private var textScale
 
     var body: some View {
         switch entry.kind {
@@ -166,20 +167,20 @@ struct ActivityCard: View {
                     AttentionLabel(reason: question, symbol: "hand.raised.fill", kind: .needsYou)
                         .textSelection(.enabled)
                 }
-                // Shown as typed, a little wider than the replies around it.
-                VStack(alignment: .leading, spacing: 10) {
-                    if !entry.body.isEmpty || entry.attachments.isEmpty {
-                        ClampedText(text: entry.body, limit: ToolCallLimits.message, size: style == .code ? 12.5 : 13,
-                                    isMonospaced: style == .code, name: "message")
+                // Your side of the conversation is the right one, in a bubble as wide as what you typed.
+                TrailingBubbleLayout(maxWidth: 620 * textScale, leadingInset: 80) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        if !entry.body.isEmpty || entry.attachments.isEmpty {
+                            ClampedText(text: entry.body, limit: ToolCallLimits.message, size: style == .code ? 12.5 : 13,
+                                        isMonospaced: style == .code, fillsWidth: false, name: "message")
+                        }
+                        if !entry.attachments.isEmpty { SentAttachmentsView(attachments: entry.attachments) }
                     }
-                    if !entry.attachments.isEmpty { SentAttachmentsView(attachments: entry.attachments) }
+                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .background(AgenticiousStyle.violet.opacity(0.2), in: RoundedRectangle(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(AgenticiousStyle.violet.opacity(0.55)))
+                    .accessibilityElement(children: .contain).accessibilityLabel(entry.displayTitle)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 12).padding(.vertical, 12)
-                .background(AgenticiousStyle.field, in: RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.08)))
-                .padding(.horizontal, -12)
-                .accessibilityElement(children: .contain).accessibilityLabel(entry.displayTitle)
             }
             .padding(.vertical, 4)
         case .message:
@@ -222,6 +223,27 @@ extension ActivityView {
     /// read again, and finding one walks a folder: both wait longer.
     static func pause(hasLog: Bool, lastRead: Duration) -> Duration {
         hasLog ? min(max(.milliseconds(400), lastRead * 4), .seconds(2)) : .seconds(2)
+    }
+}
+
+/// Pins a bubble to the trailing edge, only as wide as its content and at most `maxWidth`.
+struct TrailingBubbleLayout: Layout {
+    let maxWidth: CGFloat
+    let leadingInset: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let bubble = bubbleSize(subviews, width: proposal.width)
+        return CGSize(width: proposal.width ?? bubble.width + leadingInset, height: bubble.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let bubble = bubbleSize(subviews, width: bounds.width)
+        subviews.first?.place(at: CGPoint(x: bounds.maxX, y: bounds.minY), anchor: .topTrailing, proposal: ProposedViewSize(bubble))
+    }
+
+    private func bubbleSize(_ subviews: Subviews, width: CGFloat?) -> CGSize {
+        let available = width.map { min($0 - leadingInset, maxWidth) } ?? maxWidth
+        return subviews.first?.sizeThatFits(ProposedViewSize(width: max(available, 0), height: nil)) ?? .zero
     }
 }
 
