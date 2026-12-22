@@ -8,7 +8,7 @@ struct ActivityView: View {
     @State private var notice: String?
     @State private var loadedSession: UUID?
     @State private var followLatest = true
-    @State private var showTools = false
+    @AppStorage("showToolCalls") private var showTools = true
     @Environment(\.textScale) private var textScale
 
     private var emptyState: some View {
@@ -32,7 +32,8 @@ struct ActivityView: View {
                 if session.isOngoing { Toggle("Show tool calls", isOn: $showTools).toggleStyle(.checkbox).scaledFont(.caption) }
                 Toggle("Follow latest", isOn: $followLatest).toggleStyle(.checkbox).scaledFont(.caption)
                 Button("Respond in terminal", action: openTerminal).buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
-            }.padding(12)
+            }.padding(.horizontal, 12).padding(.vertical, 8)
+            Divider()
             if StartupProblemCard.shows(for: session) {
                 HugUpTo(limit: 460) {
                     ScrollView {
@@ -61,21 +62,26 @@ struct ActivityView: View {
             }
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 16) {
+                    LazyVStack(alignment: .leading, spacing: 14) {
                         if let notice { Text(notice).scaledFont(.caption).foregroundStyle(.secondary) }
                         if session.isOngoing {
                             ActivityCard(entry: ActivityEntry(id: "opening-question", kind: .userMessage, title: "Your message",
                                                              body: session.displayedTaskType.details(for: session.task)),
                                          agent: session.agent)
                         }
+                        let turnEnds = Self.turnEnds(visibleEntries, isWorking: session.isWorking)
                         let lastRefusal = visibleEntries.last(where: \.modelUnavailable)?.id
                         ForEach(visibleEntries) { entry in
-                            ActivityCard(entry: entry, agent: session.agent, isRunning: session.isRunning)
+                            ActivityCard(entry: entry, agent: session.agent, isRunning: session.isRunning,
+                                         endsTurn: turnEnds.contains(entry.id))
                             if entry.id == lastRefusal { ModelUnavailableNote(agent: session.agent) }
                         }
                         if session.isWorking && loadedSession == session.id { ReplyingIndicator(agent: session.agent) }
                         Color.clear.frame(height: 1).id("latest")
-                    }.padding(20)
+                    }
+                    .padding(20)
+                    // Lines stay a comfortable length in a wide window.
+                    .frame(maxWidth: 920 * textScale).frame(maxWidth: .infinity)
                 }
                 .overlay {
                     if loadedSession != session.id {
@@ -109,6 +115,7 @@ struct ActivityView: View {
             var stamp: TranscriptStamp?
             var previousID = session.conversationID
             while !Task.isCancelled {
+                let started = ContinuousClock.now
                 let agent = session.agent
                 let id = session.id
                 let conversation = session.conversationID
@@ -132,7 +139,7 @@ struct ActivityView: View {
                     previousID = conversation
                 }
                 if session.isMarkedFinished { return }
-                do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                do { try await Task.sleep(for: Self.pause(hasLog: cached != nil, lastRead: .now - started)) } catch { return }
             }
         }
     }
@@ -142,120 +149,70 @@ struct ActivityCard: View {
     let entry: ActivityEntry
     let agent: AgentKind
     var isRunning = false
-    @State private var expanded = false
-    @State private var expandedInput = false
-
-    private var color: Color {
-        switch entry.state {
-        case .failed: .orange
-        case .running: isRunning ? AgenticiousStyle.lime : .secondary
-        case .completed: AgenticiousStyle.lime
-        case .unknown: AgenticiousStyle.violet
-        }
-    }
-
-    private var stateLabel: String {
-        switch entry.state {
-        case .failed: "Failed"
-        case .running: isRunning ? "Awaiting result" : "No result recorded"
-        case .completed: "Completed"
-        case .unknown: "Output received"
-        }
-    }
-
-    @ViewBuilder private var icon: some View {
-        switch entry.kind {
-        case .tool: Image(systemName: "terminal")
-        case .userMessage: Image(systemName: "person.crop.circle.fill")
-        case .message: ProviderIcon(agent: agent, size: 14)
-        case .error: Image(systemName: "exclamationmark.triangle.fill")
-        case .compaction: Image(systemName: "rectangle.compress.vertical")
-        }
-    }
-
-    private var accent: Color {
-        switch entry.kind {
-        case .message: AgenticiousStyle.lime
-        case .error: AgenticiousStyle.coral
-        case .tool, .userMessage, .compaction: AgenticiousStyle.violet
-        }
-    }
-
-    private var fill: Color { entry.kind == .userMessage ? AgenticiousStyle.violet.opacity(0.2) : AgenticiousStyle.panel }
-
-    private var border: Color {
-        if entry.state == .failed { return .orange.opacity(0.5) }
-        switch entry.kind {
-        case .tool, .compaction: return AgenticiousStyle.violet.opacity(0.2)
-        case .userMessage: return AgenticiousStyle.violet.opacity(0.55)
-        case .message: return AgenticiousStyle.lime.opacity(0.3)
-        case .error: return AgenticiousStyle.coral.opacity(0.5)
-        }
-    }
+    /// The agent's last words before it was your turn, which get a copy button.
+    var endsTurn = false
 
     var body: some View {
-        if entry.kind == .compaction {
+        switch entry.kind {
+        case .compaction:
             CompactionDivider(entry: entry, agent: agent)
-        } else if entry.kind == .userMessage {
+        case .tool:
+            ToolCallView(entry: entry, isRunning: isRunning)
+        case .userMessage:
             VStack(alignment: .leading, spacing: 8) {
                 if let question = entry.inReplyTo {
                     AttentionLabel(reason: question, symbol: "hand.raised.fill", kind: .needsYou)
                         .textSelection(.enabled)
                 }
-                TrailingBubbleLayout(maxWidth: 620, leadingInset: 80) { card }
+                // Shown as typed, a little wider than the replies around it.
+                ClampedText(text: entry.body, limit: ToolCallLimits.message, size: 12.5, name: "message")
+                    .padding(.horizontal, 12).padding(.vertical, 12)
+                    .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 6))
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.08)))
+                    .padding(.horizontal, -12)
+                    .accessibilityElement(children: .contain).accessibilityLabel(entry.displayTitle)
             }
-        } else {
-            card
+            .padding(.vertical, 4)
+        case .message:
+            VStack(alignment: .leading, spacing: 8) {
+                ActivityMarkdown(text: entry.body)
+                if endsTurn { CopyButton(text: entry.body, label: "Copy reply").frame(maxWidth: .infinity, alignment: .trailing) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .contain).accessibilityLabel(entry.displayTitle)
+        case .error:
+            VStack(alignment: .leading, spacing: 8) {
+                Label(entry.displayTitle, systemImage: "exclamationmark.triangle.fill")
+                    .scaledFont(.callout.weight(.semibold)).foregroundStyle(AgenticiousStyle.coral)
+                ActivityMarkdown(text: entry.body)
+            }
+            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            .background(AgenticiousStyle.coral.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(AgenticiousStyle.coral.opacity(0.5)))
         }
     }
+}
 
-    private var card: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                icon.foregroundStyle(accent)
-                Text(entry.displayTitle).scaledFont(.callout.weight(.semibold)).foregroundStyle([.message, .error].contains(entry.kind) ? accent : .primary)
-                if entry.kind == .tool {
-                    Spacer()
-                    Text(stateLabel).scaledFont(.caption.weight(.semibold)).foregroundStyle(color)
-                }
-            }
-            if let directory = entry.directory {
-                Label(directory, systemImage: "folder").scaledFont(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
-            }
-            if entry.kind != .tool {
-                ActivityMarkdown(text: entry.body)
-            } else {
-                HStack(alignment: .top) {
-                    Text(entry.body).scaledFont(.system(size: 12, design: .monospaced)).foregroundStyle(AgenticiousStyle.lime)
-                        .textSelection(.enabled).lineLimit(expandedInput ? nil : 10).frame(maxWidth: .infinity, alignment: .leading)
-                    Button("Copy command or input", systemImage: "doc.on.doc") {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(entry.body, forType: .string)
-                    }.labelStyle(.iconOnly).buttonStyle(.plain).help("Copy command or input")
-                }.padding(12).background(AgenticiousStyle.ink, in: RoundedRectangle(cornerRadius: 10))
-                if entry.body.count > 500 || entry.body.components(separatedBy: .newlines).count > 10 {
-                    Button(expandedInput ? "Collapse input" : "Show full input") { expandedInput.toggle() }
-                        .scaledFont(.caption).buttonStyle(.plain).foregroundStyle(AgenticiousStyle.violet)
-                }
-                if let file = entry.file, file.hasPrefix("/") {
-                    Button { SafeLink.reveal(file) } label: { Label(file, systemImage: "doc.text") }
-                        .buttonStyle(.plain).help("Show in Finder")
-                        .scaledFont(.caption).foregroundStyle(AgenticiousStyle.violet).linkCursor()
-                }
-                if !entry.output.isEmpty {
-                    DisclosureGroup(isExpanded: $expanded) {
-                        Text(entry.output).scaledFont(.system(size: 11, design: .monospaced)).textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
-                    } label: { Text("Output · \(entry.output.components(separatedBy: .newlines).count) lines").scaledFont(.caption) }
-                    .tint(AgenticiousStyle.violet)
-                }
+extension ActivityView {
+    /// The agent's last message of each turn: the one before yours, and the latest once it stops working.
+    static func turnEnds(_ entries: [ActivityEntry], isWorking: Bool) -> Set<String> {
+        var ends: Set<String> = []
+        var last: String?
+        for entry in entries {
+            if entry.kind == .message { last = entry.id }
+            if entry.kind == .userMessage, let id = last {
+                ends.insert(id)
+                last = nil
             }
         }
-        .padding(16).frame(maxWidth: entry.kind == .userMessage ? nil : .infinity, alignment: .leading)
-        .background(fill, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(border))
-        .onAppear { expanded = entry.state == .failed }
-        .onChange(of: entry.state) { _, state in if state == .failed { expanded = true } }
+        if !isWorking, let last { ends.insert(last) }
+        return ends
+    }
+
+    /// Checking an unchanged log is one look at its size and date, so it happens often. A long log takes a while to
+    /// read again, and finding one walks a folder: both wait longer.
+    static func pause(hasLog: Bool, lastRead: Duration) -> Duration {
+        hasLog ? min(max(.milliseconds(400), lastRead * 4), .seconds(2)) : .seconds(2)
     }
 }
 
@@ -289,8 +246,8 @@ private struct CompactionDivider: View {
                     ActivityMarkdown(text: entry.body)
                 }
                 .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(AgenticiousStyle.violet.opacity(0.2)))
+                .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(AgenticiousStyle.violet.opacity(0.2)))
             }
         }
     }
@@ -323,32 +280,8 @@ private struct ReplyingIndicator: View {
             ProgressView().controlSize(.small)
             Text("Thinking…").scaledFont(.callout.italic()).foregroundStyle(.secondary)
         }
-        .padding(.horizontal, 16).padding(.vertical, 12)
-        .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(AgenticiousStyle.lime.opacity(0.3)))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(agent.displayName) is working")
-    }
-}
-
-/// Pins a bubble to the trailing edge, only as wide as its content and at most `maxWidth`.
-private struct TrailingBubbleLayout: Layout {
-    let maxWidth: CGFloat
-    let leadingInset: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let bubble = bubbleSize(subviews, width: proposal.width)
-        return CGSize(width: proposal.width ?? bubble.width + leadingInset, height: bubble.height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let bubble = bubbleSize(subviews, width: bounds.width)
-        subviews.first?.place(at: CGPoint(x: bounds.maxX, y: bounds.minY), anchor: .topTrailing, proposal: ProposedViewSize(bubble))
-    }
-
-    private func bubbleSize(_ subviews: Subviews, width: CGFloat?) -> CGSize {
-        let available = width.map { min($0 - leadingInset, maxWidth) } ?? maxWidth
-        return subviews.first?.sizeThatFits(ProposedViewSize(width: max(available, 0), height: nil)) ?? .zero
     }
 }
 
@@ -383,7 +316,7 @@ private struct ActivityMarkdown: View {
                 case let .code(code):
                     Text(code).scaledFont(.system(size: 12, design: .monospaced)).textSelection(.enabled)
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(AgenticiousStyle.ink, in: RoundedRectangle(cornerRadius: 10))
+                        .background(Color.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 6))
                 case let .diagram(diagram):
                     ScrollView(.horizontal) {
                         // Menlo's box-drawing glyphs fill the line, so borders join up; SF Mono's leave gaps.
@@ -427,8 +360,8 @@ private struct MarkdownTableView: View {
             }
         }
         .padding(12)
-        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.primary.opacity(0.08)))
+        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.08)))
     }
 
     /// Wraps long cells onto more lines instead of truncating them.

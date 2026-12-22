@@ -25,10 +25,13 @@ struct ReplyComposer: View {
         VStack(alignment: .leading, spacing: 6) {
             if let attention = session.presentedStatus.attention {
                 AttentionLabel(reason: attention.reason, symbol: attention.symbol, kind: session.statusKind)
-                    .lineLimit(4)
+                    .lineLimit(4).padding(.horizontal, 14).padding(.top, 10)
             }
             MessageComposer(draft: session.replyDraft, voiceOverLabel: "Reply", placeholder: placeholder,
-                            focusOnAppear: session.isComposingFollowUp, onSubmit: send) {
+                            focusOnAppear: session.isComposingFollowUp, isFlat: true, onSubmit: send) {
+                if !session.canReplyInline {
+                    Text("Send when the agent is ready.").scaledFont(.caption).foregroundStyle(.secondary)
+                }
                 if session.isComposingFollowUp {
                     Button("Cancel") { session.isComposingFollowUp = false }
                         .help("Keep your draft and return to the completed task.")
@@ -39,20 +42,16 @@ struct ReplyComposer: View {
             }
             if let attachmentError {
                 Label(attachmentError, systemImage: "exclamationmark.triangle").scaledFont(.caption).foregroundStyle(.orange)
+                    .padding(.horizontal, 14).padding(.bottom, 8)
             }
-            HStack {
-                if !session.canReplyInline { Text("Send when the agent is ready.") }
-                Spacer()
-                Text("**Shift + Return** to add a new line")
-            }
-            .scaledFont(.caption).foregroundStyle(.secondary).padding(.horizontal, 6)
         }
-        .padding(.horizontal, 20).padding(.vertical, 10)
+        .background(Color.black.opacity(0.3))
+        .overlay(alignment: .top) { Divider() }
         .fixedSize(horizontal: false, vertical: true)
     }
 
     private var placeholder: String {
-        session.isOngoing ? "Send a follow-up…" : "Reply to \(session.agent.displayName)…"
+        "Message \(session.agent.displayName) — Shift + Return for a new line"
     }
 
     private func send() {
