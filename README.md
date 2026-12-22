@@ -30,6 +30,18 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 4. Open the agent’s card. Follow a task in **Activity** or an ongoing session in **Conversation**.
    When the agent is ready, [send a reply](#replies-and-attachments) or open **Terminal** to answer a startup prompt.
 
+## Unreleased
+
+These changes are on `main` and arrive with the next release. The current download works as described in 1.12.1.
+
+- **A cleaner conversation.** In [Activity and Conversation](#activity-and-terminal), the agent’s replies read as plain
+  text. Your messages stand out in a dark box as you typed them.
+- **Commands that don’t fill the screen.** You see the first lines of a command and of what it printed.
+  Choose **Show full command** or **Show full output** for the rest. Reading and searching take one line each.
+- **File changes show what was removed and added**, in color.
+- **Tool calls show from the start** in Conversation. Turn off **Show tool calls** to see only messages; the app remembers your choice.
+- **New messages appear sooner**, usually in under a second.
+
 ## What's new in 1.12.1
 
 - **Only your messages appear under You.** Skill instructions and other text the agent loads for itself
@@ -576,6 +588,16 @@ reveals the agent’s actions. Use **Follow latest** to keep new entries in view
 can be expanded, errors open automatically and command blocks include copy controls and working folders.
 Web and email links open in their usual apps. File links reveal the selected file in Finder.
 
+**Unreleased.** The next version changes how this view looks:
+
+- Replies are plain text, with a copy button under the last one of each turn. Your messages sit in a dark box.
+- A command shows its folder, its first 3 lines and the first 6 lines it printed (14 when it failed).
+  **Show full command** and **Show full output** open the rest, and **Show less** closes it.
+- A file change shows its first 10 lines, removed ones marked `-` and added ones `+`. Click the file’s name to show it in Finder.
+- Reading, searching and connected tools take one line. Click it for the details. A failure opens by itself.
+- **Show tool calls** is on until you turn it off, and the app remembers your choice.
+- The reply box fills the bottom edge. Its placeholder has the shortcut for a new line.
+
 After you choose **Continue** on a **Done** task, your follow-up appears under
 **You** in Activity once Claude or Codex records it.
 
@@ -603,7 +625,7 @@ room than the pane can spare, they scroll inside the card, and **↓ More below*
 out of view. The card grows with your window and Text size and leaves room for the conversation
 below it.
 
-Activity reads the session's local Claude or Codex JSONL log every two seconds while visible. Claude sessions are matched by conversation ID. Codex uses its reported conversation ID or a unique marker added to new Agenticious prompts, never just the workspace folder. Older Codex sessions without a known ID may need to finish a turn before activity becomes available. Private reasoning records are not displayed. Provider log formats may change; when a log is unavailable, use the terminal.
+Activity reads the session's local Claude or Codex JSONL log every two seconds while visible. (**Unreleased:** it checks the log about twice a second, less often when the log is long.) Claude sessions are matched by conversation ID. Codex uses its reported conversation ID or a unique marker added to new Agenticious prompts, never just the workspace folder. Older Codex sessions without a known ID may need to finish a turn before activity becomes available. Private reasoning records are not displayed. Provider log formats may change; when a log is unavailable, use the terminal.
 
 The view reads up to the latest 4 MiB, shows at most 200 entries, and labels content truncated beyond 32 KiB per field. Activity history comes from the provider's log, so disabling or deleting those logs also removes that history from this view. No additional transcript copy is saved by Agenticious.
 
@@ -765,7 +787,7 @@ to work together over multiple turns. The three ongoing starters have different 
   unless requested. These are instructions to the agent. Project and provider rules can still apply.
 
 For a git project, check **Own worktree** for an isolated copy or turn it off to work in the current checkout.
-Choose **Start session**. In **Conversation**, use **Show tool calls** to see what the agent did. A step plan
+Choose **Start session**. In **Conversation**, use **Show tool calls** to see what the agent did (on by default in the next version). A step plan
 is optional. When the agent replies, the session stays open for your next message, even if all steps are done.
 **End session** stops the agent, saves the conversation in History and runs cleanup. Worktrees with uncommitted
 changes are preserved.

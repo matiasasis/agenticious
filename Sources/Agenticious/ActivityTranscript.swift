@@ -12,15 +12,21 @@ struct ActivityEntry: Identifiable, Equatable {
     var directory: String?
     var file: String?
     var state: State = .completed
+    /// What a tool worked on, in one line: a file, a search, an address.
+    var detail: String?
+    /// The body is a file change, with `+` and `-` at the start of its lines.
+    var isDiff = false
     /// The provider refused the model: usually one its CLI is too old to run.
     var modelUnavailable = false
+
+    var isCommand: Bool { kind == .tool && ["Bash", "exec_command", "shell", "shell_command", "exec"].contains(title) }
 
     var displayTitle: String {
         switch title {
         case "Bash", "exec_command", "shell", "shell_command": "Run command"
         case "exec": "Run tool actions"
         case "Read", "read_file": "Read file"
-        case "Edit", "Write", "apply_patch": "Edit files"
+        case "Edit", "MultiEdit", "Write", "apply_patch": "Edit files"
         case "Glob", "Grep": "Search files"
         case "AskUserQuestion": "Asked you"
         default: title.replacingOccurrences(of: "mcp__", with: "MCP · ").replacingOccurrences(of: "__", with: " · ")
@@ -329,8 +335,8 @@ enum ActivityTranscript {
                     let output = text(item["output"])
                     let parsed = json(output)
                     let code = (parsed?["exit_code"] as? Int) ?? ((parsed?["metadata"] as? [String: Any])?["exit_code"] as? Int)
-                    let failed = (code ?? exitCode(in: output)).map { $0 != 0 }
-                    complete(item["call_id"] as? String ?? "", output: output, failed: failed)
+                    let failed = (code ?? exitCode(in: output)).map { $0 != 0 } ?? (output.hasPrefix("Script failed\n") ? true : nil)
+                    complete(item["call_id"] as? String ?? "", output: parsed?["output"] as? String ?? withoutCodexHeader(output), failed: failed)
                 default: break
                 }
             }
@@ -408,12 +414,72 @@ enum ActivityTranscript {
 
     private static func tool(id: String, name: String, input: [String: Any], directory: String?) -> ActivityEntry {
         let questions = name == "AskUserQuestion" ? AgentQuestion.parse(input) : []
+        let change = diff(name: name, input: input)
         let body = !questions.isEmpty ? questions.map { question in
             ([question.text] + question.options.map { "  • " + $0.label }).joined(separator: "\n")
-        }.joined(separator: "\n\n") : input["command"] as? String ?? input["cmd"] as? String ?? input["code"] as? String ?? input["input"] as? String ?? text(input)
-        return ActivityEntry(id: id, kind: .tool, title: name, body: bounded(body),
-                             directory: input["workdir"] as? String ?? directory,
-                             file: input["file_path"] as? String ?? input["path"] as? String, state: .running)
+        }.joined(separator: "\n\n") : change ?? command(name: name, input: input) ?? text(input)
+        let directory = input["workdir"] as? String ?? directory
+        let file = input["file_path"] as? String ?? input["path"] as? String
+        var entry = ActivityEntry(id: id, kind: .tool, title: name, body: bounded(body), directory: directory, file: file, state: .running)
+        entry.isDiff = change != nil
+        entry.detail = questions.first?.text ?? detail(name: name, input: input, file: file, directory: directory)
+        return entry
+    }
+
+    private static func command(name: String, input: [String: Any]) -> String? {
+        if name == "exec", let script = input["input"] as? String, let command = wrappedCommand(script) { return command }
+        return input["command"] as? String ?? input["cmd"] as? String ?? input["code"] as? String ?? input["input"] as? String
+    }
+
+    /// Codex often runs one command from a line of script. When that is all the script does, the command is what to show.
+    private static func wrappedCommand(_ script: String) -> String? {
+        guard let match = script.wholeMatch(of: #/\s*(?:text\(\s*)?\(?\s*await\s+tools\.exec_command\(\s*(\{[\s\S]*\})\s*\)\s*\)?(?:\.output)?\s*\)?;?\s*/#),
+              script.components(separatedBy: "tools.").count == 2 else { return nil }
+        let arguments = String(match.1)
+        if let template = arguments.firstMatch(of: #/^\{\s*cmd\s*:\s*`([^`\\]*)`\s*[,}]/#), !template.1.contains("${") { return String(template.1) }
+        let object = try? JSONSerialization.jsonObject(with: Data(arguments.utf8), options: .json5Allowed) as? [String: Any]
+        return object?["cmd"] as? String
+    }
+
+    /// An edit as removed and added lines. Codex's patches already read that way.
+    private static func diff(name: String, input: [String: Any]) -> String? {
+        func marked(_ text: String, _ mark: String) -> [String] {
+            text.isEmpty ? [] : text.components(separatedBy: "\n").map { mark + $0 }
+        }
+        func change(_ edit: [String: Any]) -> [String]? {
+            guard let old = edit["old_string"] as? String, let new = edit["new_string"] as? String else { return nil }
+            return marked(old, "- ") + marked(new, "+ ")
+        }
+        switch name {
+        case "Edit": return change(input)?.joined(separator: "\n")
+        case "MultiEdit":
+            guard let edits = input["edits"] as? [[String: Any]] else { return nil }
+            return edits.compactMap(change).map { $0.joined(separator: "\n") }.joined(separator: "\n\n")
+        case "Write": return (input["content"] as? String).map { marked($0, "+ ").joined(separator: "\n") }
+        case "apply_patch": return input["input"] as? String ?? input["patch"] as? String
+        default: return nil
+        }
+    }
+
+    private static func detail(name: String, input: [String: Any], file: String?, directory: String?) -> String? {
+        if name == "apply_patch", let patch = input["input"] as? String ?? input["patch"] as? String {
+            let files = patch.matches(of: #/(?m)^\*\*\* (?:Update|Add|Delete) File: (.+)$/#).map { String($0.1) }
+            return files.isEmpty ? nil : files.joined(separator: ", ")
+        }
+        if let file {
+            guard let directory, file.hasPrefix(directory + "/") else { return file }
+            return String(file.dropFirst(directory.count + 1))
+        }
+        let known = ["pattern", "query", "url", "skill", "description", "title", "summary", "reason", "note"]
+        return known.lazy.compactMap { input[$0] as? String }.first { !$0.isEmpty }
+            .map { String($0.prefix(200)).replacingOccurrences(of: "\n", with: " ") }
+    }
+
+    /// Codex puts a few lines about the run (its time, its exit code) above what the command printed.
+    private static func withoutCodexHeader(_ output: String) -> String {
+        guard let header = output.prefixMatch(of: #/(?:(?:Chunk ID|Wall time|Process exited|Original token count|Exit code|Script completed|Script failed)[^\n]*\n)+Output:\n+/#)
+        else { return output }
+        return String(output[header.range.upperBound...])
     }
 
     private static func bounded(_ text: String) -> String {

@@ -8,6 +8,8 @@ struct MessageComposer<Actions: View>: View {
     var minHeight: CGFloat = 54
     var maxHeight: CGFloat = 160
     var focusOnAppear = false
+    /// Without a box of its own, for a pane whose whole bottom edge is the composer.
+    var isFlat = false
     var replacements: AnyPublisher<String, Never>?
     /// The text area's own height, for a caller that sizes it to the room it has.
     var onEditorHeightChange: ((CGFloat) -> Void)?
@@ -32,10 +34,12 @@ struct MessageComposer<Actions: View>: View {
             controls
         }
         .background {
-            RoundedRectangle(cornerRadius: 16).fill(AgenticiousStyle.panel)
-                .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+            if !isFlat {
+                RoundedRectangle(cornerRadius: 16).fill(AgenticiousStyle.panel)
+                    .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+            }
         }
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.16)))
+        .overlay { if !isFlat { RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.16)) } }
     }
 
     private var controls: some View {
