@@ -51,16 +51,13 @@ struct ActivityView: View {
                     .layoutPriority(1)
             }
             if let question = session.pendingQuestion {
-                // Its own height while there is room; in a short pane it shrinks and scrolls, so every option and
-                // Send answers stay within reach.
-                HugUpTo(limit: 460) {
-                    ScrollView {
-                        QuestionCard(session: session, questions: question.questions, openTerminal: openTerminal)
-                            .id(question.toolUseID)
-                            .padding(.horizontal, 20).padding(.bottom, 12)
-                    }
-                }
-                .layoutPriority(1)
+                // Sizes itself: Send stays pinned under the questions, which scroll when they need more of the pane
+                // than it can spare. The gap below stays outside the card, so a cut-off list never runs into the
+                // conversation.
+                QuestionCard(session: session, questions: question.questions, openTerminal: openTerminal)
+                    .id(question.toolUseID)
+                    .padding(.horizontal, 20).padding(.bottom, 12)
+                    .layoutPriority(1)
             }
             ScrollViewReader { proxy in
                 ScrollView {
@@ -172,6 +169,7 @@ struct ActivityCard: View {
         case .userMessage: Image(systemName: "person.crop.circle.fill")
         case .message: ProviderIcon(agent: agent, size: 14)
         case .error: Image(systemName: "exclamationmark.triangle.fill")
+        case .compaction: Image(systemName: "rectangle.compress.vertical")
         }
     }
 
@@ -179,7 +177,7 @@ struct ActivityCard: View {
         switch entry.kind {
         case .message: AgenticiousStyle.lime
         case .error: AgenticiousStyle.coral
-        case .tool, .userMessage: AgenticiousStyle.violet
+        case .tool, .userMessage, .compaction: AgenticiousStyle.violet
         }
     }
 
@@ -188,7 +186,7 @@ struct ActivityCard: View {
     private var border: Color {
         if entry.state == .failed { return .orange.opacity(0.5) }
         switch entry.kind {
-        case .tool: return AgenticiousStyle.violet.opacity(0.2)
+        case .tool, .compaction: return AgenticiousStyle.violet.opacity(0.2)
         case .userMessage: return AgenticiousStyle.violet.opacity(0.55)
         case .message: return AgenticiousStyle.lime.opacity(0.3)
         case .error: return AgenticiousStyle.coral.opacity(0.5)
@@ -196,7 +194,9 @@ struct ActivityCard: View {
     }
 
     var body: some View {
-        if entry.kind == .userMessage {
+        if entry.kind == .compaction {
+            CompactionDivider(entry: entry, agent: agent)
+        } else if entry.kind == .userMessage {
             VStack(alignment: .leading, spacing: 8) {
                 if let question = entry.inReplyTo {
                     AttentionLabel(reason: question, symbol: "hand.raised.fill", kind: .needsYou)
@@ -256,6 +256,60 @@ struct ActivityCard: View {
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(border))
         .onAppear { expanded = entry.state == .failed }
         .onChange(of: entry.state) { _, state in if state == .failed { expanded = true } }
+    }
+}
+
+/// Marks where the agent summarized the earlier conversation to make room, with the summary one click away.
+private struct CompactionDivider: View {
+    let entry: ActivityEntry
+    let agent: AgentKind
+    @State private var expanded = false
+
+    private var explanation: String {
+        "The conversation got long, so \(agent.displayName) summarized the earlier part and continues from that summary."
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                rule
+                if entry.body.isEmpty {
+                    pill.help(explanation + " \(agent.displayName) doesn’t save a readable copy of it.")
+                } else {
+                    Button { expanded.toggle() } label: { pill }
+                        .buttonStyle(.plain).linkCursor()
+                        .help(expanded ? "Hide the summary" : "Show the summary \(agent.displayName) continues from")
+                        .accessibilityHint(expanded ? "Hides the summary" : "Shows the summary")
+                }
+                rule
+            }
+            if expanded {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(explanation).scaledFont(.caption).foregroundStyle(.secondary)
+                    ActivityMarkdown(text: entry.body)
+                }
+                .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(AgenticiousStyle.violet.opacity(0.2)))
+            }
+        }
+    }
+
+    private var pill: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "rectangle.compress.vertical")
+            Text(entry.displayTitle)
+            if !entry.body.isEmpty { Image(systemName: expanded ? "chevron.up" : "chevron.down") }
+        }
+        .scaledFont(.caption.weight(.semibold)).foregroundStyle(.secondary)
+        .padding(.horizontal, 12).padding(.vertical, 6)
+        .background(AgenticiousStyle.panel, in: Capsule())
+        .overlay(Capsule().stroke(AgenticiousStyle.violet.opacity(0.3)))
+        .fixedSize()
+    }
+
+    private var rule: some View {
+        Rectangle().fill(AgenticiousStyle.violet.opacity(0.25)).frame(height: 1).frame(maxWidth: .infinity)
     }
 }
 
