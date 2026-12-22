@@ -30,9 +30,7 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 4. Open the agent’s card. Follow a task in **Activity** or an ongoing session in **Conversation**.
    When the agent is ready, [send a reply](#replies-and-attachments) or open **Terminal** to answer a startup prompt.
 
-## Unreleased
-
-These changes are on `main` and arrive with the next release. The current download works as described in 1.12.1.
+## What's new in 1.13.0
 
 - **Queue messages while the agent works.** Press **Return** and your message waits [above the reply box](#queued-messages).
   It goes out when the agent’s turn ends. Edit it, delete it or choose **Send now**.
@@ -46,13 +44,6 @@ These changes are on `main` and arrive with the next release. The current downlo
   Turn it on in [Settings → Preferences → Appearance](#conversation-style).
 - **Tool calls show from the start** in Conversation. Turn off **Show tool calls** to see only messages; the app remembers your choice.
 - **New messages appear sooner**, usually in under a second.
-
-## What's new in 1.12.1
-
-- **Only your messages appear under You.** Skill instructions and other text the agent loads for itself
-  no longer look like messages from you in [Activity or Conversation](#activity-and-terminal).
-- **Messages sent while Claude is working** now appear as you typed them.
-- **Images in Codex messages** no longer add tags or the starting prompt to your text.
 
 See [all releases](https://github.com/matiasasis/agenticious/releases) for downloads, checksums and earlier changes.
 
@@ -86,6 +77,8 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
   To archive the task, choose **Mark as finished** on the right of its sidebar card.
 - **Context compacted** marks where a long conversation was summarized. Click it to read Claude’s summary.
   See [Activity and terminal](#activity-and-terminal).
+- **[Queued messages](#queued-messages)** let you write while the agent works. Each one goes out when the agent’s turn ends.
+- **[Theme](#theme)** and **[Conversation style](#conversation-style)** set how the app looks and how much of the agent’s work you see.
 - **[Replies and attachments](#replies-and-attachments)** let you send screenshots, attach files and check context usage.
 - **[Cleanup tasks](#cleanup-tasks)** let you review commands when you finish a task or approve them together in the sidebar.
 - **[Work to review](#work-to-review)** finds changes in idle Git worktrees. Ask an agent what’s worth keeping after cleanup or run an optional project check.
@@ -114,8 +107,8 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 ## Replies and attachments
 
 In **Activity** or **Conversation**, use the reply box when the agent asks for input or finishes a turn.
-For a **Done** task, choose **Continue** first. In an ongoing session you can draft a reply while the agent
-works. Send it when the agent is ready. (**Unreleased:** you can [send it to a queue](#queued-messages) at any time.)
+For a **Done** task, choose **Continue** first. You can also write while the agent
+works: your message [waits in a queue](#queued-messages) until the agent’s turn ends.
 
 | To | In the reply box |
 | --- | --- |
@@ -139,7 +132,7 @@ at the top of the sidebar and open [Settings → Updates](#updates).
 
 ### Queued messages
 
-**Unreleased.** The reply box stays open while the agent works, in tasks and ongoing sessions. Press **Return** and
+The reply box stays open while the agent works, in tasks and ongoing sessions. Press **Return** and
 the message joins the queue above the box. When the agent’s turn ends, the first message goes out. The rest follow
 one at a time, each after the next turn.
 
@@ -532,7 +525,7 @@ The sidebar stays visible. Choose **Back to queue** to return to the overview. T
 shows an “A” with a spark and a count when agents need your attention.
 
 In **Preferences**, use **General** for worktree defaults, [workspace trust](#folder-trust) and Summon window placement, **Coding agents**
-to choose providers, and **Appearance** for the [theme](#theme) (unreleased), text size, task cards and status colors. **Notifications** controls alerts. **Background refresh** sets how often the app checks
+to choose providers, and **Appearance** for the [theme](#theme), text size, task cards and status colors. **Notifications** controls alerts. **Background refresh** sets how often the app checks
 provider connections, usage limits and new models while active.
 
 In **Appearance → Task cards**, select **Sidebar** or **Home**. Choose **Regular** or **Compact**
@@ -552,7 +545,7 @@ The preview shows the result on a card. **Restore defaults** resets all status c
 
 ### Theme
 
-**Unreleased.** In **Settings → Preferences → Appearance → Theme**, choose **Agenticious** (the default) or **BlackFox**,
+In **Settings → Preferences → Appearance → Theme**, choose **Agenticious** (the default) or **BlackFox**,
 a softer gray and blue look. The whole app changes at once, open terminals included. Your
 [status colors](#settings-and-the-menu-bar) stay as you set them, and Stream Deck keys keep the Agenticious colors.
 Agents that choose their own exact terminal colors keep them.
@@ -573,7 +566,7 @@ Archived activity loads once without background polling.
 
 ### Conversation style
 
-**Unreleased.** **Settings → Preferences → Appearance → Conversation style** sets how **Activity** and **Conversation** show the agent’s work.
+**Settings → Preferences → Appearance → Conversation style** sets how **Activity** and **Conversation** show the agent’s work.
 It applies at once, to every agent.
 
 | Style | What you see |
@@ -630,11 +623,8 @@ Click a step card to read its full title and note.
 ### Activity and terminal
 
 Tasks open in **Activity**. Ongoing sessions open in **Conversation**, where **Show tool calls**
-reveals the agent’s actions. Use **Follow latest** to keep new entries in view. Long inputs and output
-can be expanded, errors open automatically and command blocks include copy controls and working folders.
+shows or hides the agent’s actions. Use **Follow latest** to keep new entries in view.
 Web and email links open in their usual apps. File links reveal the selected file in Finder.
-
-**Unreleased.** The next version changes how this view looks:
 
 - Replies are plain text, with a copy button under the last one of each turn. Your messages sit in a dark box.
 - Images you attached to a reply appear as thumbnails under your text. Click one to open it. Attached files appear by name;
@@ -673,7 +663,7 @@ room than the pane can spare, they scroll inside the card, and **↓ More below*
 out of view. The card grows with your window and Text size and leaves room for the conversation
 below it.
 
-Activity reads the session's local Claude or Codex JSONL log every two seconds while visible. (**Unreleased:** it checks the log about twice a second, less often when the log is long.) Claude sessions are matched by conversation ID. Codex uses its reported conversation ID or a unique marker added to new Agenticious prompts, never just the workspace folder. Older Codex sessions without a known ID may need to finish a turn before activity becomes available. Private reasoning records are not displayed. Provider log formats may change; when a log is unavailable, use the terminal.
+Activity reads the session's local Claude or Codex JSONL log about twice a second while visible, less often when the log is long. Claude sessions are matched by conversation ID. Codex uses its reported conversation ID or a unique marker added to new Agenticious prompts, never just the workspace folder. Older Codex sessions without a known ID may need to finish a turn before activity becomes available. Private reasoning records are not displayed. Provider log formats may change; when a log is unavailable, use the terminal.
 
 The view reads up to the latest 4 MiB, shows at most 200 entries, and labels content truncated beyond 32 KiB per field. Activity history comes from the provider's log, so disabling or deleting those logs also removes that history from this view. No additional transcript copy is saved by Agenticious.
 
@@ -835,7 +825,7 @@ to work together over multiple turns. The three ongoing starters have different 
   unless requested. These are instructions to the agent. Project and provider rules can still apply.
 
 For a git project, check **Own worktree** for an isolated copy or turn it off to work in the current checkout.
-Choose **Start session**. In **Conversation**, use **Show tool calls** to see what the agent did (on by default in the next version). A step plan
+Choose **Start session**. In **Conversation**, use **Show tool calls** to show or hide what the agent did (on by default). A step plan
 is optional. When the agent replies, the session stays open for your next message, even if all steps are done.
 **End session** stops the agent, saves the conversation in History and runs cleanup. Worktrees with uncommitted
 changes are preserved.
@@ -859,7 +849,14 @@ plugin links on the [download page](https://matiasasis.github.io/agenticious/) a
 ## Earlier releases
 
 <details>
-<summary>Highlights from 1.1.0 through 1.12.0</summary>
+<summary>Highlights from 1.1.0 through 1.12.1</summary>
+
+### What's new in 1.12.1
+
+- **Only your messages appear under You.** Skill instructions and other text the agent loads for itself
+  no longer look like messages from you in [Activity or Conversation](#activity-and-terminal).
+- **Messages sent while Claude is working** now appear as you typed them.
+- **Images in Codex messages** no longer add tags or the starting prompt to your text.
 
 ### What's new in 1.12.0
 
