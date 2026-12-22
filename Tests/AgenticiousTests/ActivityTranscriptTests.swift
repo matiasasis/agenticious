@@ -283,4 +283,83 @@ final class ActivityTranscriptTests: XCTestCase {
         XCTAssertEqual(entries[1].title, "Context compacted")
         XCTAssertEqual(entries[1].body, "")
     }
+
+    func testClaudeShowsOnlyMessagesYouWroteAsYours() {
+        func user(_ id: String, _ text: String, _ extra: [String: Any] = [:]) -> String {
+            line(["type": "user", "uuid": id, "message": ["role": "user", "content": text]].merging(extra) { $1 })
+        }
+        func copy(_ text: String) -> String {
+            line(["type": "api-request-blob", "hash": "h", "message": ["role": "user", "content": [["type": "text", "text": text]]]])
+        }
+        let human: [String: Any] = ["origin": ["kind": "human"], "promptSource": "typed"]
+        let skill = "Base directory for this skill: /skills/ask-pr-review\n\n# Ask for PR review"
+        let lines = [
+            user("a", "ask for review", human),
+            user("b", skill, ["isMeta": true, "sourceToolUseID": "t1"]),
+            copy("\n\n" + skill),
+            copy("Tool loaded."),
+            user("c", "Report from a subagent", ["origin": ["kind": "peer"]]),
+            user("d", "Background task finished", ["promptSource": "system"]),
+            user("e", "<command-name>/compact</command-name>"),
+            user("f", "<local-command-stdout>Compacted</local-command-stdout>"),
+            user("g", "[Request interrupted by user]"),
+            user("h", "Sent by an older Claude", ["promptSource": "sdk"]),
+            user("i", "Tool loaded.", human)
+        ]
+        let entries = ActivityTranscript.parse(lines: lines, agent: .claude, chatPrompt: "")
+        XCTAssertEqual(entries.map(\.id), ["a", "h", "i"])
+        XCTAssertEqual(entries.map(\.body), ["ask for review", "Sent by an older Claude", "Tool loaded."])
+    }
+
+    func testClaudeShowsMessagesYouSentWhileItWasWorking() {
+        func queued(_ id: String, _ prompt: Any, origin: String, mode: String = "prompt") -> String {
+            line(["type": "attachment", "uuid": id, "attachment": ["type": "queued_command", "commandMode": mode,
+                                                                   "origin": ["kind": origin], "prompt": prompt]])
+        }
+        let lines = [
+            queued("a", [["type": "text", "text": "which ruby is it using?"]], origin: "human"),
+            queued("b", "<agent-message>Report</agent-message>", origin: "peer"),
+            queued("c", "Finished", origin: "task-notification", mode: "task-notification"),
+            line(["type": "api-request-blob", "message": ["role": "user", "content": "The user sent a new message while you were working:\nwhich ruby is it using?"]]),
+            queued("d", "use the newer one", origin: "human")
+        ]
+        let entries = ActivityTranscript.parse(lines: lines, agent: .claude, chatPrompt: "")
+        XCTAssertEqual(entries.map(\.kind), [.userMessage, .userMessage])
+        XCTAssertEqual(entries.map(\.body), ["which ruby is it using?", "use the newer one"])
+        XCTAssertTrue(ActivityTranscript.parse(lines: lines, agent: .claude).isEmpty)
+    }
+
+    func testLoadedTextDoesNotTakeTheQuestionFromYourReply() {
+        let lines = [
+            line(["type": "assistant", "message": ["role": "assistant", "content": [
+                ["type": "tool_use", "id": "q", "name": "mcp__agenticious__need_human", "input": ["reason": "Which project?"]]]]]),
+            line(["type": "api-request-blob", "message": ["role": "user", "content": "Tool loaded."]]),
+            line(["type": "user", "uuid": "reply", "origin": ["kind": "human"], "message": ["role": "user", "content": "Agenticious"]])
+        ]
+        let entries = ActivityTranscript.parse(lines: lines, agent: .claude, chatPrompt: "")
+        XCTAssertEqual(entries.map(\.inReplyTo), [nil, "Which project?"])
+    }
+
+    func testCodexShowsOnlyThePartsYouWrote() {
+        func message(_ id: String, _ parts: [(text: String, origin: String)], labeled: Bool = true) -> String {
+            var payload: [String: Any] = ["type": "message", "role": "user", "id": id,
+                                          "content": parts.map { ["type": "input_text", "text": $0.text] }]
+            if labeled {
+                payload["internal_chat_message_metadata_passthrough"] = [
+                    "content_item_metadata": parts.map { ["provenance": ["type": $0.origin]] }]
+            }
+            return line(["type": "response_item", "payload": payload])
+        }
+        let image = [(#"<image name=[Image #1] path="/tmp/image-1.png">"#, "user"), ("</image>", "user")]
+        let lines = [
+            message("a", image + [("Agenticious session ID: abc\nFix the page", "user")]),
+            message("b", [("Skill instructions", "harness")]),
+            message("c", [("Loaded context", "harness"), ("ask for review", "user")]),
+            message("d", image + [("this looks wrong", "user")]),
+            message("e", [("Sent by an older Codex", "")], labeled: false),
+            message("f", [("<turn_aborted>\nThe user interrupted the previous turn", "")], labeled: false)
+        ]
+        let entries = ActivityTranscript.parse(lines: lines, agent: .codex, chatPrompt: "")
+        XCTAssertEqual(entries.map(\.body), ["ask for review", "this looks wrong", "Sent by an older Codex"])
+    }
 }

@@ -242,9 +242,7 @@ enum ActivityTranscript {
             let body = text(content).trimmingCharacters(in: .whitespacesAndNewlines)
             if entries.isEmpty, body == openingPrompt { return nil }
             guard !body.isEmpty, body != ChunkingPrompt.resume,
-                  !body.hasPrefix("Agenticious session ID:"),
-                  !body.hasPrefix("# AGENTS.md instructions"), !body.hasPrefix("<environment_context>"),
-                  !body.hasPrefix("<system-reminder>"), !body.hasPrefix("<task-notification>") else { return nil }
+                  !providerPrefixes.contains(where: body.hasPrefix) else { return nil }
             return ActivityEntry(id: id, kind: .userMessage, title: "You", body: bounded(body))
         }
         func appendTool(id: String, name: String, input: [String: Any], directory: String?) {
@@ -267,7 +265,14 @@ enum ActivityTranscript {
                     compactTrigger = (object["compactMetadata"] as? [String: Any])?["trigger"] as? String
                     continue
                 }
-                guard let message = object["message"] as? [String: Any] else { continue }
+                if let content = queuedMessage(object) {
+                    if let entry = userMessage(id: object["uuid"] as? String ?? "user-\(index)", content: content) { append(entry) }
+                    continue
+                }
+                // Claude also logs copies of what it sent to the model, such as skill text and "Tool loaded.", with the
+                // user role but their own line type. Only user and assistant lines are the conversation.
+                guard ["user", "assistant", nil].contains(object["type"] as? String),
+                      let message = object["message"] as? [String: Any] else { continue }
                 // Claude logs the summary it continues from as a user message: it is not something you sent.
                 if object["isCompactSummary"] as? Bool == true {
                     append(compaction(id: object["uuid"] as? String ?? "compaction-\(index)", trigger: compactTrigger,
@@ -275,7 +280,7 @@ enum ActivityTranscript {
                     compactTrigger = nil
                     continue
                 }
-                if message["role"] as? String == "user", object["isMeta"] as? Bool != true,
+                if message["role"] as? String == "user", isFromHuman(object),
                    let entry = userMessage(id: object["uuid"] as? String ?? "user-\(index)",
                                            content: message["content"]) {
                     append(entry)
@@ -311,7 +316,7 @@ enum ActivityTranscript {
                 switch item["type"] as? String {
                 case "message" where item["role"] as? String == "user":
                     if let entry = userMessage(id: item["id"] as? String ?? "user-\(index)",
-                                               content: item["content"]) { append(entry) }
+                                               content: codexHumanContent(item)) { append(entry) }
                 case "message" where item["role"] as? String == "assistant":
                     append(ActivityEntry(id: item["id"] as? String ?? "line-\(index)", kind: .message, title: "Codex", body: bounded(text(item["content"]))))
                 case "function_call", "custom_tool_call":
@@ -331,6 +336,43 @@ enum ActivityTranscript {
             }
         }
         return entries
+    }
+
+    /// How text the provider or Agenticious added begins, for log lines that don't say who wrote them.
+    private static let providerPrefixes = [
+        "Agenticious session ID:", "# AGENTS.md instructions", "<environment_context>", "<system-reminder>", "<task-notification>",
+        "<turn_aborted>", "<command-name>", "<command-message>", "<local-command-", "[Request interrupted by user"
+    ]
+
+    /// Whether you wrote a Claude user line. Claude names the origin; older versions only say how a prompt was submitted,
+    /// or nothing at all, which leaves `providerPrefixes` to tell.
+    private static func isFromHuman(_ line: [String: Any]) -> Bool {
+        guard line["isMeta"] as? Bool != true else { return false }
+        if let origin = line["origin"] as? [String: Any] { return origin["kind"] as? String == "human" }
+        return line["promptSource"] as? String != "system"
+    }
+
+    /// A message you sent while Claude was working. Claude logs it only as an attachment, next to queued messages from
+    /// subagents and background tasks.
+    private static func queuedMessage(_ line: [String: Any]) -> Any? {
+        guard let attachment = line["attachment"] as? [String: Any],
+              attachment["type"] as? String == "queued_command", attachment["commandMode"] as? String == "prompt",
+              (attachment["origin"] as? [String: Any])?["kind"] as? String == "human" else { return nil }
+        return attachment["prompt"]
+    }
+
+    /// The parts of a Codex user message you wrote. Codex labels each part with its origin; older logs have no labels.
+    /// The tags it wraps around an attached image are labeled as yours, but aren't text you typed.
+    private static func codexHumanContent(_ item: [String: Any]) -> Any? {
+        guard let blocks = item["content"] as? [[String: Any]] else { return item["content"] }
+        let metadata = item["internal_chat_message_metadata_passthrough"] as? [String: Any]
+        let labels = metadata?["content_item_metadata"] as? [[String: Any]] ?? []
+        return blocks.enumerated().filter { index, block in
+            if labels.count == blocks.count, let origin = (labels[index]["provenance"] as? [String: Any])?["type"] as? String,
+               origin != "user" { return false }
+            let text = (block["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return text != "</image>" && text.wholeMatch(of: #/<image name=[^\n]*>/#) == nil
+        }.map(\.element)
     }
 
     private static func humanQuestion(name: String, input: [String: Any]) -> String? {
