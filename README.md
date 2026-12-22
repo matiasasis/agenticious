@@ -38,6 +38,8 @@ These changes are on `main` and arrive with the next release. The current downlo
   text. Your messages stand out in a dark box as you typed them.
 - **Commands that don’t fill the screen.** You see the first lines of a command and of what it printed.
   Choose **Show full command** or **Show full output** for the rest. Reading and searching take one line each.
+- **Your messages show only your words.** Images you attached appear as thumbnails under the text and files by name,
+  in place of the instructions and paths Agenticious sends the agent. See [Activity](#activity-and-terminal).
 - **File changes show what was removed and added**, in color.
 - **Tool calls show from the start** in Conversation. Turn off **Show tool calls** to see only messages; the app remembers your choice.
 - **New messages appear sooner**, usually in under a second.
@@ -249,6 +251,7 @@ agent shows **Needs you**; open its terminal to answer.
 | `Sources/Agenticious/Views/MessageComposer.swift` | The message box shared by replies and Summon's **Task input**: text, pasted images and attached files |
 | `Sources/Agenticious/Views/ReplyComposer.swift` | The reply box around it: when a reply can be sent, and the context ring |
 | `Sources/Agenticious/MessageDraft.swift` | Draft text, selected files and pasted images for one reply or task |
+| `Sources/Agenticious/SentAttachments.swift` | Separates your words from the attachment paths the agent received, for Activity |
 | `Sources/Agenticious/UpdateCenter.swift` | App and coding agent update checks |
 | `Sources/Agenticious/ShellStartup.swift` | How far an agent's login shell got, and whether it waits for you |
 | `Sources/Agenticious/ProcessExitWatch.swift` | Notices an agent's process ending |
@@ -591,6 +594,9 @@ Web and email links open in their usual apps. File links reveal the selected fil
 **Unreleased.** The next version changes how this view looks:
 
 - Replies are plain text, with a copy button under the last one of each turn. Your messages sit in a dark box.
+- Images you attached to a reply appear as thumbnails under your text. Click one to open it. Attached files appear by name;
+  click one to show it in Finder. An image whose saved copy is gone, such as after archiving, shows as **Image**.
+  The agent still receives the paths, which you can see in **Terminal** or the provider's log.
 - A command shows its folder, its first 3 lines and the first 6 lines it printed (14 when it failed).
   **Show full command** and **Show full output** open the rest, and **Show less** closes it.
 - A file change shows its first 10 lines, removed ones marked `-` and added ones `+`. Click the file’s name to show it in Finder.

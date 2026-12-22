@@ -165,12 +165,18 @@ struct ActivityCard: View {
                         .textSelection(.enabled)
                 }
                 // Shown as typed, a little wider than the replies around it.
-                ClampedText(text: entry.body, limit: ToolCallLimits.message, size: 12.5, name: "message")
-                    .padding(.horizontal, 12).padding(.vertical, 12)
-                    .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 6))
-                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.08)))
-                    .padding(.horizontal, -12)
-                    .accessibilityElement(children: .contain).accessibilityLabel(entry.displayTitle)
+                VStack(alignment: .leading, spacing: 10) {
+                    if !entry.body.isEmpty || entry.attachments.isEmpty {
+                        ClampedText(text: entry.body, limit: ToolCallLimits.message, size: 12.5, name: "message")
+                    }
+                    if !entry.attachments.isEmpty { SentAttachmentsView(attachments: entry.attachments) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12).padding(.vertical, 12)
+                .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.08)))
+                .padding(.horizontal, -12)
+                .accessibilityElement(children: .contain).accessibilityLabel(entry.displayTitle)
             }
             .padding(.vertical, 4)
         case .message:
