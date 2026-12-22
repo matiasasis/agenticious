@@ -65,7 +65,7 @@ struct MessageQueueView: View {
     private func row(_ message: QueuedMessage) -> some View {
         HStack(spacing: 10) {
             Circle().fill(AgenticiousStyle.violet).frame(width: 6, height: 6).accessibilityHidden(true)
-            Text(verbatim: message.summary).scaledFont(.system(size: 12.5, design: .monospaced)).lineLimit(1).truncationMode(.tail)
+            Text(verbatim: message.summary).scaledFont(.system(size: 13)).lineLimit(1).truncationMode(.tail)
                 .help(String(message.message.prefix(600)))
             if !message.images.isEmpty || !message.files.isEmpty {
                 Image(systemName: "paperclip").scaledFont(.caption).foregroundStyle(.secondary).accessibilityLabel("Has attachments")
