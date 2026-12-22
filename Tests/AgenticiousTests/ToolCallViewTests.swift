@@ -79,12 +79,34 @@ final class ToolCallViewTests: XCTestCase {
     }
 
     @MainActor
+    func testCommandsAndChangesTakeOneLineUnlessTheCodeStyleIsChosen() throws {
+        XCTAssertEqual(try claude("Bash", ["command": "ls -la", "description": "List the files"]).detail, "List the files")
+        let command = ActivityEntry(id: "c", kind: .tool, title: "Bash", body: (1...9).map { "echo \($0)" }.joined(separator: "\n"), output: "1\n2\n3")
+        var change = ActivityEntry(id: "d", kind: .tool, title: "Edit", body: "- old\n+ new\n+ more", output: "ok", file: "/tmp/notes.md")
+        change.isDiff = true
+        for entry in [command, change] {
+            let simple = host(ActivityCard(entry: entry, agent: .claude), width: 500, style: .simple)
+            let line = simple.fittingSize.height
+            XCTAssertLessThan(line, 24)
+            XCTAssertNil(button("Copy", in: simple))
+            XCTAssertEqual(try XCTUnwrap(button(entry.displayTitle, in: simple)).accessibilityPerformPress?(), true)
+            settle(simple)
+            XCTAssertGreaterThan(simple.fittingSize.height, line + 40)
+            XCTAssertNotNil(button("Copy", in: simple))
+            XCTAssertGreaterThan(host(ActivityCard(entry: entry, agent: .claude), width: 500, style: .code).fittingSize.height, line + 40)
+        }
+        var failed = command
+        failed.state = .failed
+        XCTAssertGreaterThan(host(ActivityCard(entry: failed, agent: .claude), width: 500, style: .simple).fittingSize.height, 60)
+    }
+
+    @MainActor
     func testLongCommandsAreCutUntilAskedForInFull() throws {
         func command(_ body: String) -> ActivityEntry {
             ActivityEntry(id: "t", kind: .tool, title: "Bash", body: body, directory: "/code/app")
         }
         for body in [(1...20).map { "echo \($0)" }.joined(separator: "\n"), String(repeating: "word ", count: 200)] {
-            let host = host(ActivityCard(entry: command(body), agent: .claude), width: 500)
+            let host = host(ActivityCard(entry: command(body), agent: .claude), width: 500, style: .code)
             let short = host.fittingSize.height
             XCTAssertLessThan(short, 120)
             let more = try XCTUnwrap(button("Show full command", in: host), "\(accessibilityLabels(host))")
@@ -112,6 +134,7 @@ final class ToolCallViewTests: XCTestCase {
             ActivityEntry(id: "8", kind: .userMessage, title: "You", body: "cool, any update needed for 92? if not ask for review and when reviewed merge it"),
             ActivityEntry(id: "9", kind: .message, title: "Codex", body: "Checking the latest replies now."),
             ActivityEntry(id: "10", kind: .tool, title: "Bash", body: "gh pr view 92", directory: "/Users/sam/code/storefront", state: .running)]
+        entries[1].detail = "Check both pull requests"
         entries[2].detail = "Sources/Search/Ranking.swift"
         entries[3].detail = "release"
         entries[4].isDiff = true
@@ -120,22 +143,26 @@ final class ToolCallViewTests: XCTestCase {
         session.status = .yourTurn
         session.isRunning = true
         let ends = ActivityView.turnEnds(entries, isWorking: true)
-        let view = host(VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 14) {
-                ForEach(entries) { ActivityCard(entry: $0, agent: .codex, isRunning: true, endsTurn: ends.contains($0.id)) }
-            }.padding(20)
-            ReplyComposer(session: session)
-        }, width: 640)
-        let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: bitmap)
-        try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path + "/conversation.png"))
+        for style in ConversationStyle.allCases {
+            let view = host(VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(entries) { ActivityCard(entry: $0, agent: .codex, isRunning: true, endsTurn: ends.contains($0.id)) }
+                }.padding(20)
+                ReplyComposer(session: session)
+            }, width: 640, style: style)
+            let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path + "/conversation-\(style.rawValue).png"))
+        }
     }
 
     // MARK: Helpers
 
     @MainActor
-    private func host(_ view: some View, width: CGFloat) -> NSView {
-        let host = NSHostingView(rootView: AnyView(view.frame(width: width).background(AgenticiousStyle.ink).environment(\.colorScheme, .dark).environment(\.accessibilityEnabled, true)))
+    private func host(_ view: some View, width: CGFloat, style: ConversationStyle = .simple) -> NSView {
+        let defaults = UserDefaults(suiteName: "ToolCallViewTests.\(style.rawValue)")!
+        defaults.set(style.rawValue, forKey: ConversationStyle.key)
+        let host = NSHostingView(rootView: AnyView(view.defaultAppStorage(defaults).frame(width: width).background(AgenticiousStyle.ink).environment(\.colorScheme, .dark).environment(\.accessibilityEnabled, true)))
         // Accessibility elements are only there for a view in a window.
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: width, height: 400), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

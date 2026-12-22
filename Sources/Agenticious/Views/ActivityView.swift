@@ -151,6 +151,7 @@ struct ActivityCard: View {
     var isRunning = false
     /// The agent's last words before it was your turn, which get a copy button.
     var endsTurn = false
+    @AppStorage(ConversationStyle.key) private var style = ConversationStyle.simple
 
     var body: some View {
         switch entry.kind {
@@ -165,7 +166,8 @@ struct ActivityCard: View {
                         .textSelection(.enabled)
                 }
                 // Shown as typed, a little wider than the replies around it.
-                ClampedText(text: entry.body, limit: ToolCallLimits.message, size: 12.5, name: "message")
+                ClampedText(text: entry.body, limit: ToolCallLimits.message, size: style == .code ? 12.5 : 13,
+                            isMonospaced: style == .code, name: "message")
                     .padding(.horizontal, 12).padding(.vertical, 12)
                     .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 6))
                     .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.08)))

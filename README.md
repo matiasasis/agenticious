@@ -36,9 +36,9 @@ These changes are on `main` and arrive with the next release. The current downlo
 
 - **A cleaner conversation.** In [Activity and Conversation](#activity-and-terminal), the agent’s replies read as plain
   text. Your messages stand out in a dark box as you typed them.
-- **Commands that don’t fill the screen.** You see the first lines of a command and of what it printed.
-  Choose **Show full command** or **Show full output** for the rest. Reading and searching take one line each.
-- **File changes show what was removed and added**, in color.
+- **One line for each thing the agent does.** Click a line for the details. Failures open by themselves.
+- **A Code style for software work.** It shows the start of each command, what it printed and the lines changed in each file.
+  Turn it on in [Settings → Preferences → Appearance](#conversation-style).
 - **Tool calls show from the start** in Conversation. Turn off **Show tool calls** to see only messages; the app remembers your choice.
 - **New messages appear sooner**, usually in under a second.
 
@@ -535,6 +535,16 @@ It preserves History and Git branches. It keeps worktrees with uncommitted chang
 agent or pending cleanup approval. The main checkout and shared scratch folder stay in place.
 Archived activity loads once without background polling.
 
+### Conversation style
+
+**Unreleased.** **Settings → Preferences → Appearance → Conversation style** sets how **Activity** and **Conversation** show the agent’s work.
+It applies at once, to every agent.
+
+| Style | What you see |
+| --- | --- |
+| **Simple** (default) | One line for each thing the agent does, with its own description when it gives one. Your messages use the regular font. |
+| **Code** | Also each command’s folder, its first 3 lines and the first 6 lines it printed (14 when it failed). File changes show their first 10 lines, removed ones marked `-` and added ones `+`. Your messages use a code font. |
+
 ### Text size
 
 **Settings → Preferences → Appearance → Text size** scales the app's text from 100% to 150% in steps of 10%, and applies as you choose: the main window with its sheets and popovers, the menu bar panel, the floating Summon window, reply boxes, and the embedded terminal, which reflows to the new size. **View → Make Text Bigger** (**⌘+**, or **⌘=** without Shift), **Make Text Smaller** (**⌘−**), and **Actual Size** (**⌘0**) do the same from the keyboard while the main window is in front. Symbols set in text grow with it, and a box that holds text grows where the text would otherwise be cut off; spacing, corner radii, and decorative sizes stay as they are. Menus, tooltips, segmented controls, and the menu bar itself are drawn by macOS and keep the system's size. The app's own messages and confirmations follow the text size.
@@ -591,10 +601,9 @@ Web and email links open in their usual apps. File links reveal the selected fil
 **Unreleased.** The next version changes how this view looks:
 
 - Replies are plain text, with a copy button under the last one of each turn. Your messages sit in a dark box.
-- A command shows its folder, its first 3 lines and the first 6 lines it printed (14 when it failed).
-  **Show full command** and **Show full output** open the rest, and **Show less** closes it.
-- A file change shows its first 10 lines, removed ones marked `-` and added ones `+`. Click the file’s name to show it in Finder.
-- Reading, searching and connected tools take one line. Click it for the details. A failure opens by itself.
+- Each thing the agent does takes one line. Click it for the details, such as the command it ran or the lines it changed.
+  A failure opens by itself. Long text starts with its first lines and a **Show full…** button.
+- For software work, choose the **Code** [conversation style](#conversation-style) to see commands and file changes without clicking.
 - **Show tool calls** is on until you turn it off, and the app remembers your choice.
 - The reply box fills the bottom edge. Its placeholder has the shortcut for a new line.
 
