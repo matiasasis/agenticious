@@ -211,6 +211,8 @@ struct ClampedText: View {
     var size: CGFloat = 12
     var isDiff = false
     var isMonospaced = true
+    /// Off in a bubble, which is only as wide as its text.
+    var fillsWidth = true
     /// What the button names: "Show full command".
     let name: String
     @State private var expanded = false
@@ -246,7 +248,7 @@ struct ClampedText: View {
                 .scaledFont(.system(size: 11)).foregroundStyle(.secondary)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: fillsWidth ? .infinity : nil, alignment: .leading)
     }
 
     private var lineCount: String {

@@ -226,7 +226,7 @@ private struct AppearancePreferencesView: View {
                     Text(style.title).scaledFont(.body, textScale).tag(style)
                 }
             })
-            Text("Simple shows each thing the agent does on one line. Click a line for the details. Code is for software work: it also shows the start of every command and the lines changed in each file.")
+            Text("Simple shows each thing the agent does on one line. Click a line for the details. In Conversation, turn on Show tool calls to see these lines. Code is for software work: it also shows the start of every command and the lines changed in each file.")
                 .scaledFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         PreferencesPanel {
