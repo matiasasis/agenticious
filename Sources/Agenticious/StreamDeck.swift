@@ -49,10 +49,12 @@ enum StreamDeck {
         defer { NSGraphicsContext.restoreGraphicsState() }
         NSGraphicsContext.current = context
 
-        let (lime, violet) = (NSColor(AgenticiousStyle.lime), NSColor(AgenticiousStyle.violet))
+        // The deck keeps the app's own colors in every theme: its other keys are pictures drawn in them.
+        let palette = ThemePalette.agenticious
+        let (lime, violet) = (NSColor(palette.lime), NSColor(palette.violet))
         let bounds = NSRect(x: 0, y: 0, width: keySize, height: keySize)
         let card = NSBezierPath(roundedRect: bounds.insetBy(dx: 2, dy: 2), xRadius: 22, yRadius: 22)
-        NSGradient(starting: NSColor(AgenticiousStyle.panel), ending: violet.blended(withFraction: 0.78, of: NSColor(AgenticiousStyle.panel)) ?? violet)?
+        NSGradient(starting: NSColor(palette.panel), ending: violet.blended(withFraction: 0.78, of: NSColor(palette.panel)) ?? violet)?
             .draw(in: card, angle: -35)
         violet.withAlphaComponent(0.45).setStroke()
         card.lineWidth = 2

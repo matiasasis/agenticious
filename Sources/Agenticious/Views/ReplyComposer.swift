@@ -45,7 +45,7 @@ struct ReplyComposer: View {
                     .padding(.horizontal, 14).padding(.bottom, 8)
             }
         }
-        .background(Color.black.opacity(0.3))
+        .background(AgenticiousStyle.field)
         .overlay(alignment: .top) { Divider() }
         .fixedSize(horizontal: false, vertical: true)
     }

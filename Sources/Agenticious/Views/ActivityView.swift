@@ -167,7 +167,7 @@ struct ActivityCard: View {
                 // Shown as typed, a little wider than the replies around it.
                 ClampedText(text: entry.body, limit: ToolCallLimits.message, size: 12.5, name: "message")
                     .padding(.horizontal, 12).padding(.vertical, 12)
-                    .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 6))
+                    .background(AgenticiousStyle.field, in: RoundedRectangle(cornerRadius: 6))
                     .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.08)))
                     .padding(.horizontal, -12)
                     .accessibilityElement(children: .contain).accessibilityLabel(entry.displayTitle)
@@ -316,7 +316,7 @@ private struct ActivityMarkdown: View {
                 case let .code(code):
                     Text(code).scaledFont(.system(size: 12, design: .monospaced)).textSelection(.enabled)
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 6))
+                        .background(AgenticiousStyle.sunken, in: RoundedRectangle(cornerRadius: 6))
                 case let .diagram(diagram):
                     ScrollView(.horizontal) {
                         // Menlo's box-drawing glyphs fill the line, so borders join up; SF Mono's leave gaps.

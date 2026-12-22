@@ -60,13 +60,13 @@ private struct SnippetTextArea: NSViewRepresentable {
         textView.isAutomaticSpellingCorrectionEnabled = false
         textView.drawsBackground = false
         textView.textContainerInset = Self.inset
-        textView.insertionPointColor = NSColor(AgenticiousStyle.lime)
         textView.isVerticallyResizable = true
         textView.isHorizontallyResizable = false
         textView.autoresizingMask = [.width]
         textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         textView.textContainer?.widthTracksTextView = true
         textView.string = text
+        context.coordinator.theme = context.environment.appTheme
         context.coordinator.highlight(textView)
         context.coordinator.replacing = replacements?.sink { [weak textView] text in
             guard let textView else { return }
@@ -83,12 +83,15 @@ private struct SnippetTextArea: NSViewRepresentable {
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
-        let fontChanged = context.coordinator.parent.font != font
+        let theme = context.environment.appTheme
+        let styleChanged = context.coordinator.parent.font != font || context.coordinator.theme != theme
+        context.coordinator.theme = theme
         context.coordinator.parent = self
         guard let textView = scrollView.documentView as? FocusingTextView else { return }
         textView.onSubmit = onSubmit
         textView.onPasteImages = onPasteImages
-        guard textView.string != text || fontChanged else { return }
+        textView.insertionPointColor = NSColor(theme.palette.lime)
+        guard textView.string != text || styleChanged else { return }
         if textView.string != text { textView.string = text }
         context.coordinator.highlight(textView)
     }
@@ -105,6 +108,7 @@ private struct SnippetTextArea: NSViewRepresentable {
     final class Coordinator: NSObject, NSTextViewDelegate {
         var parent: SnippetTextArea
         var replacing: AnyCancellable?
+        var theme = AppTheme.agenticious
         private var isClosingFence = false
 
         init(_ parent: SnippetTextArea) { self.parent = parent }
@@ -129,15 +133,15 @@ private struct SnippetTextArea: NSViewRepresentable {
             guard !textView.hasMarkedText(), let storage = textView.textStorage else { return }
             let full = NSRange(location: 0, length: storage.length)
             let code = NSFont.monospacedSystemFont(ofSize: parent.font.pointSize * 0.92, weight: .regular)
-            let codeBackground = NSColor(AgenticiousStyle.violet).withAlphaComponent(0.12)
+            let codeBackground = NSColor(theme.palette.violet).withAlphaComponent(0.12)
             let styles = SnippetFences.styles(in: storage.string)
 
             storage.beginEditing()
-            storage.setAttributes([.font: parent.font, .foregroundColor: NSColor.labelColor], range: full)
+            storage.setAttributes([.font: parent.font, .foregroundColor: theme.palette.nsText], range: full)
             for range in styles.code { storage.addAttributes([.font: code, .backgroundColor: codeBackground], range: range) }
             for range in styles.fences { storage.addAttribute(.foregroundColor, value: NSColor.secondaryLabelColor, range: range) }
             storage.endEditing()
-            textView.typingAttributes = [.font: parent.font, .foregroundColor: NSColor.labelColor]
+            textView.typingAttributes = [.font: parent.font, .foregroundColor: theme.palette.nsText]
         }
     }
 }

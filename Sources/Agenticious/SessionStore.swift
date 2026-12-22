@@ -570,6 +570,7 @@ final class SessionStore: ObservableObject {
         let terminal = AgentTerminalView(frame: NSRect(x: 0, y: 0, width: 900, height: 500))
         // Before the process exists, so the CLI starts on the grid it will keep.
         terminal.setFontSize(NSFont.systemFontSize * TextScale.clamped(UserDefaults.standard.double(forKey: TextScale.key)))
+        terminal.apply(ThemeStore.shared.theme.palette.terminal)
         let bridge = TerminalBridge { [weak self, weak session, weak terminal] exitCode in
             guard let self, let session, let terminal, !session.isArchiving, session.isRunning,
                   session.terminalView === terminal else { return }
