@@ -77,7 +77,8 @@ final class CleanupReviewTests: XCTestCase {
         store.approveAllCleanup(store.cleanupChoices)
         XCTAssertEqual(store.selection, .session(archived.id))
         XCTAssertTrue(store.isCleaningUp)
-        XCTAssertEqual(store.cleanupProgress?.fractionRemaining, 1)
+        XCTAssertEqual(store.cleanupProgress?.remaining, 3)
+        XCTAssertEqual(store.cleanupDetail, "3 of 3 left")
         XCTAssertTrue(archived.isArchiving)
         XCTAssertFalse(active.isArchiving)
         XCTAssertTrue(active.unapprovedCleanup.isEmpty)
@@ -199,16 +200,18 @@ final class CleanupReviewTests: XCTestCase {
     }
 
     @MainActor
-    func testSidebarButtonHidesAfterApprovingOnlyActiveCommands() async throws {
+    func testFooterButtonSaysNothingIsLeftAfterApprovingOnlyActiveCommands() async throws {
         let bench = try CleanupBench(count: 1)
         defer { bench.close() }
         let store = bench.store
+        XCTAssertEqual(store.cleanupDetail, "1 command to review")
         store.showCleanup()
         store.approveAllCleanup(store.cleanupChoices)
         XCTAssertEqual(store.selection, .overview)
-        XCTAssertGreaterThan(NSHostingView(rootView: CleanupButton().environmentObject(store)).fittingSize.height, 0)
+        XCTAssertEqual(store.cleanupDetail, "1 of 1 left")
         try await bench.waitForBatch()
-        XCTAssertEqual(NSHostingView(rootView: CleanupButton().environmentObject(store)).fittingSize.height, 0)
+        XCTAssertEqual(store.cleanupDetail, "Nothing to review")
+        XCTAssertGreaterThan(NSHostingView(rootView: CleanupButton().environmentObject(store)).fittingSize.height, 0)
         XCTAssertFalse(store.sessions[0].isMarkedFinished)
         XCTAssertTrue(store.sessions[0].unapprovedCleanup.isEmpty)
     }

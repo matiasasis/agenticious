@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// In the sidebar, above History, while an update downloads or waits for a restart.
+/// At the bottom of the sidebar, while an update downloads or waits for a restart.
 struct UpdateReadyCard: View {
     @EnvironmentObject private var updater: AppUpdater
     @EnvironmentObject private var updates: UpdateCenter
