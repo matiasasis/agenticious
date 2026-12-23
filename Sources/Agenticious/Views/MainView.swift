@@ -488,7 +488,7 @@ private struct TaskCardContent: View {
             } else if let summary = session.launchFailureSummary {
                 notice(summary, symbol: "exclamationmark.triangle.fill", color: palette.foreground(status))
             }
-            if !session.unapprovedCleanup.isEmpty {
+            if fields[.cleanup], !session.unapprovedCleanup.isEmpty {
                 Label { Text("Cleanup pending · \(session.unapprovedCleanup.count)") } icon: { BroomIcon(size: 14) }
                     .scaledFont(.caption.weight(.semibold)).foregroundStyle(.orange)
             }
