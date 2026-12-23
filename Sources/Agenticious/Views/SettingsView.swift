@@ -199,6 +199,7 @@ private struct AppearancePreferencesView: View {
     private var home = TaskCardPreferences(.home)
     @AppStorage(TextScale.key) private var storedTextScale = 1.0
     @AppStorage(ConversationStyle.key) private var conversationStyle = ConversationStyle.simple
+    @AppStorage(ConversationStyle.showsToolCallsKey) private var showsToolCalls = false
     @Environment(\.textScale) private var textScale
 
     /// A size between two steps (from `-textScale`) shows as the nearer one.
@@ -221,12 +222,15 @@ private struct AppearancePreferencesView: View {
             StatusColorSettings()
         }
         PreferencesPanel {
+            Toggle(isOn: $showsToolCalls) { Text("Show tool calls").frame(maxWidth: .infinity, alignment: .leading) }
+            Text("Shows what every agent does, such as running a command or reading a file, in a block between its messages. The checkbox above each conversation changes this too.")
+                .scaledFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             PreferencesMenuRow(title: "Conversation style", picker: Picker("Conversation style", selection: $conversationStyle) {
                 ForEach(ConversationStyle.allCases, id: \.self) { style in
                     Text(style.title).scaledFont(.body, textScale).tag(style)
                 }
             })
-            Text("Simple shows each thing the agent does on one line. Click a line for the details. In Conversation, turn on Show tool calls to see these lines. Code is for software work: it also shows the start of every command and the lines changed in each file.")
+            Text("Simple keeps each block closed, on one line. Click it for the details. Code is for software work: commands and file changes start open, with what they printed or changed.")
                 .scaledFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         PreferencesPanel {

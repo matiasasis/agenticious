@@ -8,19 +8,20 @@ struct ActivityView: View {
     @State private var notice: String?
     @State private var loadedSession: UUID?
     @State private var followLatest = true
-    @AppStorage("showToolCalls") private var showTools = false
+    @AppStorage(ConversationStyle.showsToolCallsKey) private var showTools = false
     @Environment(\.textScale) private var textScale
 
     private var emptyState: some View {
         ContentUnavailableView {
-            Label("No activity yet", systemImage: "text.bubble").scaledFont(.largeTitle.bold())
+            Label(entries.isEmpty ? "No activity yet" : "No messages yet", systemImage: "text.bubble").scaledFont(.largeTitle.bold())
         } description: {
-            Text("Messages and tool calls appear here when the provider writes them to this session’s log.").scaledFont(.body)
+            Text(entries.isEmpty ? "The agent’s messages appear here when it writes them to this session’s log."
+                 : "The agent hasn’t written a message yet. Turn on Show tool calls to see what it’s doing.").scaledFont(.body)
         }
     }
 
     private var visibleEntries: [ActivityEntry] {
-        session.isOngoing && !showTools ? entries.filter { $0.kind != .tool } : entries
+        showTools ? entries : entries.filter { $0.kind != .tool }
     }
 
     var body: some View {
@@ -29,7 +30,7 @@ struct ActivityView: View {
                 Label(session.isOngoing ? "Conversation" : "Live activity", systemImage: session.isOngoing ? "bubble.left.and.bubble.right" : "waveform.path")
                     .scaledFont(.caption.weight(.semibold)).foregroundStyle(AgenticiousStyle.violet)
                 Spacer()
-                if session.isOngoing { Toggle("Show tool calls", isOn: $showTools).toggleStyle(.checkbox).scaledFont(.caption) }
+                Toggle("Show tool calls", isOn: $showTools).toggleStyle(.checkbox).scaledFont(.caption)
                 Toggle("Follow latest", isOn: $followLatest).toggleStyle(.checkbox).scaledFont(.caption)
                 Button("Respond in terminal", action: openTerminal).buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
             }.padding(.horizontal, 12).padding(.vertical, 8)
@@ -86,7 +87,7 @@ struct ActivityView: View {
                 .overlay {
                     if loadedSession != session.id {
                         BackgroundTaskLabel(task: "Loading activity…")
-                    } else if entries.isEmpty && !session.isOngoing {
+                    } else if visibleEntries.isEmpty && !session.isOngoing {
                         // The notice line sits at the top of the same pane: keep the empty state clear of it.
                         let clearance: CGFloat = notice == nil ? 0 : 20 * textScale
                         ViewThatFits(in: .vertical) {

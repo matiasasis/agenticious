@@ -32,6 +32,12 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 
 ## Unreleased
 
+These changes are in the source code and will be in the next download.
+
+- **What the agent does sits in blocks.** Each command, file or search has its own block between the agent’s messages. In the **Code**
+  [conversation style](#conversation-style), commands and file changes start open, with up to 10 lines of the command and what it printed below.
+- **Show tool calls works for every agent.** One setting now covers tasks and ongoing sessions, with any preset. It’s off until you turn it on, so
+  **Activity** also starts with only messages. Find it above each conversation and in **Settings → Preferences → Appearance**.
 - **Shorter agent cards.** Cards in the sidebar and on Home no longer show **Cleanup pending** unless you turn on
   **Pending cleanup** in [**Appearance → Task cards**](#settings-and-the-menu-bar). The broom in
   [the footer](#the-footer) still counts the commands to review.
@@ -589,6 +595,10 @@ It applies at once, to every agent.
 | **Simple** (default) | One line for each thing the agent does, with its own description when it gives one. Your messages use the regular font. |
 | **Code** | Also each command’s folder, its first 3 lines and the first 6 lines it printed (14 when it failed). File changes show their first 10 lines, removed ones marked `-` and added ones `+`. Your messages use a code font. |
 
+**Unreleased:** each thing the agent does sits in its own block. **Simple** keeps the block closed on one line, and **Code** opens
+commands (their first 10 lines) and file changes. **Show tool calls**, in the same place in Settings, shows or hides the blocks
+for every agent and preset. It’s off until you turn it on.
+
 ### Text size
 
 **Settings → Preferences → Appearance → Text size** scales the app's text from 100% to 150% in steps of 10%, and applies as you choose: the main window with its sheets and popovers, the menu bar panel, the floating Summon window, reply boxes, and the embedded terminal, which reflows to the new size. **View → Make Text Bigger** (**⌘+**, or **⌘=** without Shift), **Make Text Smaller** (**⌘−**), and **Actual Size** (**⌘0**) do the same from the keyboard while the main window is in front. Symbols set in text grow with it, and a box that holds text grows where the text would otherwise be cut off; spacing, corner radii, and decorative sizes stay as they are. Menus, tooltips, segmented controls, and the menu bar itself are drawn by macOS and keep the system's size. The app's own messages and confirmations follow the text size.
@@ -649,7 +659,8 @@ Web and email links open in their usual apps. File links reveal the selected fil
   A failure opens by itself. Long text starts with its first lines and a **Show full…** button.
 - For software work, choose the **Code** [conversation style](#conversation-style) to see commands and file changes without clicking.
 - **Show tool calls** is off until you turn it on, and the app remembers your choice.
-  **Activity** always shows what the agent does.
+  In 1.14.0 it applies to ongoing sessions only, and **Activity** always shows what the agent does.
+  **Unreleased:** it applies to tasks too, and is also in **Settings → Preferences → Appearance**.
 - The reply box fills the bottom edge. Its placeholder has the shortcut for a new line.
 
 After you choose **Continue** on a **Done** task, your follow-up appears under
