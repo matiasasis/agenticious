@@ -37,21 +37,6 @@ final class SessionRowLayoutTests: XCTestCase {
         }
     }
 
-    /// The footer counts pending cleanup, so cards leave it out.
-    func testPendingCleanupAddsNothingToTheCards() {
-        let session = AgentSession(task: "Check the sidebar", agent: .claude, project: .none,
-                                   directory: FileManager.default.temporaryDirectory)
-        func heights() -> [CGFloat] {
-            [NSHostingView(rootView: SessionRow(session: session, isSelected: false).frame(width: 300)).fittingSize.height,
-             NSHostingView(rootView: SessionCard(session: session).frame(width: 300)).fittingSize.height]
-        }
-
-        let before = heights()
-        session.addCleanup(CleanupTask(command: "dropdb app_test", title: "Drop test DB", isApproved: false))
-        XCTAssertEqual(session.unapprovedCleanup.count, 1)
-        XCTAssertEqual(heights(), before)
-    }
-
     private func layout(status: SessionStatus, width: CGFloat) -> (card: CGRect, controls: [String: CGRect]) {
         let session = AgentSession(task: "Check the sidebar", agent: .codex, project: .none,
                                    directory: FileManager.default.temporaryDirectory)

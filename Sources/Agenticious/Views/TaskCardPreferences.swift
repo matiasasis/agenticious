@@ -17,6 +17,8 @@ struct TaskCardFields: OptionSet, Hashable {
     static let startup = Self(rawValue: 1 << 11)
     /// Only read with `.agent`: the agent's name as text instead of its badge.
     static let agentAsText = Self(rawValue: 1 << 12)
+    /// Off by default: the footer already counts the commands to review.
+    static let cleanup = Self(rawValue: 1 << 13)
 
     enum AgentStyle: CaseIterable {
         case badge, text, hidden
