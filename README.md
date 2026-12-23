@@ -556,11 +556,12 @@ The preview shows the result on a card. **Restore defaults** resets all status c
 ### Theme
 
 In **Settings → Preferences → Appearance → Theme**, choose **Agenticious** (the default) or **BlackFox**,
-a softer gray and blue look. The whole app changes at once, open terminals included. Your
+a gray and blue look. (**Unreleased:** BlackFox is much darker, with near-black backgrounds, brighter text and
+deeper mint, blue and red accents.) The whole app changes at once, open terminals included. Your
 [status colors](#settings-and-the-menu-bar) stay as you set them, and Stream Deck keys keep the Agenticious colors.
 Agents that choose their own exact terminal colors keep them.
 
-BlackFox uses the colors of [BlackFox for Zed](https://github.com/matejcerny/BlackFoxZed) by Matěj Černý.
+BlackFox is inspired by [BlackFox for Zed](https://github.com/matejcerny/BlackFoxZed) by Matěj Černý.
 Launching with `-appTheme blackfox` starts the app in that theme.
 
 ### Archiving
