@@ -30,21 +30,13 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 4. Open the agent’s card. Follow a task in **Activity** or an ongoing session in **Conversation**.
    When the agent is ready, [send a reply](#replies-and-attachments) or open **Terminal** to answer a startup prompt.
 
-## Unreleased
+## What's new in 1.15.1
 
+- **BlackFox is much darker, with more contrast.** Backgrounds are near black in the app and its terminals, text is brighter and the
+  mint, blue and red accents are deeper. Choose it in [Settings → Preferences → Appearance](#theme).
 - **Queued messages no longer hide the end of the conversation.** If you’re at the end, it stays in view as the
   [queue](#queued-messages) opens and grows. If you scrolled up to read, the conversation keeps your place, also when new messages arrive.
   See [Follow latest](#activity-and-terminal).
-
-## What's new in 1.15.0
-
-- **What the agent does sits in blocks.** Each command, file or search has its own block between the agent’s messages. In the **Code**
-  [conversation style](#conversation-style), commands and file changes start open, with up to 10 lines of the command and what it printed below.
-- **Show tool calls works for every agent.** One setting now covers tasks and ongoing sessions, with any preset. It’s off until you turn it on, so
-  **Activity** also starts with only messages. Find it above each conversation and in **Settings → Preferences → Appearance**.
-- **Shorter agent cards.** Cards in the sidebar and on Home no longer show **Cleanup pending** unless you turn on
-  **Pending cleanup** in [**Appearance → Task cards**](#settings-and-the-menu-bar). The broom in
-  [the footer](#the-footer) still counts the commands to review.
 
 See [all releases](https://github.com/matiasasis/agenticious/releases) for downloads, checksums and earlier changes.
 
@@ -138,7 +130,7 @@ The reply box stays open while the agent works, in tasks and ongoing sessions. P
 the message joins the queue above the box. When the agent’s turn ends, the first message goes out. The rest follow
 one at a time, each after the next turn.
 
-**Unreleased:** the end of the conversation stays in view above the queue, unless you scrolled up to read.
+The end of the conversation stays in view above the queue, unless you scrolled up to read.
 
 | To | In the queue |
 | --- | --- |
@@ -564,8 +556,7 @@ The preview shows the result on a card. **Restore defaults** resets all status c
 ### Theme
 
 In **Settings → Preferences → Appearance → Theme**, choose **Agenticious** (the default) or **BlackFox**,
-a gray and blue look. (**Unreleased:** BlackFox is much darker, with near-black backgrounds, brighter text and
-deeper mint, blue and red accents.) The whole app changes at once, open terminals included. Your
+a near-black look with bright text and mint and blue accents. The whole app changes at once, open terminals included. Your
 [status colors](#settings-and-the-menu-bar) stay as you set them, and Stream Deck keys keep the Agenticious colors.
 Agents that choose their own exact terminal colors keep them.
 
@@ -645,8 +636,7 @@ Click a step card to read its full title and note.
 
 Tasks open in **Activity**. Ongoing sessions open in **Conversation**. In both, **Show tool calls**
 shows or hides the agent’s actions. Use **Follow latest** to keep new entries in view.
-**Unreleased:** scroll up to read and **Follow latest** keeps your place. Scroll back to the end, or turn it off and on, to follow again.
-In 1.15.0, each new entry takes you to the end.
+Scroll up to read and **Follow latest** keeps your place. Scroll back to the end, or turn it off and on, to follow again.
 
 Web and email links open in their usual apps. File links reveal the selected file in Finder.
 
@@ -877,7 +867,17 @@ plugin links on the [download page](https://matiasasis.github.io/agenticious/) a
 ## Earlier releases
 
 <details>
-<summary>Highlights from 1.1.0 through 1.14.0</summary>
+<summary>Highlights from 1.1.0 through 1.15.0</summary>
+
+### What's new in 1.15.0
+
+- **What the agent does sits in blocks.** Each command, file or search has its own block between the agent’s messages. In the **Code**
+  [conversation style](#conversation-style), commands and file changes start open, with up to 10 lines of the command and what it printed below.
+- **Show tool calls works for every agent.** One setting now covers tasks and ongoing sessions, with any preset. It’s off until you turn it on, so
+  **Activity** also starts with only messages. Find it above each conversation and in **Settings → Preferences → Appearance**.
+- **Shorter agent cards.** Cards in the sidebar and on Home no longer show **Cleanup pending** unless you turn on
+  **Pending cleanup** in [**Appearance → Task cards**](#settings-and-the-menu-bar). The broom in
+  [the footer](#the-footer) still counts the commands to review.
 
 ### What's new in 1.14.0
 
