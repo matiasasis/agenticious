@@ -30,6 +30,11 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 4. Open the agent’s card. Follow a task in **Activity** or an ongoing session in **Conversation**.
    When the agent is ready, [send a reply](#replies-and-attachments) or open **Terminal** to answer a startup prompt.
 
+## Unreleased
+
+- **Shorter agent cards.** Cards in the sidebar and on Home no longer show **Cleanup pending**. The broom in
+  [the footer](#the-footer) still counts the commands to review.
+
 ## What's new in 1.14.0
 
 - **A footer along the bottom of the window.** [History, Cleanup and Work to review](#the-footer) are now small icons there,
@@ -743,6 +748,7 @@ The **Cleanup** count, beside the broom in [the footer](#the-footer), includes c
 Select it to see them by workspace and task. **Approve** schedules a command for when the agent stops.
 For an archived task, **Approve & run** or **Retry** runs just that item. **Discard** forgets it without
 running it. Resolving the last item releases a clean, unshared worktree.
+In 1.14.0, an agent’s card also shows **Cleanup pending**. **Unreleased:** the card no longer shows it.
 
 Review every command before choosing **Approve and run** across workspaces. You return to the previous page
 while archived commands run in the background, including retries. Other agents’ commands wait until
