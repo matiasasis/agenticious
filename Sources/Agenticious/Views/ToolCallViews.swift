@@ -6,6 +6,8 @@ enum ConversationStyle: String, CaseIterable {
     case simple, code
 
     static let key = "conversationStyle"
+    /// Whether to show the agent's work at all, for every agent and preset. Off until someone turns it on.
+    static let showsToolCallsKey = "showToolCalls"
 
     var title: String {
         switch self {
@@ -15,8 +17,8 @@ enum ConversationStyle: String, CaseIterable {
     }
 }
 
-/// What the agent did, in the conversation: one quiet line each, which opens up on request. In the code style,
-/// commands and file changes get a card with the start of their text.
+/// What the agent did, in the conversation: a block each, closed to one line until you click it. In the code style,
+/// commands and file changes start open.
 struct ToolCallView: View {
     let entry: ActivityEntry
     let isRunning: Bool
@@ -24,15 +26,15 @@ struct ToolCallView: View {
 
     var body: some View {
         if style == .code, entry.isCommand || entry.isDiff {
-            ToolCard(entry: entry, isRunning: isRunning)
+            OpenToolBlock(entry: entry, isRunning: isRunning)
         } else {
-            ToolLine(entry: entry, isRunning: isRunning)
+            ClosedToolBlock(entry: entry, isRunning: isRunning)
         }
     }
 }
 
 enum ToolCallLimits {
-    static let command = 3
+    static let command = 10
     static let diff = 10
     static let output = 6
     /// A failure is worth more room: what went wrong is often a few lines down.
@@ -42,7 +44,28 @@ enum ToolCallLimits {
     static func output(_ state: ActivityEntry.State) -> Int { state == .failed ? failedOutput : output }
 }
 
-private struct ToolCard: View {
+private extension View {
+    /// The top of a block: what the agent did.
+    func toolBlockHeader() -> some View {
+        padding(.horizontal, 10).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(AgenticiousStyle.raised)
+    }
+
+    /// The rest of a block: the details, and what came out.
+    func toolBlockContent() -> some View {
+        padding(10).frame(maxWidth: .infinity, alignment: .leading)
+            .background(AgenticiousStyle.sunken)
+    }
+
+    func toolBlock(_ state: ActivityEntry.State) -> some View {
+        clipShape(RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6)
+                .stroke(state == .failed ? AgenticiousStyle.coral.opacity(0.5) : Color.primary.opacity(0.08)))
+    }
+}
+
+private struct OpenToolBlock: View {
     let entry: ActivityEntry
     let isRunning: Bool
 
@@ -62,19 +85,13 @@ private struct ToolCard: View {
                 ClampedText(text: entry.body, limit: entry.isDiff ? ToolCallLimits.diff : ToolCallLimits.command,
                             size: 12, isDiff: entry.isDiff, name: entry.isDiff ? "change" : "command")
             }
-            .padding(.horizontal, 10).padding(.vertical, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(AgenticiousStyle.raised)
+            .toolBlockHeader()
             if showsOutput {
                 ClampedText(text: entry.output, limit: ToolCallLimits.output(entry.state), size: 11.5, name: "output")
-                    .padding(10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(AgenticiousStyle.sunken)
+                    .toolBlockContent()
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6)
-            .stroke(entry.state == .failed ? AgenticiousStyle.coral.opacity(0.5) : Color.primary.opacity(0.08)))
+        .toolBlock(entry.state)
     }
 
     @ViewBuilder private var caption: some View {
@@ -88,7 +105,7 @@ private struct ToolCard: View {
     }
 }
 
-private struct ToolLine: View {
+private struct ClosedToolBlock: View {
     let entry: ActivityEntry
     let isRunning: Bool
     @State private var expanded = false
@@ -114,7 +131,7 @@ private struct ToolLine: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
             Button { expanded.toggle() } label: {
                 HStack(spacing: 8) {
                     Image(systemName: symbol).scaledFrame(width: 16)
@@ -123,17 +140,19 @@ private struct ToolLine: View {
                         Text(detail).scaledFont(style == .code ? .system(size: 11.5, design: .monospaced) : .system(size: 12))
                             .foregroundStyle(.primary.opacity(0.75)).lineLimit(1).truncationMode(.middle)
                     }
+                    Spacer(minLength: 0)
                     ToolStateIcon(state: entry.state, isRunning: isRunning)
                     Image(systemName: expanded ? "chevron.down" : "chevron.right").scaledFont(.caption2).opacity(0.6)
-                    Spacer(minLength: 0)
                 }
-                .scaledFont(.system(size: 12)).foregroundStyle(.secondary).contentShape(Rectangle())
+                .scaledFont(.system(size: 12)).foregroundStyle(.secondary)
+                .toolBlockHeader().contentShape(Rectangle())
             }
             .buttonStyle(.plain).linkCursor()
             .help(expanded ? "Hide details" : "Show details")
             .accessibilityValue(expanded ? "Expanded" : "Collapsed")
-            if expanded || (entry.state == .failed && !output.isEmpty) { details }
+            if expanded || (entry.state == .failed && !output.isEmpty) { details.toolBlockContent() }
         }
+        .toolBlock(entry.state)
     }
 
     private var details: some View {
@@ -157,10 +176,6 @@ private struct ToolLine: View {
                 ClampedText(text: output, limit: ToolCallLimits.output(entry.state), size: 11.5, name: "output")
             }
         }
-        .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-        .background(AgenticiousStyle.sunken, in: RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6)
-            .stroke(entry.state == .failed ? AgenticiousStyle.coral.opacity(0.5) : Color.primary.opacity(0.08)))
     }
 }
 

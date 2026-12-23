@@ -79,7 +79,7 @@ final class ToolCallViewTests: XCTestCase {
     }
 
     @MainActor
-    func testCommandsAndChangesTakeOneLineUnlessTheCodeStyleIsChosen() throws {
+    func testBlocksStayClosedOnOneLineUnlessTheCodeStyleIsChosen() throws {
         XCTAssertEqual(try claude("Bash", ["command": "ls -la", "description": "List the files"]).detail, "List the files")
         let command = ActivityEntry(id: "c", kind: .tool, title: "Bash", body: (1...9).map { "echo \($0)" }.joined(separator: "\n"), output: "1\n2\n3")
         var change = ActivityEntry(id: "d", kind: .tool, title: "Edit", body: "- old\n+ new\n+ more", output: "ok", file: "/tmp/notes.md")
@@ -87,7 +87,7 @@ final class ToolCallViewTests: XCTestCase {
         for entry in [command, change] {
             let simple = host(ActivityCard(entry: entry, agent: .claude), width: 500, style: .simple)
             let line = simple.fittingSize.height
-            XCTAssertLessThan(line, 24)
+            XCTAssertLessThan(line, 40)
             XCTAssertNil(button("Copy", in: simple))
             XCTAssertEqual(try XCTUnwrap(button(entry.displayTitle, in: simple)).accessibilityPerformPress?(), true)
             settle(simple)
@@ -105,10 +105,10 @@ final class ToolCallViewTests: XCTestCase {
         func command(_ body: String) -> ActivityEntry {
             ActivityEntry(id: "t", kind: .tool, title: "Bash", body: body, directory: "/code/app")
         }
-        for body in [(1...20).map { "echo \($0)" }.joined(separator: "\n"), String(repeating: "word ", count: 200)] {
+        for body in [(1...40).map { "echo \($0)" }.joined(separator: "\n"), String(repeating: "word ", count: 400)] {
             let host = host(ActivityCard(entry: command(body), agent: .claude), width: 500, style: .code)
             let short = host.fittingSize.height
-            XCTAssertLessThan(short, 120)
+            XCTAssertLessThan(short, 230)
             let more = try XCTUnwrap(button("Show full command", in: host), "\(accessibilityLabels(host))")
             XCTAssertEqual(more.accessibilityPerformPress?(), true)
             settle(host)
@@ -117,7 +117,8 @@ final class ToolCallViewTests: XCTestCase {
             settle(host)
             XCTAssertEqual(host.fittingSize.height, short)
         }
-        XCTAssertNil(button("Show full command", in: host(ActivityCard(entry: command("echo 1\necho 2\necho 3"), agent: .claude), width: 500)))
+        let fits = command((1...10).map { "echo \($0)" }.joined(separator: "\n"))
+        XCTAssertNil(button("Show full command", in: host(ActivityCard(entry: fits, agent: .claude), width: 500, style: .code)))
     }
 
     @MainActor
@@ -141,7 +142,13 @@ final class ToolCallViewTests: XCTestCase {
     }
 
     @MainActor
-    func testAConversationHidesToolCallsUntilAskedFor() async throws {
+    func testOngoingSessionsHideToolCallsUntilAskedFor() async throws { try await checkToolCallsHideUntilAskedFor(.ongoing) }
+
+    @MainActor
+    func testTasksHideToolCallsUntilAskedFor() async throws { try await checkToolCallsHideUntilAskedFor(.task) }
+
+    @MainActor
+    private func checkToolCallsHideUntilAskedFor(_ mode: SessionMode) async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder.appendingPathComponent("projects/x"), withIntermediateDirectories: true)
         setenv("CLAUDE_CONFIG_DIR", folder.path, 1)
@@ -159,7 +166,7 @@ final class ToolCallViewTests: XCTestCase {
         }
         try log.joined(separator: "\n").write(to: folder.appendingPathComponent("projects/x/chat.jsonl"), atomically: true, encoding: .utf8)
         let session = AgentSession(task: "Hi", agent: .claude, project: .none, directory: URL(fileURLWithPath: "/tmp"),
-                                   taskType: TaskType(template: TaskTemplate(name: "Chat", sessionMode: .ongoing), input: "Hi"))
+                                   taskType: TaskType(template: TaskTemplate(name: "Any preset", sessionMode: mode), input: "Hi"))
         session.conversationID = "chat"
         let store = SessionStore(databaseURL: folder.appendingPathComponent("test.sqlite"), port: 0)
         let view = host(ActivityView(session: session, openTerminal: {}).frame(height: 600).defaultAppStorage(defaults)
