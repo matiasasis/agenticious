@@ -30,9 +30,7 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 4. Open the agent’s card. Follow a task in **Activity** or an ongoing session in **Conversation**.
    When the agent is ready, [send a reply](#replies-and-attachments) or open **Terminal** to answer a startup prompt.
 
-## Unreleased
-
-These changes are in the source code and will be in the next download.
+## What's new in 1.15.0
 
 - **What the agent does sits in blocks.** Each command, file or search has its own block between the agent’s messages. In the **Code**
   [conversation style](#conversation-style), commands and file changes start open, with up to 10 lines of the command and what it printed below.
@@ -41,15 +39,6 @@ These changes are in the source code and will be in the next download.
 - **Shorter agent cards.** Cards in the sidebar and on Home no longer show **Cleanup pending** unless you turn on
   **Pending cleanup** in [**Appearance → Task cards**](#settings-and-the-menu-bar). The broom in
   [the footer](#the-footer) still counts the commands to review.
-
-## What's new in 1.14.0
-
-- **A footer along the bottom of the window.** [History, Cleanup and Work to review](#the-footer) are now small icons there,
-  on every screen, which leaves more room for agents in the sidebar. Rest the pointer on an icon to see its name and what’s waiting.
-- **A broom for Cleanup.** It is always in the footer: orange with a number when commands need review, dimmed when there are none.
-- **Your messages are back on the right**, in a bubble as wide as what you typed. The agent’s replies stay on the left. See [Activity](#activity-and-terminal).
-- **Conversation shows only messages at first.** Turn on **Show tool calls** to see the commands and other actions too. If you already
-  changed that setting, the app keeps your choice.
 
 See [all releases](https://github.com/matiasasis/agenticious/releases) for downloads, checksums and earlier changes.
 
@@ -552,7 +541,7 @@ In **Appearance → Task cards**, select **Sidebar** or **Home**. Choose **Regul
 and preview the result. Each size and location remembers its own settings. For example, keep the
 step count, hide the progress bar or show the worktree folder beside the branch. Questions and
 errors stay visible. If you hide sidebar actions, open the agent to use them.
-**Unreleased:** **Pending cleanup** shows how many of an agent’s [cleanup commands](#cleanup-tasks) need review. It is off until you turn it on.
+**Pending cleanup** shows how many of an agent’s [cleanup commands](#cleanup-tasks) need review. It is off until you turn it on.
 Messages and confirmations appear in the app and let you copy their text.
 
 Under **Agent**, **Badge with logo** shows the name and logo,
@@ -592,12 +581,10 @@ It applies at once, to every agent.
 
 | Style | What you see |
 | --- | --- |
-| **Simple** (default) | One line for each thing the agent does, with its own description when it gives one. Your messages use the regular font. |
-| **Code** | Also each command’s folder, its first 3 lines and the first 6 lines it printed (14 when it failed). File changes show their first 10 lines, removed ones marked `-` and added ones `+`. Your messages use a code font. |
+| **Simple** (default) | A closed block for each thing the agent does, on one line, with its own description when it gives one. Your messages use the regular font. |
+| **Code** | Commands and file changes start open. A command shows its folder, its first 10 lines and the first 6 lines it printed (14 when it failed). File changes show their first 10 lines, removed ones marked `-` and added ones `+`. Your messages use a code font. |
 
-**Unreleased:** each thing the agent does sits in its own block. **Simple** keeps the block closed on one line, and **Code** opens
-commands (their first 10 lines) and file changes. **Show tool calls**, in the same place in Settings, shows or hides the blocks
-for every agent and preset. It’s off until you turn it on.
+**Show tool calls**, in the same place in Settings, shows or hides the blocks for every agent and preset. It’s off until you turn it on.
 
 ### Text size
 
@@ -647,7 +634,7 @@ Click a step card to read its full title and note.
 
 ### Activity and terminal
 
-Tasks open in **Activity**. Ongoing sessions open in **Conversation**, where **Show tool calls**
+Tasks open in **Activity**. Ongoing sessions open in **Conversation**. In both, **Show tool calls**
 shows or hides the agent’s actions. Use **Follow latest** to keep new entries in view.
 Web and email links open in their usual apps. File links reveal the selected file in Finder.
 
@@ -655,12 +642,11 @@ Web and email links open in their usual apps. File links reveal the selected fil
 - Images you attached to a reply appear as thumbnails under your text. Click one to open it. Attached files appear by name;
   click one to show it in Finder. An image whose saved copy is gone, such as after archiving, shows as **Image**.
   The agent still receives the paths, which you can see in **Terminal** or the provider's log.
-- Each thing the agent does takes one line. Click it for the details, such as the command it ran or the lines it changed.
+- Each thing the agent does has its own block, closed on one line. Click it for the details, such as the command it ran or the lines it changed.
   A failure opens by itself. Long text starts with its first lines and a **Show full…** button.
 - For software work, choose the **Code** [conversation style](#conversation-style) to see commands and file changes without clicking.
 - **Show tool calls** is off until you turn it on, and the app remembers your choice.
-  In 1.14.0 it applies to ongoing sessions only, and **Activity** always shows what the agent does.
-  **Unreleased:** it applies to tasks too, and is also in **Settings → Preferences → Appearance**.
+  It covers every agent, and is also in **Settings → Preferences → Appearance**.
 - The reply box fills the bottom edge. Its placeholder has the shortcut for a new line.
 
 After you choose **Continue** on a **Done** task, your follow-up appears under
@@ -761,7 +747,7 @@ The **Cleanup** count, beside the broom in [the footer](#the-footer), includes c
 Select it to see them by workspace and task. **Approve** schedules a command for when the agent stops.
 For an archived task, **Approve & run** or **Retry** runs just that item. **Discard** forgets it without
 running it. Resolving the last item releases a clean, unshared worktree.
-In 1.14.0, an agent’s card also shows **Cleanup pending**. **Unreleased:** the card leaves it out
+An agent’s card leaves out **Cleanup pending**
 unless you turn on **Pending cleanup** in [**Appearance → Task cards**](#settings-and-the-menu-bar).
 
 Review every command before choosing **Approve and run** across workspaces. You return to the previous page
@@ -879,7 +865,16 @@ plugin links on the [download page](https://matiasasis.github.io/agenticious/) a
 ## Earlier releases
 
 <details>
-<summary>Highlights from 1.1.0 through 1.13.0</summary>
+<summary>Highlights from 1.1.0 through 1.14.0</summary>
+
+### What's new in 1.14.0
+
+- **A footer along the bottom of the window.** [History, Cleanup and Work to review](#the-footer) are now small icons there,
+  on every screen, which leaves more room for agents in the sidebar. Rest the pointer on an icon to see its name and what’s waiting.
+- **A broom for Cleanup.** It is always in the footer: orange with a number when commands need review, dimmed when there are none.
+- **Your messages are back on the right**, in a bubble as wide as what you typed. The agent’s replies stay on the left. See [Activity](#activity-and-terminal).
+- **Conversation shows only messages at first.** Turn on **Show tool calls** to see the commands and other actions too. If you already
+  changed that setting, the app keeps your choice.
 
 ### What's new in 1.13.0
 
