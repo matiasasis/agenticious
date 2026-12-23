@@ -30,32 +30,14 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 4. Open the agent’s card. Follow a task in **Activity** or an ongoing session in **Conversation**.
    When the agent is ready, [send a reply](#replies-and-attachments) or open **Terminal** to answer a startup prompt.
 
-## Unreleased
-
-These changes are in the source code and will be in the next download.
+## What's new in 1.14.0
 
 - **A footer along the bottom of the window.** [History, Cleanup and Work to review](#the-footer) are now small icons there,
   on every screen, which leaves more room for agents in the sidebar. Rest the pointer on an icon to see its name and what’s waiting.
 - **A broom for Cleanup.** It is always in the footer: orange with a number when commands need review, dimmed when there are none.
-  In 1.13.0 and earlier, all three are buttons at the bottom of the sidebar.
 - **Your messages are back on the right**, in a bubble as wide as what you typed. The agent’s replies stay on the left. See [Activity](#activity-and-terminal).
 - **Conversation shows only messages at first.** Turn on **Show tool calls** to see the commands and other actions too. If you already
   changed that setting, the app keeps your choice.
-
-## What's new in 1.13.0
-
-- **Queue messages while the agent works.** Press **Return** and your message waits [above the reply box](#queued-messages).
-  It goes out when the agent’s turn ends. Edit it, delete it or choose **Send now**.
-- **Pick a theme.** Choose **Agenticious** or **BlackFox** in [Settings → Preferences → Appearance](#theme).
-- **A cleaner conversation.** In [Activity and Conversation](#activity-and-terminal), the agent’s replies read as plain
-  text. Your messages stand out in a dark box as you typed them.
-- **Your messages show only your words.** Images you attached appear as thumbnails under the text and files by name,
-  in place of the instructions and paths Agenticious sends the agent. See [Activity](#activity-and-terminal).
-- **One line for each thing the agent does.** Click a line for the details. Failures open by themselves.
-- **A Code style for software work.** It shows the start of each command, what it printed and the lines changed in each file.
-  Turn it on in [Settings → Preferences → Appearance](#conversation-style).
-- **Tool calls show from the start** in Conversation. Turn off **Show tool calls** to see only messages; the app remembers your choice.
-- **New messages appear sooner**, usually in under a second.
 
 See [all releases](https://github.com/matiasasis/agenticious/releases) for downloads, checksums and earlier changes.
 
@@ -93,7 +75,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 - **[Theme](#theme)** and **[Conversation style](#conversation-style)** set how the app looks and how much of the agent’s work you see.
 - **[Replies and attachments](#replies-and-attachments)** let you send screenshots, attach files and check context usage.
 - **[Cleanup tasks](#cleanup-tasks)** let you review commands when you finish a task or approve them together in **Cleanup**.
-- **[The footer](#the-footer)** (unreleased) opens History, Cleanup and Work to review from any screen.
+- **[The footer](#the-footer)** opens History, Cleanup and Work to review from any screen.
 - **[Work to review](#work-to-review)** finds changes in idle Git worktrees. Ask an agent what’s worth keeping after cleanup or run an optional project check.
 - **Software updates**: check Agenticious, Claude Code, Codex and Oh My Zsh in Settings → Updates. The globe shows how many updates are available.
   Install an Agenticious update once no agent is working.
@@ -464,8 +446,7 @@ on your input or approval, including **Permission required**. Waiting and idle p
 
 #### The footer
 
-**Unreleased.** A thin bar along the bottom of the window stays in place on every screen. In 1.13.0 and
-earlier, these are labeled buttons at the bottom of the sidebar.
+A thin bar along the bottom of the window stays in place on every screen.
 
 | Icon | Opens | What it shows |
 | --- | --- | --- |
@@ -653,15 +634,14 @@ Tasks open in **Activity**. Ongoing sessions open in **Conversation**, where **S
 shows or hides the agent’s actions. Use **Follow latest** to keep new entries in view.
 Web and email links open in their usual apps. File links reveal the selected file in Finder.
 
-- Replies are plain text, with a copy button under the last one of each turn. Your messages sit in a dark box.
-  **Unreleased:** your messages sit in a bubble on the right.
+- Replies are plain text, with a copy button under the last one of each turn. Your messages sit in a bubble on the right.
 - Images you attached to a reply appear as thumbnails under your text. Click one to open it. Attached files appear by name;
   click one to show it in Finder. An image whose saved copy is gone, such as after archiving, shows as **Image**.
   The agent still receives the paths, which you can see in **Terminal** or the provider's log.
 - Each thing the agent does takes one line. Click it for the details, such as the command it ran or the lines it changed.
   A failure opens by itself. Long text starts with its first lines and a **Show full…** button.
 - For software work, choose the **Code** [conversation style](#conversation-style) to see commands and file changes without clicking.
-- **Show tool calls** is on until you turn it off, and the app remembers your choice. **Unreleased:** it’s off until you turn it on.
+- **Show tool calls** is off until you turn it on, and the app remembers your choice.
   **Activity** always shows what the agent does.
 - The reply box fills the bottom edge. Its placeholder has the shortcut for a new line.
 
@@ -767,8 +747,7 @@ running it. Resolving the last item releases a clean, unshared worktree.
 Review every command before choosing **Approve and run** across workspaces. You return to the previous page
 while archived commands run in the background, including retries. Other agents’ commands wait until
 they finish. The count shows how many items remain in this batch. At zero, the broom dims
-unless a command failed or more items need review. In 1.13.0 and earlier, the button is in the sidebar,
-an orange fill also tracks progress, and the button disappears at zero. Busy sessions and commands added
+unless a command failed or more items need review. Busy sessions and commands added
 after approval stay out of the batch. Choose **Back** to leave Cleanup without approving anything.
 
 **Back** and **Approve and run** stay visible as you scroll or discard items in a long list.
@@ -824,7 +803,7 @@ To check projects independently of cleanup, go to **Settings → Preferences →
 → Work to review**. Choose **Refresh** for a single check or set an interval of six hours, one day
 or one week. The default is **Only when I press Refresh**. Scheduled checks run while Agenticious
 is in front and catch up when you return. Open **Work to review** in [the footer](#the-footer)
-(the sidebar in 1.13.0 and earlier) when there are findings, or **View results** in Preferences. Refresh after saving or publishing your work.
+when there are findings, or **View results** in Preferences. Refresh after saving or publishing your work.
 
 The check covers the main checkout and registered Git worktrees of favorite projects and projects
 in your queue or History. It skips checkouts used by queued, running or archiving agents.
@@ -856,7 +835,7 @@ to work together over multiple turns. The three ongoing starters have different 
 
 For a git project, check **Own worktree** for an isolated copy or turn it off to work in the current checkout.
 Choose **Start session**. In **Conversation**, use **Show tool calls** to show or hide what the agent did
-(on by default in 1.13.0, off by default in the next version). A step plan
+(off by default). A step plan
 is optional. When the agent replies, the session stays open for your next message, even if all steps are done.
 **End session** stops the agent, saves the conversation in History and runs cleanup. Worktrees with uncommitted
 changes are preserved.
@@ -880,7 +859,22 @@ plugin links on the [download page](https://matiasasis.github.io/agenticious/) a
 ## Earlier releases
 
 <details>
-<summary>Highlights from 1.1.0 through 1.12.1</summary>
+<summary>Highlights from 1.1.0 through 1.13.0</summary>
+
+### What's new in 1.13.0
+
+- **Queue messages while the agent works.** Press **Return** and your message waits [above the reply box](#queued-messages).
+  It goes out when the agent’s turn ends. Edit it, delete it or choose **Send now**.
+- **Pick a theme.** Choose **Agenticious** or **BlackFox** in [Settings → Preferences → Appearance](#theme).
+- **A cleaner conversation.** In [Activity and Conversation](#activity-and-terminal), the agent’s replies read as plain
+  text. Your messages stand out in a dark box as you typed them.
+- **Your messages show only your words.** Images you attached appear as thumbnails under the text and files by name,
+  in place of the instructions and paths Agenticious sends the agent. See [Activity](#activity-and-terminal).
+- **One line for each thing the agent does.** Click a line for the details. Failures open by themselves.
+- **A Code style for software work.** It shows the start of each command, what it printed and the lines changed in each file.
+  Turn it on in [Settings → Preferences → Appearance](#conversation-style).
+- **Tool calls show from the start** in Conversation. Turn off **Show tool calls** to see only messages; the app remembers your choice.
+- **New messages appear sooner**, usually in under a second.
 
 ### What's new in 1.12.1
 
