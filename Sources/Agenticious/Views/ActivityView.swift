@@ -8,6 +8,7 @@ struct ActivityView: View {
     @State private var notice: String?
     @State private var loadedSession: UUID?
     @State private var followLatest = true
+    @State private var follower = LatestFollower()
     @AppStorage(ConversationStyle.showsToolCallsKey) private var showTools = false
     @Environment(\.textScale) private var textScale
 
@@ -32,6 +33,7 @@ struct ActivityView: View {
                 Spacer()
                 Toggle("Show tool calls", isOn: $showTools).toggleStyle(.checkbox).scaledFont(.caption)
                 Toggle("Follow latest", isOn: $followLatest).toggleStyle(.checkbox).scaledFont(.caption)
+                    .help("Stay at the newest message. Scroll up to read and the conversation keeps your place until you return to the end.")
                 Button("Respond in terminal", action: openTerminal).buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
             }.padding(.horizontal, 12).padding(.vertical, 8)
             Divider()
@@ -83,6 +85,11 @@ struct ActivityView: View {
                     .padding(20)
                     // Lines stay a comfortable length in a wide window.
                     .frame(maxWidth: 920 * textScale).frame(maxWidth: .infinity)
+                    .background { UserScrollReader { follower.userScrolled(hiddenBelow: $0) } }
+                }
+                // The queue, a question or a taller reply box takes room from the conversation, which would hide its end.
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { _ in
+                    if followLatest, follower.isAtLatest { proxy.scrollTo("latest", anchor: .bottom) }
                 }
                 .overlay {
                     if loadedSession != session.id {
@@ -98,8 +105,14 @@ struct ActivityView: View {
                         .allowsHitTesting(false)
                     }
                 }
-                .onChange(of: entries) { _, _ in if followLatest { proxy.scrollTo("latest", anchor: .bottom) } }
-                .onChange(of: session.isWorking) { _, _ in if followLatest { proxy.scrollTo("latest", anchor: .bottom) } }
+                .onChange(of: session.id) { _, _ in follower.reset() }
+                .onChange(of: entries) { _, _ in if followLatest, follower.isAtLatest { proxy.scrollTo("latest", anchor: .bottom) } }
+                .onChange(of: session.isWorking) { _, _ in if followLatest, follower.isAtLatest { proxy.scrollTo("latest", anchor: .bottom) } }
+                .onChange(of: followLatest) { _, follows in
+                    guard follows else { return }
+                    follower.reset()
+                    proxy.scrollTo("latest", anchor: .bottom)
+                }
             }
             if session.showsReplyBox {
                 ReplyComposer(session: session).id(session.id)

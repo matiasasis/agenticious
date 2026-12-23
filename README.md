@@ -30,6 +30,12 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 4. Open the agent’s card. Follow a task in **Activity** or an ongoing session in **Conversation**.
    When the agent is ready, [send a reply](#replies-and-attachments) or open **Terminal** to answer a startup prompt.
 
+## Unreleased
+
+- **Queued messages no longer hide the end of the conversation.** If you’re at the end, it stays in view as the
+  [queue](#queued-messages) opens and grows. If you scrolled up to read, the conversation keeps your place, also when new messages arrive.
+  See [Follow latest](#activity-and-terminal).
+
 ## What's new in 1.15.0
 
 - **What the agent does sits in blocks.** Each command, file or search has its own block between the agent’s messages. In the **Code**
@@ -131,6 +137,8 @@ at the top of the sidebar and open [Settings → Updates](#updates).
 The reply box stays open while the agent works, in tasks and ongoing sessions. Press **Return** and
 the message joins the queue above the box. When the agent’s turn ends, the first message goes out. The rest follow
 one at a time, each after the next turn.
+
+**Unreleased:** the end of the conversation stays in view above the queue, unless you scrolled up to read.
 
 | To | In the queue |
 | --- | --- |
@@ -636,6 +644,9 @@ Click a step card to read its full title and note.
 
 Tasks open in **Activity**. Ongoing sessions open in **Conversation**. In both, **Show tool calls**
 shows or hides the agent’s actions. Use **Follow latest** to keep new entries in view.
+**Unreleased:** scroll up to read and **Follow latest** keeps your place. Scroll back to the end, or turn it off and on, to follow again.
+In 1.15.0, each new entry takes you to the end.
+
 Web and email links open in their usual apps. File links reveal the selected file in Finder.
 
 - Replies are plain text, with a copy button under the last one of each turn. Your messages sit in a bubble on the right.
