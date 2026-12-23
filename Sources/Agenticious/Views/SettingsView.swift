@@ -293,6 +293,7 @@ private struct AppearancePreferencesView: View {
         session.chunks = [Chunk(id: 1, title: "Search by title", status: .done),
                           Chunk(id: 2, title: "Show results", status: .inProgress),
                           Chunk(id: 3, title: "Test search", status: .pending)]
+        session.addCleanup(CleanupTask(command: "dropdb search_test", isApproved: false))
         return session
     }()
 
@@ -313,6 +314,7 @@ private struct AppearancePreferencesView: View {
             cardDetail("Branch name", isOn: fields[.branch])
             cardDetail("Worktree folder", isOn: fields[.worktree])
             cardDetail("Elapsed time", isOn: fields[.elapsed])
+            cardDetail("Pending cleanup", isOn: fields[.cleanup])
             if location == .sidebar {
                 cardDetail("Action buttons", isOn: fields[.actions])
             }

@@ -32,6 +32,22 @@ final class TaskCardPreferencesTests: XCTestCase {
     }
 
     @MainActor
+    func testPendingCleanupStaysOffCardsUntilYouTurnItOn() throws {
+        let domain = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
+        defer { defaults.removePersistentDomain(forName: domain) }
+        for location in [TaskCardPreferences.Location.sidebar, .home] {
+            let preferences = TaskCardPreferences(location, defaults: defaults)
+            for isCompact in [false, true] {
+                preferences.isCompact = isCompact
+                XCTAssertFalse(preferences.fields[.cleanup])
+            }
+            preferences.selection.wrappedValue[.cleanup] = true
+            XCTAssertTrue(TaskCardPreferences(location, defaults: defaults).fields[.cleanup])
+        }
+    }
+
+    @MainActor
     func testAgentShowsAsBadgeTextOrNothingAndSavedChoicesKeepTheirBadge() throws {
         let domain = UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
@@ -100,6 +116,7 @@ final class TaskCardPreferencesTests: XCTestCase {
                                    worktree: Worktree(repositoryRoot: "/project", path: "/project/tree", branch: "feature"))
         session.isRunning = true
         session.chunks = [Chunk(id: 1, title: "Verify changes", status: .inProgress)]
+        session.addCleanup(CleanupTask(command: "dropdb app_test", isApproved: false))
         for location in [TaskCardPreferences.Location.sidebar, .home] {
             let preferences = TaskCardPreferences(location, defaults: defaults)
             func height() -> CGFloat {
@@ -118,7 +135,7 @@ final class TaskCardPreferencesTests: XCTestCase {
             preferences.selection.wrappedValue = []
             let minimal = height()
             XCTAssertLessThan(minimal, compact)
-            for field: TaskCardFields in [.branch, .worktree, .steps, .stepCount, .elapsed, .preset, .agent, .status] {
+            for field: TaskCardFields in [.branch, .worktree, .steps, .stepCount, .elapsed, .preset, .agent, .status, .cleanup] {
                 preferences.selection.wrappedValue = field
                 XCTAssertGreaterThan(height(), minimal, "Field \(field) in \(location)")
             }

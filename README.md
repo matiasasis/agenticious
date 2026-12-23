@@ -38,6 +38,9 @@ These changes are in the source code and will be in the next download.
   [conversation style](#conversation-style), commands and file changes start open, with up to 10 lines of the command and what it printed below.
 - **Show tool calls works for every agent.** One setting now covers tasks and ongoing sessions, with any preset. It’s off until you turn it on, so
   **Activity** also starts with only messages. Find it above each conversation and in **Settings → Preferences → Appearance**.
+- **Shorter agent cards.** Cards in the sidebar and on Home no longer show **Cleanup pending** unless you turn on
+  **Pending cleanup** in [**Appearance → Task cards**](#settings-and-the-menu-bar). The broom in
+  [the footer](#the-footer) still counts the commands to review.
 
 ## What's new in 1.14.0
 
@@ -549,6 +552,7 @@ In **Appearance → Task cards**, select **Sidebar** or **Home**. Choose **Regul
 and preview the result. Each size and location remembers its own settings. For example, keep the
 step count, hide the progress bar or show the worktree folder beside the branch. Questions and
 errors stay visible. If you hide sidebar actions, open the agent to use them.
+**Unreleased:** **Pending cleanup** shows how many of an agent’s [cleanup commands](#cleanup-tasks) need review. It is off until you turn it on.
 Messages and confirmations appear in the app and let you copy their text.
 
 Under **Agent**, **Badge with logo** shows the name and logo,
@@ -757,6 +761,8 @@ The **Cleanup** count, beside the broom in [the footer](#the-footer), includes c
 Select it to see them by workspace and task. **Approve** schedules a command for when the agent stops.
 For an archived task, **Approve & run** or **Retry** runs just that item. **Discard** forgets it without
 running it. Resolving the last item releases a clean, unshared worktree.
+In 1.14.0, an agent’s card also shows **Cleanup pending**. **Unreleased:** the card leaves it out
+unless you turn on **Pending cleanup** in [**Appearance → Task cards**](#settings-and-the-menu-bar).
 
 Review every command before choosing **Approve and run** across workspaces. You return to the previous page
 while archived commands run in the background, including retries. Other agents’ commands wait until
