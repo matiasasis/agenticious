@@ -45,12 +45,11 @@ final class AppThemeTests: XCTestCase {
 
     func testTheTerminalTakesTheThemeAndGivesItBack() {
         let terminal = AgentTerminalView(frame: CGRect(x: 0, y: 0, width: 300, height: 100))
-        let original = (terminal.nativeBackgroundColor, terminal.nativeForegroundColor)
-        terminal.apply(ThemePalette.blackfox.terminal)
-        XCTAssertEqual(terminal.nativeBackgroundColor, ThemePalette.blackfox.terminal.background)
-        terminal.apply(ThemePalette.agenticious.terminal)
-        XCTAssertEqual(terminal.nativeBackgroundColor, original.0)
-        XCTAssertEqual(terminal.nativeForegroundColor, original.1)
+        for colors in [ThemePalette.agenticious.terminal, ThemePalette.blackfox.terminal, ThemePalette.agenticious.terminal] {
+            terminal.apply(colors)
+            XCTAssertEqual(terminal.nativeBackgroundColor, colors.background)
+            XCTAssertEqual(terminal.nativeForegroundColor, colors.text)
+        }
         for theme in AppTheme.allCases { XCTAssertEqual(theme.palette.terminal.ansi.count, 16) }
     }
 

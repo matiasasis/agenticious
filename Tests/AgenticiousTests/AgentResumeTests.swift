@@ -212,7 +212,7 @@ final class AgentResumeTests: XCTestCase {
         session.isAwaitingPermission = false
         store.continueTask(session)
         let prompt = "Folder access  Trust this folder?  1. Trust and continue  2. Quit"
-        terminal.getTerminal().feed(buffer: Array(prompt.utf8)[...])
+        terminal.feed(text: prompt)
         XCTAssertFalse(try store.reply("Follow up", to: session))
         XCTAssertEqual(session.startupPrompt, .folderTrust(.codex))
         XCTAssertFalse(session.canReplyInline)

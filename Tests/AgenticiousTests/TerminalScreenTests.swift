@@ -2,41 +2,51 @@ import SwiftTerm
 import XCTest
 @testable import Agenticious
 
+extension HeadlessTerminal {
+    func scrollToTop() {
+        terminal.terminalLock.withLock { terminal.buffer.yDisp = 0 }
+    }
+
+    var liveScreen: TerminalScreen {
+        TerminalScreen(terminalContentSnapshot(region: .history(maximumScrollbackRows: 0)))
+    }
+}
+
 final class TerminalScreenTests: XCTestCase {
     private func terminal(rows: Int = 10) -> HeadlessTerminal {
         HeadlessTerminal(options: TerminalOptions(cols: 80, rows: rows), onEnd: { _ in })
     }
 
     private func feed(_ text: String, to host: HeadlessTerminal) {
-        host.terminal.feed(buffer: Array(text.utf8)[...])
+        host.dataReceived(slice: Array(text.utf8)[...])
     }
 
     func testRowsAreTheVisibleScreenWhateverTheScrollPosition() {
         let host = terminal()
         feed((1...30).map { "line \($0)" }.joined(separator: "\r\n"), to: host)
-        host.terminal.buffer.yDisp = 0
-        XCTAssertEqual(TerminalScreen.rows(of: host.terminal), (21...30).map { "line \($0)" })
+        host.scrollToTop()
+        XCTAssertEqual(host.liveScreen.rows, (21...30).map { "line \($0)" })
     }
 
     func testTextBeforeCursorOnlyWhenTheCursorSitsAfterIt() {
         let host = terminal()
         feed("Loading\r\nContinue? ", to: host)
-        XCTAssertEqual(TerminalScreen.textBeforeCursor(of: host.terminal, rows: TerminalScreen.rows(of: host.terminal)), "Continue?")
-        XCTAssertEqual(TerminalScreen.cursorRow(of: host.terminal, rows: TerminalScreen.rows(of: host.terminal)), "Continue?")
+        XCTAssertEqual(host.liveScreen.textBeforeCursor, "Continue?")
+        XCTAssertEqual(host.liveScreen.cursorRow, "Continue?")
         feed("\u{1b}[5D", to: host)
-        XCTAssertNil(TerminalScreen.textBeforeCursor(of: host.terminal, rows: TerminalScreen.rows(of: host.terminal)))
+        XCTAssertNil(host.liveScreen.textBeforeCursor)
         feed("\r\n", to: host)
-        XCTAssertNil(TerminalScreen.textBeforeCursor(of: host.terminal, rows: TerminalScreen.rows(of: host.terminal)))
-        XCTAssertNil(TerminalScreen.cursorRow(of: host.terminal, rows: TerminalScreen.rows(of: host.terminal)))
+        XCTAssertNil(host.liveScreen.textBeforeCursor)
+        XCTAssertNil(host.liveScreen.cursorRow)
     }
 
     func testLastLinesKeepWhatAFailedStartPrinted() {
         let host = terminal()
         feed("nodenv: claude: command not found\r\n\r\nThe `claude' command exists in these Node versions:\r\n  20.18.0\r\n\r\n", to: host)
-        XCTAssertEqual(TerminalScreen.lastLines(of: host.terminal), [
+        XCTAssertEqual(host.liveScreen.lastLines(), [
             "nodenv: claude: command not found", "", "The `claude' command exists in these Node versions:", "  20.18.0",
         ])
-        XCTAssertEqual(TerminalScreen.lastLines(of: terminal().terminal), [])
+        XCTAssertEqual(terminal().liveScreen.lastLines(), [])
     }
 
     func testCleanDropsHiddenMarksAndBoundsLength() {

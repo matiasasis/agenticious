@@ -69,7 +69,7 @@ struct TerminalColors {
 
     private static let gray = NSColor(deviceRed: 35389 / 65535, green: 35389 / 65535, blue: 35389 / 65535, alpha: 1)
 
-    /// What SwiftTerm starts with; it doesn't share its own list, and going back to this theme needs it.
+    /// Keep the original Agenticious palette across changes to SwiftTerm’s system defaults.
     static let standard = TerminalColors(background: NSColor(deviceRed: 0, green: 0, blue: 0, alpha: 1), text: gray, ansi: [
         0x000000, 0x990001, 0x00A603, 0x999900, 0x0300B2, 0xB200B2, 0x00A5B2, 0xBFBFBF,
         0x8A898A, 0xE50001, 0x00D800, 0xE5E500, 0x0700FE, 0xE500E5, 0x00E5E5, 0xE5E5E5])
