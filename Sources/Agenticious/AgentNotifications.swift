@@ -6,6 +6,8 @@ enum AgentAlert: String, CaseIterable {
 
     static func transition(from old: SessionStatus, to new: SessionStatus) -> AgentAlert? {
         switch new {
+        case .signInRequired:
+            return old == new ? nil : .needsYou
         case .permissionRequired:
             // One alert per wait: a plan review or question followed by Claude's own notice is still the same wait.
             return old.needsAttention ? nil : .permissionRequired

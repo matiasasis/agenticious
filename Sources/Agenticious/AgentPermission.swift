@@ -67,7 +67,7 @@ struct PermissionRequest: Identifiable {
                 return request.fingerprint == fingerprint
             }
             return Set([match?.id].compactMap { $0 })
-        case "Stop", "UserPromptSubmit":
+        case "Stop", "StopFailure", "UserPromptSubmit":
             // The main agent's turn ended or a new one began: nothing of its own can still be asking. Its background
             // subagents can, so theirs stay.
             return agentID == nil ? Set(pending.filter { !$0.isFromSubagent }.map(\.id)) : []
@@ -338,7 +338,7 @@ enum PermissionInterpreter {
     static func observe(_ event: String, _ payload: [String: Any], in session: AgentSession) {
         session.trackToolCall(event, payload)
         session.settleTerminalMenus(event, payload)
-        let turnBoundary = (event == "Stop" || event == "UserPromptSubmit") && PermissionRequest.agentID(in: payload) == nil
+        let turnBoundary = ["Stop", "StopFailure", "UserPromptSubmit"].contains(event) && PermissionRequest.agentID(in: payload) == nil
         if turnBoundary { session.forgetMainToolCalls() }
         let over = PermissionRequest.ended(by: event, payload, among: session.pendingPermissions.map(\.request))
         let released = session.releasePermissions { over.contains($0.id) }

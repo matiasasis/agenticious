@@ -143,6 +143,7 @@ struct AgentLauncher {
                 // answers first wins. No matcher (every tool) and no `onFailure`, which would turn a failure into a deny.
                 "PermissionRequest": [hookEntry(session, "PermissionRequest", passReplyToClaude: true, timeout: 86_400)],
                 "Notification": [hookEntry(session, "Notification")],
+                "StopFailure": [hookEntry(session, "StopFailure", matcher: "authentication_failed")],
                 "Stop": [hookEntry(session, "Stop", passReplyToClaude: true)],
                 "SubagentStart": [hookEntry(session, "SubagentStart")],
                 "SubagentStop": [hookEntry(session, "SubagentStop")],

@@ -244,15 +244,37 @@ final class ActivityTranscriptTests: XCTestCase {
     func testCodexLoggedTurnEndHandsTheTurnBack() {
         func event(_ type: String) -> String { #"{"type":"event_msg","payload":{"type":"\#(type)"}}"# }
         let reply = #"{"type":"response_item","payload":{"type":"message","role":"assistant","content":[]}}"#
-        XCTAssertTrue(ActivityTranscript.codexTurnEnded(lines: [event("task_started"), reply, event("task_complete"), ""]))
-        XCTAssertTrue(ActivityTranscript.codexTurnEnded(lines: [event("task_started"), event("turn_aborted")]))
-        XCTAssertFalse(ActivityTranscript.codexTurnEnded(lines: [event("task_complete"), event("task_started"), reply]),
+        XCTAssertEqual(ActivityTranscript.codexTurn(lines: [event("task_started"), reply, event("task_complete"), ""]), .ended)
+        XCTAssertEqual(ActivityTranscript.codexTurn(lines: [event("task_started"), event("turn_aborted")]), .ended)
+        XCTAssertEqual(ActivityTranscript.codexTurn(lines: [event("task_complete"), event("task_started"), reply]), .started,
                        "a follow-up turn is still running")
-        XCTAssertFalse(ActivityTranscript.codexTurnEnded(lines: [reply]))
+        XCTAssertEqual(ActivityTranscript.codexTurn(lines: [reply]), .unknown)
 
         let message = ActivityEntry(id: "m1", kind: .message, title: "Codex", body: "Reviewed and approved 1 of 1 PRs.")
         XCTAssertEqual(SessionStore.status(after: [message], turnEnded: true, from: .working, agent: .codex), .yourTurn)
         XCTAssertNil(SessionStore.status(after: [message], turnEnded: true, from: .needsYou("Approve"), agent: .codex))
+    }
+
+    func testCodexSignInUsesTheLatestTurnAndIgnoresFailuresBeforeResume() throws {
+        let failure = #"{"timestamp":"2026-12-14T14:22:38.123Z","type":"event_msg","payload":{"type":"task_complete","error":{"message":"Refresh failed","codex_error_info":"unauthorized"}}}"#
+        let started = #"{"type":"event_msg","payload":{"type":"task_started"}}"#
+        let other = failure.replacingOccurrences(of: "unauthorized", with: "model_not_found")
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        try (started + "\n" + failure + "\n").write(to: file, atomically: true, encoding: .utf8)
+        let result = ActivityTranscript.read(agent: .codex, sessionID: UUID(), conversationID: nil, directory: "/tmp", cached: file)
+        let turn = ActivityTranscript.codexTurn(at: file)
+        XCTAssertEqual(result.codexTurn, turn)
+        XCTAssertEqual(turn.signInTransition(from: .working, since: .distantPast, changed: false), .signInRequired(.codex))
+        XCTAssertNil(turn.signInTransition(from: .starting, since: .distantFuture, changed: true))
+        XCTAssertNil(SessionStore.status(after: result.entries, from: .working, agent: .codex))
+        XCTAssertNil(turn.signInTransition(from: .needsYou("Review"), since: .distantPast, changed: true))
+        let retry = ActivityTranscript.codexTurn(lines: [failure, started])
+        XCTAssertEqual(retry.signInTransition(from: .signInRequired(.codex), since: .distantPast, changed: true), .working)
+        let finished = ActivityTranscript.codexTurn(lines: [failure, started, other])
+        XCTAssertEqual(finished, .ended)
+        XCTAssertNil(finished.signInTransition(from: .working, since: .distantPast, changed: true))
+        XCTAssertEqual(finished.signInTransition(from: .signInRequired(.codex), since: .distantPast, changed: true), .yourTurn)
     }
 
     func testClaudeCompactionSummaryIsADividerNotYourMessage() {

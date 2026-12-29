@@ -64,6 +64,7 @@ enum SessionStatus: Equatable {
     case waiting
     /// Blocked on the human: a question, a prompt only the terminal can show, or the agent called `need_human`.
     case needsYou(String)
+    case signInRequired(AgentKind)
     /// Claude asked to use a tool. While its card is held in Activity only `AgentSession.presentedStatus` produces this;
     /// it is stored when the terminal is the only place left to answer.
     case permissionRequired(String)
@@ -86,7 +87,7 @@ enum SessionStatus: Equatable {
         case .starting: .starting
         case .working: .working
         case .waiting: .waiting
-        case .needsYou: .needsYou
+        case .needsYou, .signInRequired: .needsYou
         case .permissionRequired: .permissionRequired
         case .yourTurn: ongoing ? .ready : .yourTurn
         case .done: .done
@@ -98,11 +99,20 @@ enum SessionStatus: Equatable {
         }
     }
 
+    var requiresSignIn: Bool {
+        if case .signInRequired = self { return true }
+        return false
+    }
+
     var needsAttention: Bool { attention != nil }
 
     /// What a blocked agent waits for, for every place that spells it out.
     var attention: (title: String, reason: String, symbol: String)? {
         switch self {
+        case .signInRequired(.claude):
+            ("Needs you", "Claude Code needs you to sign in again. Run /login in this agent’s Terminal.", "person.crop.circle.badge.exclamationmark")
+        case .signInRequired(.codex):
+            ("Needs you", "Run codex login in a separate terminal, then retry in this agent’s Terminal.", "person.crop.circle.badge.exclamationmark")
         case let .needsYou(reason): ("Needs you", reason, "hand.raised.fill")
         case let .permissionRequired(request): ("Permission required", request, "lock.shield.fill")
         default: nil
@@ -123,7 +133,7 @@ enum SessionStatus: Equatable {
     /// Lower sorts first: whatever is blocked on the human floats to the top.
     var sortRank: Int {
         switch self {
-        case .needsYou, .permissionRequired: 0
+        case .needsYou, .signInRequired, .permissionRequired: 0
         case .yourTurn, .notStarted: 1
         case .working, .starting, .waiting: 2
         case .paused, .interrupted: 3
@@ -443,19 +453,21 @@ final class AgentSession: ObservableObject, Identifiable {
 
     /// There to write in while the agent works too: what is sent then waits in the queue.
     var showsReplyBox: Bool {
+        if status.requiresSignIn { return false }
         if canReplyInline { return true }
         guard isRunning, !isMarkedFinished, !isArchiving, pendingQuestion == nil, pendingPermissions.isEmpty else { return false }
         return isOngoing || (startupPrompt == nil && [.starting, .working, .waiting].contains(status))
     }
 
     var hasReplyTarget: Bool {
-        isRunning && !isArchiving && !isMarkedFinished && terminalView != nil
+        isRunning && !isArchiving && !isMarkedFinished && !status.requiresSignIn && terminalView != nil
             && pendingQuestion == nil && pendingPermissions.isEmpty && terminalMenus.isEmpty && startupPrompt == nil
     }
 
     /// What the hooks last said would, on its own, let a reply be typed into the terminal.
     var statusOpensReplyBox: Bool {
         if case .done = status { return isComposingFollowUp && !isAwaitingPermission && !isArchiving }
+        if status.requiresSignIn { return false }
         if case .permissionRequired = status { return false }
         return status == .yourTurn || (status.needsAttention && !isAwaitingPermission)
     }

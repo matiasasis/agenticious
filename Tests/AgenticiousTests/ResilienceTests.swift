@@ -143,12 +143,12 @@ final class ResilienceTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: file) }
         let filler = String(repeating: #"{"type":"response_item","payload":{"type":"message","role":"assistant","content":[]}}"# + "\n", count: 2_000)
         try (#"{"type":"event_msg","payload":{"type":"task_started"}}"# + "\n" + filler).write(to: file, atomically: true, encoding: .utf8)
-        XCTAssertFalse(ActivityTranscript.codexTurnEnded(at: file))
+        XCTAssertEqual(ActivityTranscript.codexTurn(at: file), .unknown)
         let handle = try FileHandle(forWritingTo: file)
         try handle.seekToEnd()
         try handle.write(contentsOf: Data((#"{"type":"event_msg","payload":{"type":"task_complete"}}"# + "\n").utf8))
         try handle.close()
-        XCTAssertTrue(ActivityTranscript.codexTurnEnded(at: file))
+        XCTAssertEqual(ActivityTranscript.codexTurn(at: file), .ended)
     }
 
     @MainActor

@@ -589,6 +589,7 @@ final class SessionStore: ObservableObject {
         terminal.processDelegate = bridge
         session.cliConfirmed = false
         session.statusBeforeStartupPrompt = nil
+        let started = Date()
         terminal.startProcess(executable: spec.executable, args: spec.arguments, environment: spec.environment, currentDirectory: spec.directory)
 
         session.terminalView = terminal
@@ -606,7 +607,7 @@ final class SessionStore: ObservableObject {
         }
         bridge.watch(pid)
         notifications.playSummonSound()
-        Task { await monitorStartup(of: session, terminal: terminal, shellPath: spec.executable) }
+        Task { await monitorStartup(of: session, terminal: terminal, shellPath: spec.executable, started: started) }
     }
 
     /// SwiftTerm feeds output on the main queue from its read queue, so the exit can arrive before the last lines are drawn.
@@ -624,14 +625,13 @@ final class SessionStore: ObservableObject {
 
     /// Watches a launch until the CLI is plainly running: the login shell's start-up (waits for the human, see
     /// ShellStartup), the CLI's own start-up screens, and its transcript for the first sign of work.
-    private func monitorStartup(of session: AgentSession, terminal: AgentTerminalView, shellPath: String) async {
+    private func monitorStartup(of session: AgentSession, terminal: AgentTerminalView, shellPath: String, started: Date) async {
         var cached: URL?
         var stamp: TranscriptStamp?
         var previousID = session.conversationID
         var shell: (probe: ShellStartupProbe, watch: ShellStartupWatch)? = (ShellStartupProbe(shellPath: shellPath), ShellStartupWatch())
         // The first read of a resumed conversation is its old transcript, which says nothing about this launch.
         var isBaseline = true
-        let started = Date()
         let reportsBefore = session.reportCount
         var toolsBefore: Int?
         var searchedLog = false
@@ -651,7 +651,8 @@ final class SessionStore: ObservableObject {
                 shell = current.watch.isFinished ? nil : current
             }
             updateStartupPrompt(of: session, terminal: terminal, shellWait: wait)
-            if !session.chunks.isEmpty {
+            // A plan can arrive before Codex reports its thread ID. Keep looking up its log by session until then.
+            if !session.chunks.isEmpty, session.agent != .codex || session.conversationID != nil {
                 if session.agent == .codex {
                     if cached == nil, !searchedLog, let conversation = session.conversationID {
                         searchedLog = true
@@ -659,12 +660,16 @@ final class SessionStore: ObservableObject {
                     }
                     let url = cached
                     if let url, let current = TranscriptStamp(url), current != stamp {
-                        let ended = await Task.detached(priority: .utility) { ActivityTranscript.codexTurnEnded(at: url) }.value
+                        let turn = await Task.detached(priority: .utility) { ActivityTranscript.codexTurn(at: url) }.value
+                        guard session.isRunning, !session.isArchiving, session.terminalView === terminal else { return }
                         let isNew = !isBaseline && stamp != nil
                         cached = url
                         stamp = current
                         isBaseline = false
-                        if isNew, ended, (current.modified ?? .distantPast) > session.lastReplyAt, [.starting, .working].contains(session.status), session.terminalView === terminal {
+                        let changed = isNew && (current.modified ?? .distantPast) > session.lastReplyAt
+                        if let status = turn.signInTransition(from: session.status, since: max(started, session.lastReplyAt), changed: changed) {
+                            applyTranscriptStatus(status, to: session)
+                        } else if changed, turn == .ended, [.starting, .working].contains(session.status) {
                             let oldStatus = session.status
                             EventInterpreter.apply("codex-notify", [:], to: session)
                             notifyTransition(from: oldStatus, for: session)
@@ -687,8 +692,8 @@ final class SessionStore: ObservableObject {
                 ActivityTranscript.read(agent: agent, sessionID: id, conversationID: conversation,
                                         directory: directory, cached: file, stamp: lastStamp)
             }.value
-            guard session.isRunning, session.chunks.isEmpty, !session.isArchiving,
-                  session.terminalView === terminal else { return }
+            guard session.isRunning, !session.isArchiving, session.terminalView === terminal else { return }
+            if !session.chunks.isEmpty, agent != .codex { return }
             if session.conversationID != conversation { continue }
             cached = result.url
             stamp = result.stamp
@@ -704,12 +709,11 @@ final class SessionStore: ObservableObject {
             }
             if !result.isUnchanged {
                 session.startupProgress.update(from: result)
-                if let status = Self.status(after: result.entries, turnEnded: isNewActivity && result.turnEnded && (result.stamp?.modified ?? .distantPast) > session.lastReplyAt, from: session.status, agent: session.agent) {
-                    let oldStatus = session.status
-                    session.status = status
-                    notifyTransition(from: oldStatus, for: session)
-                    updateBadge()
-                    if status == .yourTurn { sendQueuedSoon(to: session) }
+                let changed = isNewActivity && (result.stamp?.modified ?? .distantPast) > session.lastReplyAt
+                let signIn = result.codexTurn.signInTransition(from: session.status, since: max(started, session.lastReplyAt), changed: changed)
+                if let status = signIn ?? Self.status(after: result.entries, turnEnded: changed && result.codexTurn == .ended,
+                                                      from: session.status, agent: session.agent) {
+                    applyTranscriptStatus(status, to: session)
                 }
             }
             if session.conversationID == nil, let conversation = result.conversationID {
@@ -720,13 +724,21 @@ final class SessionStore: ObservableObject {
         }
     }
 
+    private func applyTranscriptStatus(_ status: SessionStatus, to session: AgentSession) {
+        let oldStatus = session.presentedStatus
+        session.status = status
+        notifyTransition(from: oldStatus, for: session)
+        updateBadge()
+        if status == .yourTurn { sendQueuedSoon(to: session) }
+    }
+
     /// What an agent without a plan is doing, from its activity log: working once anything shows, but waiting for you
     /// when the CLI ended its turn, on an error such as a model its server refused, or with a reply whose notice
     /// never reached Agenticious. Nil leaves the status as it is.
     nonisolated static func status(after entries: [ActivityEntry], turnEnded: Bool = false, from status: SessionStatus,
                                    agent: AgentKind) -> SessionStatus? {
         guard [.starting, .working].contains(status) else { return nil }
-        if let last = entries.last, last.kind == .error {
+        if let last = entries.last, last.kind == .error, !last.requiresSignIn {
             return .needsYou("\(agent.displayName) stopped: " + String(last.body.prefix(160)))
         }
         if turnEnded { return .yourTurn }
@@ -978,7 +990,7 @@ final class SessionStore: ObservableObject {
         guard payload["agent_id"] == nil else { return false }
         switch event {
         case "PreToolUse": return payload["tool_name"] as? String != "AskUserQuestion"
-        case "PostToolUse", "Stop", "UserPromptSubmit": return true
+        case "PostToolUse", "Stop", "StopFailure", "UserPromptSubmit": return true
         default: return false
         }
     }
