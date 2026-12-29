@@ -9,7 +9,7 @@ For security problems, follow [SECURITY.md](SECURITY.md) instead.
 
 ## Building
 
-Use macOS 14 or later on Apple silicon with Xcode installed. To run an agent,
+Use macOS 14 or later on Apple silicon with Xcode and Swift 6.2 or later installed. To run an agent,
 sign in to Claude Code or Codex and make it available in your login shell.
 
 ```sh

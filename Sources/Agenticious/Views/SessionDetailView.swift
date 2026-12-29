@@ -279,31 +279,10 @@ private struct Banner: View {
     }
 }
 
-/// An agent's terminal. SwiftTerm's font setter soft-resets the emulator: it would show a caret the CLI had hidden
-/// and drop its cursor-key mode, so a text size change puts both back.
 final class AgentTerminalView: LocalProcessTerminalView {
-    private var caretHidden = false
-
-    override func showCursor(source: Terminal) {
-        caretHidden = false
-        super.showCursor(source: source)
-    }
-
-    override func hideCursor(source: Terminal) {
-        caretHidden = true
-        super.hideCursor(source: source)
-    }
-
-    /// Does nothing at the size it already has, which at the normal text size is always.
     func setFontSize(_ size: CGFloat) {
         guard font.pointSize != size else { return }
-        let emulator = getTerminal()
-        let (hidden, applicationCursor) = (caretHidden, emulator.applicationCursor)
         font = .monospacedSystemFont(ofSize: size, weight: .regular)
-        emulator.applicationCursor = applicationCursor
-        if hidden { emulator.hideCursor() }
-        // The setter sizes the grid from the full width; this takes the scroller off again.
-        setFrameSize(frame.size)
     }
 }
 

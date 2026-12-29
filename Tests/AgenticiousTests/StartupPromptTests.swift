@@ -28,16 +28,16 @@ final class StartupPromptTests: XCTestCase {
     }
 
     private func feed(_ text: String, to host: HeadlessTerminal) {
-        host.terminal.feed(buffer: Array(text.replacingOccurrences(of: "\n", with: "\r\n").utf8)[...])
+        host.dataReceived(slice: Array(text.replacingOccurrences(of: "\n", with: "\r\n").utf8)[...])
     }
 
     func testDetectsTrustScreenWithANSIAndSplitOutput() {
         let host = terminal(columns: 40)
         feed("\u{1b}[32mFolder ac", to: host)
-        XCTAssertNil(StartupPrompt.detect(in: host.terminal, agent: .codex))
+        XCTAssertNil(StartupPrompt.detect(in: host.liveScreen, agent: .codex))
         feed("cess\u{1b}[0m\n" + trustScreen.components(separatedBy: "\n").dropFirst().joined(separator: "\n"), to: host)
-        XCTAssertEqual(StartupPrompt.detect(in: host.terminal, agent: .codex), .folderTrust(.codex))
-        XCTAssertNil(StartupPrompt.detect(in: host.terminal, agent: .claude))
+        XCTAssertEqual(StartupPrompt.detect(in: host.liveScreen, agent: .codex), .folderTrust(.codex))
+        XCTAssertNil(StartupPrompt.detect(in: host.liveScreen, agent: .claude))
     }
 
     func testDetectsCodexTrustWithCommandCenterChoice() {
@@ -50,36 +50,36 @@ final class StartupPromptTests: XCTestCase {
         Trust this folder? Codex can read, edit, and run files here.
         › 1. Trust and continue
         """, to: host)
-        XCTAssertNil(StartupPrompt.detect(in: host.terminal, agent: .codex))
+        XCTAssertNil(StartupPrompt.detect(in: host.liveScreen, agent: .codex))
         feed("\n  2. Back to Agent Command Center\nenter continue · esc back", to: host)
-        XCTAssertEqual(StartupPrompt.detect(in: host.terminal, agent: .codex), .folderTrust(.codex))
+        XCTAssertEqual(StartupPrompt.detect(in: host.liveScreen, agent: .codex), .folderTrust(.codex))
     }
 
     func testIgnoresPartialAndClearedPrompts() {
         let host = terminal()
         feed("Trust this folder?", to: host)
-        XCTAssertNil(StartupPrompt.detect(in: host.terminal, agent: .codex))
+        XCTAssertNil(StartupPrompt.detect(in: host.liveScreen, agent: .codex))
         feed("\u{1b}[2J\u{1b}[H" + trustScreen, to: host)
-        XCTAssertEqual(StartupPrompt.detect(in: host.terminal, agent: .codex), .folderTrust(.codex))
+        XCTAssertEqual(StartupPrompt.detect(in: host.liveScreen, agent: .codex), .folderTrust(.codex))
         feed("\u{1b}[2J\u{1b}[HWelcome to Codex", to: host)
-        XCTAssertNil(StartupPrompt.detect(in: host.terminal, agent: .codex))
+        XCTAssertNil(StartupPrompt.detect(in: host.liveScreen, agent: .codex))
     }
 
     func testIgnoresOldPromptInScrollbackEvenWhenScrolledUp() {
         let host = terminal()
         feed(trustScreen, to: host)
         feed(String(repeating: "\nWorking", count: 25), to: host)
-        host.terminal.buffer.yDisp = 0
-        XCTAssertNil(StartupPrompt.detect(in: host.terminal, agent: .codex))
+        host.scrollToTop()
+        XCTAssertNil(StartupPrompt.detect(in: host.liveScreen, agent: .codex))
     }
 
     func testDetectsClaudeTrustWithANSIWrappingAndSplitOutput() {
         let host = terminal(columns: 40)
         feed("\u{1b}[33mAccessing work", to: host)
-        XCTAssertNil(StartupPrompt.detect(in: host.terminal, agent: .claude))
+        XCTAssertNil(StartupPrompt.detect(in: host.liveScreen, agent: .claude))
         feed("space:\u{1b}[0m\n" + claudeTrustScreen.components(separatedBy: "\n").dropFirst().joined(separator: "\n"), to: host)
-        XCTAssertEqual(StartupPrompt.detect(in: host.terminal, agent: .claude), .folderTrust(.claude))
-        XCTAssertNil(StartupPrompt.detect(in: host.terminal, agent: .codex))
+        XCTAssertEqual(StartupPrompt.detect(in: host.liveScreen, agent: .claude), .folderTrust(.claude))
+        XCTAssertNil(StartupPrompt.detect(in: host.liveScreen, agent: .codex))
     }
 
     func testDetectsClaudeTrustDrawnWithCursorMovesInsteadOfSpaces() {
@@ -92,13 +92,13 @@ final class StartupPromptTests: XCTestCase {
             }.joined()
         }
         feed(words.joined(separator: "\n"), to: host)
-        XCTAssertEqual(StartupPrompt.detect(in: host.terminal, agent: .claude), .folderTrust(.claude))
+        XCTAssertEqual(StartupPrompt.detect(in: host.liveScreen, agent: .claude), .folderTrust(.claude))
     }
 
     func testDetectsClaudeTrustWithRestrictedPermissionsChoice() {
         let host = terminal()
         feed(claudeTrustScreen.replacingOccurrences(of: "No, exit", with: "No, continue without these permissions"), to: host)
-        XCTAssertEqual(StartupPrompt.detect(in: host.terminal, agent: .claude), .folderTrust(.claude))
+        XCTAssertEqual(StartupPrompt.detect(in: host.liveScreen, agent: .claude), .folderTrust(.claude))
     }
 
     func testDetectsClaudeAddingANewDirectory() {
@@ -113,8 +113,8 @@ final class StartupPromptTests: XCTestCase {
           Yes, add it
         enter to confirm · esc to exit
         """, to: host)
-        XCTAssertEqual(StartupPrompt.detect(in: host.terminal, agent: .claude), .folderTrust(.claude))
-        XCTAssertNil(StartupPrompt.detect(in: host.terminal, agent: .codex))
+        XCTAssertEqual(StartupPrompt.detect(in: host.liveScreen, agent: .claude), .folderTrust(.claude))
+        XCTAssertNil(StartupPrompt.detect(in: host.liveScreen, agent: .codex))
     }
 
     func testDoesNotMistakeOtherClaudePromptsForFolderTrust() {
@@ -123,7 +123,7 @@ final class StartupPromptTests: XCTestCase {
                      "Managed settings require approval\nYes, I trust these settings\nNo, exit Claude Code"] {
             let host = terminal()
             feed(text, to: host)
-            XCTAssertNil(StartupPrompt.detect(in: host.terminal, agent: .claude))
+            XCTAssertNil(StartupPrompt.detect(in: host.liveScreen, agent: .claude))
         }
     }
 
@@ -131,11 +131,11 @@ final class StartupPromptTests: XCTestCase {
         let host = terminal()
         feed(claudeTrustScreen, to: host)
         feed("\u{1b}[2J\u{1b}[HWelcome to Claude Code", to: host)
-        XCTAssertNil(StartupPrompt.detect(in: host.terminal, agent: .claude))
+        XCTAssertNil(StartupPrompt.detect(in: host.liveScreen, agent: .claude))
         feed("\u{1b}[2J\u{1b}[H" + claudeTrustScreen, to: host)
         feed(String(repeating: "\nWorking", count: 25), to: host)
-        host.terminal.buffer.yDisp = 0
-        XCTAssertNil(StartupPrompt.detect(in: host.terminal, agent: .claude))
+        host.scrollToTop()
+        XCTAssertNil(StartupPrompt.detect(in: host.liveScreen, agent: .claude))
     }
 
     @MainActor
@@ -144,7 +144,7 @@ final class StartupPromptTests: XCTestCase {
         let host = terminal()
         feed(claudeTrustScreen, to: host)
         let initial = session.status
-        let prompt = StartupPrompt.detect(in: host.terminal, agent: session.agent)
+        let prompt = StartupPrompt.detect(in: host.liveScreen, agent: session.agent)
         StartupPromptInterpreter.apply(prompt, to: session)
         XCTAssertEqual(session.status, .needsYou(StartupPrompt.folderTrust(.claude).reason))
         XCTAssertTrue(StartupPrompt.folderTrust(.claude).reason.hasPrefix("Claude Code"))
@@ -154,7 +154,7 @@ final class StartupPromptTests: XCTestCase {
         XCTAssertNil(AgentAlert.transition(from: waiting, to: session.status))
         XCTAssertTrue(session.startupSteps.isEmpty)
         feed("\u{1b}[2J\u{1b}[HWelcome to Claude Code", to: host)
-        StartupPromptInterpreter.apply(StartupPrompt.detect(in: host.terminal, agent: session.agent), to: session)
+        StartupPromptInterpreter.apply(StartupPrompt.detect(in: host.liveScreen, agent: session.agent), to: session)
         XCTAssertEqual(session.status, .starting)
         XCTAssertNil(session.startupPrompt)
     }
@@ -241,12 +241,12 @@ final class StartupPromptTests: XCTestCase {
         for screen in CLIScreen.allCases {
             let host = terminal(columns: 120)
             feed(screen.fragments.joined(separator: "\n"), to: host)
-            XCTAssertEqual(StartupPrompt.detect(in: host.terminal, agent: screen.agent), .cliScreen(screen.agent, screen))
-            XCTAssertNil(StartupPrompt.detect(in: host.terminal, agent: screen.agent == .claude ? .codex : .claude))
+            XCTAssertEqual(StartupPrompt.detect(in: host.liveScreen, agent: screen.agent), .cliScreen(screen.agent, screen))
+            XCTAssertNil(StartupPrompt.detect(in: host.liveScreen, agent: screen.agent == .claude ? .codex : .claude))
             guard screen.fragments.count > 1 else { continue }
             let partial = terminal(columns: 120)
             feed(screen.fragments[0], to: partial)
-            XCTAssertNil(StartupPrompt.detect(in: partial.terminal, agent: screen.agent))
+            XCTAssertNil(StartupPrompt.detect(in: partial.liveScreen, agent: screen.agent))
         }
     }
 

@@ -149,6 +149,8 @@ after you resume it and its turn ends.
 
 ## Run
 
+Building from source requires Swift 6.2 or later for SwiftTerm 1.99.6. The [packaged app](#download) includes its terminal.
+
 ```sh
 script/run
 ```
@@ -681,7 +683,8 @@ shows the question from the agent’s log above your answer even when tool calls
 
 Use the [reply box](#replies-and-attachments) for messages and files. Choose **Terminal** or
 **Respond in terminal** for startup prompts, Codex approvals and raw output. Switching tabs keeps
-the agent running.
+the agent running. You can scroll back to review earlier output. Agenticious checks the live screen
+for prompts even while you’re reading older lines.
 
 When Claude asks a question, pick the options on its card or use **Other**. Choose **Send answer**
 or **Send answers** to respond through the held `PreToolUse` hook. **Answer in terminal instead** releases the hook and opens

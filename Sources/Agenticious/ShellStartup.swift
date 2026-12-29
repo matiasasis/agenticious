@@ -130,12 +130,12 @@ struct ShellStartupProbe {
         self.shellPath = URL(fileURLWithPath: shellPath).resolvingSymlinksInPath().path
     }
 
-    /// Main thread only, like the terminal. Reads `process` live: SwiftTerm sets childfd to -1 at end-of-file, and a
-    /// closed descriptor's number may already belong to something else.
-    mutating func sample(_ process: LocalProcess, _ terminal: Terminal) -> ShellSample {
+    /// A duplicate keeps the descriptor valid if the shell exits during the probe.
+    mutating func sample(_ process: LocalProcess, _ screen: TerminalScreen) -> ShellSample {
         let pid = process.shellPid
-        let fd = process.childfd
-        guard pid > 0, fd >= 0, process.running, let image = Self.executablePath(of: pid) else { return ShellSample(image: .gone) }
+        guard pid > 0, let image = Self.executablePath(of: pid),
+              case let .success(fd?) = process.duplicatePrimaryDescriptor() else { return ShellSample(image: .gone) }
+        defer { close(fd) }
         guard image == shellPath || image == Self.ownPath else { return ShellSample(image: .replaced) }
 
         let foreground = tcgetpgrp(fd)
@@ -147,16 +147,15 @@ struct ShellStartupProbe {
 
         var mode = termios()
         let hasMode = tcgetattr(fd, &mode) == 0
-        let rows = TerminalScreen.rows(of: terminal)
         return ShellSample(
             image: .shell,
             cpuSincePrevious: used,
             readsSingleKeys: hasMode && mode.c_lflag & tcflag_t(ICANON) == 0,
             hidesTyping: hasMode && mode.c_lflag & tcflag_t(ECHO) == 0,
-            cursorRow: TerminalScreen.cursorRow(of: terminal, rows: rows),
-            textBeforeCursor: TerminalScreen.textBeforeCursor(of: terminal, rows: rows),
+            cursorRow: screen.cursorRow,
+            textBeforeCursor: screen.textBeforeCursor,
             foreground: foreground > 0 && foreground != pid ? Self.name(of: foreground) : nil,
-            screen: rows
+            screen: screen.rows
         )
     }
 

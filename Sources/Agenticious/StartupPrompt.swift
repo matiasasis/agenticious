@@ -1,5 +1,4 @@
 import Foundation
-import SwiftTerm
 
 enum StartupPrompt: Equatable {
     case folderTrust(AgentKind)
@@ -23,13 +22,8 @@ enum StartupPrompt: Equatable {
         }
     }
 
-    static func detect(in terminal: Terminal, agent: AgentKind) -> StartupPrompt? {
-        // Ignore scrollback even when the user has scrolled up to an old prompt.
-        let screen = String(decoding: terminal.getBufferAsData(), as: UTF8.self)
-            .split(separator: "\n", omittingEmptySubsequences: false).dropLast().suffix(terminal.rows)
-            .joined(separator: " ")
-        // Claude Code skips spaces by moving the cursor, leaving null cells between words.
-        let text = screen.split { $0.isWhitespace || $0 == "\0" }.joined(separator: " ")
+    static func detect(in screen: TerminalScreen, agent: AgentKind) -> StartupPrompt? {
+        let text = screen.text
         let asksForTrust = switch agent {
         case .codex:
             text.contains("Folder access") && text.contains("Trust this folder?")
@@ -51,8 +45,8 @@ enum StartupPrompt: Equatable {
 /// A menu in the terminal reads Return as a choice, often "Yes". Claude's are known from its hooks; Codex reports
 /// none of its approvals, so its screen decides. When in doubt this says there is one, and the message stays queued.
 enum TerminalMenu {
-    static func mayBeOpen(in terminal: Terminal, agent: AgentKind) -> Bool {
-        let text = text(of: terminal)
+    static func mayBeOpen(in screen: TerminalScreen, agent: AgentKind) -> Bool {
+        let text = screen.text.lowercased()
         if questions.contains(where: text.contains) { return true }
         let menus = ["would you like to ", "do you want to ", "to confirm", "to submit", "esc to cancel", "enter to select"]
         if menus.contains(where: text.contains) { return true }
@@ -61,8 +55,8 @@ enum TerminalMenu {
     }
 
     /// Only the CLIs' own full questions, for when the message itself is on the screen and could hold looser words.
-    static func isOpen(in terminal: Terminal) -> Bool {
-        let text = text(of: terminal)
+    static func isOpen(in screen: TerminalScreen) -> Bool {
+        let text = screen.text.lowercased()
         return questions.contains(where: text.contains)
     }
 
@@ -71,10 +65,6 @@ enum TerminalMenu {
         "would you like to grant these permissions?", "would you like to send input to the existing terminal?",
         "enter to confirm or esc", "do you want to proceed?"
     ]
-
-    private static func text(of terminal: Terminal) -> String {
-        TerminalScreen.rows(of: terminal).joined(separator: " ").split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
-    }
 }
 
 /// Full-screen dialogs a CLI shows before its first turn. All fragments must show, so its transcript can't match.

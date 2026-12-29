@@ -257,8 +257,8 @@ final class SessionStore: ObservableObject {
     func performArchive(_ session: AgentSession, approved: [CleanupTask], includeWorkspace: Bool,
                         batchRemaining: Int? = nil) async -> CleanupResult {
         let id = session.id
-        // Once the exit watch has reaped the shell, its pid may belong to another process.
-        let processID = session.isRunning && session.terminalView?.process.running == true ? session.terminalView?.process.shellPid : nil
+        let pid = session.terminalView?.process.shellPid ?? 0
+        let processID = session.isRunning && pid > 0 ? pid : nil
         let retryRemovedWorktree = !includeWorkspace && session.cleanupWorktreeMissing
         let worktree = session.worktreeRemoved && !retryRemovedWorktree ? nil : session.worktree
         let tasks = approved + (includeWorkspace ? session.workspaceCleanup : [])
@@ -504,7 +504,6 @@ final class SessionStore: ObservableObject {
     func pause(_ session: AgentSession) {
         guard session.isRunning, !session.isArchiving else { return }
         session.terminalView?.terminate()
-        // SwiftTerm cancels its exit monitor when explicitly terminated.
         session.recordExit(nil)
         if case .exited = session.status { session.status = .paused }
         save(session)
@@ -575,15 +574,13 @@ final class SessionStore: ObservableObject {
             guard let self, let session, let terminal, !session.isArchiving, session.isRunning,
                   session.terminalView === terminal else { return }
             let oldStatus = session.presentedStatus
-            let failure = session.launchFailure(exitCode: exitCode, output: TerminalScreen.lastLines(of: terminal.getTerminal()),
-                                                resuming: resuming)
+            let failure = session.launchFailure(exitCode: exitCode, output: terminal.liveScreen.lastLines(), resuming: resuming)
             if session.isComposingFollowUp {
                 alert = AppMessage("The agent exited before your follow-up was sent", "Check the terminal for details.")
             }
             session.recordExit(exitCode, launchFailure: failure)
             notifyTransition(from: oldStatus, for: session)
             updateBadge()
-            if failure != nil { rereadLaunchFailure(of: session, in: terminal) }
         }
 
         terminal.processDelegate = bridge
@@ -595,32 +592,8 @@ final class SessionStore: ObservableObject {
         session.terminalView = terminal
         session.terminalBridge = bridge
         session.isRunning = true
-        let pid = terminal.process.shellPid
-        guard terminal.process.running, pid > 0 else {
-            // forkpty failed. SwiftTerm 1.11 reports nothing, so this would read Starting forever.
-            let oldStatus = session.presentedStatus
-            session.recordExit(nil, launchFailure: LaunchFailure(code: nil, output: ["Agenticious couldn't open a terminal for the agent."],
-                                                                 resuming: resuming))
-            notifyTransition(from: oldStatus, for: session)
-            updateBadge()
-            return
-        }
-        bridge.watch(pid)
         notifications.playSummonSound()
         Task { await monitorStartup(of: session, terminal: terminal, shellPath: spec.executable, started: started) }
-    }
-
-    /// SwiftTerm feeds output on the main queue from its read queue, so the exit can arrive before the last lines are drawn.
-    private func rereadLaunchFailure(of session: AgentSession, in terminal: AgentTerminalView) {
-        Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(300))
-            guard case var .notStarted(failure) = session.status, session.terminalView === terminal else { return }
-            let output = TerminalScreen.lastLines(of: terminal.getTerminal())
-            guard output != failure.output else { return }
-            failure.output = output
-            session.status = .notStarted(failure)
-            self?.save(session)
-        }
     }
 
     /// Watches a launch until the CLI is plainly running: the login shell's start-up (waits for the human, see
@@ -647,7 +620,7 @@ final class SessionStore: ObservableObject {
             // script keeps the shell's image: an idle CLI must never read as a shell waiting.
             if session.cliConfirmed { shell = nil }
             if var current = shell {
-                wait = current.watch.observe(current.probe.sample(terminal.process, terminal.getTerminal()))
+                wait = current.watch.observe(current.probe.sample(terminal.process, terminal.liveScreen))
                 shell = current.watch.isFinished ? nil : current
             }
             updateStartupPrompt(of: session, terminal: terminal, shellWait: wait)
@@ -749,7 +722,7 @@ final class SessionStore: ObservableObject {
     private func updateStartupPrompt(of session: AgentSession, terminal: AgentTerminalView, shellWait: ShellWait?) {
         guard session.status == .starting || session.isComposingFollowUp || session.startupPrompt != nil || shellWait != nil else { return }
         let oldStatus = session.status
-        let detected = StartupPrompt.detect(in: terminal.getTerminal(), agent: session.agent)
+        let detected = StartupPrompt.detect(in: terminal.liveScreen, agent: session.agent)
         if detected != nil { session.cliConfirmed = true }
         StartupPromptInterpreter.apply(detected ?? shellWait.map { .shellWaiting(session.agent, $0) }, to: session)
         guard session.status != oldStatus else { return }
@@ -1098,7 +1071,7 @@ final class SessionStore: ObservableObject {
                       duringTurn: Bool = false) throws {
         let message = images.isEmpty ? text : try PastedImage.replyMessage(
             text, images: images, sessionDirectory: AgentLauncher.sessionDirectory(for: session.id))
-        if terminal.getTerminal().bracketedPasteMode {
+        if terminal.terminalInputStateSnapshot()?.bracketedPasteMode == true {
             terminal.send(EscapeSequences.bracketedPasteStart + message.utf8 + EscapeSequences.bracketedPasteEnd)
         } else {
             terminal.send(txt: message)
@@ -1121,7 +1094,7 @@ final class SessionStore: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + (triesLeft == 240 ? 0.2 : 0.5)) { [weak self, weak session, weak terminal] in
             guard let self, let session, let terminal, session.isRunning, session.terminalView === terminal else { return }
             let isClear = session.hasReplyTarget && !session.isAwaitingPermission
-                && !TerminalMenu.isOpen(in: terminal.getTerminal())
+                && !TerminalMenu.isOpen(in: terminal.liveScreen)
             if isClear {
                 terminal.send(txt: "\r")
             } else if triesLeft > 1 {
@@ -1157,7 +1130,7 @@ final class SessionStore: ObservableObject {
             session.queueProblem = "\(session.agent.displayName) can’t take a message right now. It stays in the queue."
             return false
         }
-        guard !duringTurn || !TerminalMenu.mayBeOpen(in: terminal.getTerminal(), agent: session.agent) else {
+        guard !duringTurn || !TerminalMenu.mayBeOpen(in: terminal.liveScreen, agent: session.agent) else {
             session.queueProblem = "\(session.agent.displayName) may be asking something in the terminal. The message goes out when its turn ends."
             return false
         }
@@ -1188,25 +1161,20 @@ final class SessionStore: ObservableObject {
     }
 }
 
-/// SwiftTerm's delegate for the child process; we only care about it exiting.
+@MainActor
 final class TerminalBridge: NSObject, LocalProcessTerminalViewDelegate {
     private let onExit: @MainActor (Int32?) -> Void
-    private var exitWatch: ProcessExitWatch?
 
     init(onExit: @escaping @MainActor (Int32?) -> Void) {
         self.onExit = onExit
     }
 
-    /// SwiftTerm misses most exits (see ProcessExitWatch). Whichever watch fires first reports; the session's
-    /// isRunning guard drops the other.
-    func watch(_ pid: pid_t) {
-        exitWatch = ProcessExitWatch(pid: pid) { [weak self] in self?.onExit($0) }
+    func processTerminated(source: TerminalView, exitCode: Int32?) {
+        onExit(exitCode)
     }
 
-    func processTerminated(source: TerminalView, exitCode: Int32?) {
-        // SwiftTerm 1.11 passes the raw wait status: 32512 for exit 127.
-        let code = exitCode.flatMap(ProcessExitWatch.exitCode(fromWaitStatus:))
-        Task { @MainActor in onExit(code) }
+    func processFailedToStart(source: TerminalView, error: LocalProcessError) {
+        onExit(nil)
     }
 
     func sizeChanged(source: LocalProcessTerminalView, newCols: Int, newRows: Int) {}
