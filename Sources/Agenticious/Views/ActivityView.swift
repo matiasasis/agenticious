@@ -200,9 +200,10 @@ struct ActivityCard: View {
             }
             .padding(.vertical, 4)
         case .message:
+            let reply = MarkdownBlocks.reply(entry.body, agent: agent)
             VStack(alignment: .leading, spacing: 8) {
-                ActivityMarkdown(text: entry.body)
-                if endsTurn { CopyButton(text: entry.body, label: "Copy reply").frame(maxWidth: .infinity, alignment: .trailing) }
+                ActivityMarkdown(blocks: reply.blocks)
+                if endsTurn { CopyButton(text: reply.copyText, label: "Copy reply").frame(maxWidth: .infinity, alignment: .trailing) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .contain).accessibilityLabel(entry.displayTitle)
@@ -210,7 +211,7 @@ struct ActivityCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 Label(entry.displayTitle, systemImage: "exclamationmark.triangle.fill")
                     .scaledFont(.callout.weight(.semibold)).foregroundStyle(AgenticiousStyle.coral)
-                ActivityMarkdown(text: entry.body)
+                ActivityMarkdown(blocks: MarkdownBlocks.parse(entry.body))
             }
             .padding(12).frame(maxWidth: .infinity, alignment: .leading)
             .background(AgenticiousStyle.coral.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
@@ -290,7 +291,7 @@ private struct CompactionDivider: View {
             if expanded {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(explanation).scaledFont(.caption).foregroundStyle(.secondary)
-                    ActivityMarkdown(text: entry.body)
+                    ActivityMarkdown(blocks: MarkdownBlocks.parse(entry.body))
                 }
                 .padding(16).frame(maxWidth: .infinity, alignment: .leading)
                 .background(AgenticiousStyle.panel, in: RoundedRectangle(cornerRadius: 6))
@@ -333,14 +334,16 @@ private struct ReplyingIndicator: View {
 }
 
 private struct ActivityMarkdown: View {
-    let text: String
+    let blocks: [MarkdownBlock]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ForEach(Array(MarkdownBlocks.parse(text).enumerated()), id: \.offset) { _, block in
+            ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
                 switch block {
                 case let .paragraph(text):
                     LinkedMarkdownText(text: text)
+                case let .citation(citation):
+                    FileCitationView(citation: citation)
                 case let .heading(level, text):
                     Text(inlineMarkdown(text)).scaledFont(headingFont(level)).textSelection(.enabled)
                         .padding(.top, level <= 2 ? 6 : 2)
@@ -384,6 +387,32 @@ private struct ActivityMarkdown: View {
         case 3: .system(size: 15, weight: .semibold)
         default: .system(size: 13, weight: .semibold)
         }
+    }
+}
+
+private struct FileCitationView: View {
+    let citation: CodexFileCitation
+
+    var body: some View {
+        Group {
+            switch citation {
+            case .file(let path):
+                Button { SafeLink.reveal(path) } label: {
+                    Label(URL(filePath: path, directoryHint: .notDirectory).lastPathComponent, systemImage: "doc")
+                        .truncationMode(.middle)
+                        .attachmentPill()
+                }
+                .help("Show in Finder: \(path)")
+            case .web(let url):
+                Link(destination: url) {
+                    Label(url.absoluteString, systemImage: "arrow.up.right.square").attachmentPill()
+                }
+                .help(url.absoluteString)
+            }
+        }
+        .buttonStyle(.plain).linkCursor()
+        .foregroundStyle(AgenticiousStyle.violet)
+        .lineLimit(1)
     }
 }
 

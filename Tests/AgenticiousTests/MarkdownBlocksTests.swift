@@ -2,6 +2,45 @@ import XCTest
 @testable import Agenticious
 
 final class MarkdownBlocksTests: XCTestCase {
+    func testCodexOutputCitationsKeepTheirPlaceAndCopyAsDestinations() throws {
+        let file = "/Users/example/Documents/Plan de acción (final).pdf"
+        let sheet = "https://docs.google.com/spreadsheets/d/example/edit?tab=t.0&mode=view#gid=10"
+        let reply = MarkdownBlocks.reply("""
+        **Ready**
+        :codex-file-citation{path="\(file)" purpose="output"}
+
+        - Updated the estimates
+
+        :codex-file-citation{path="\(sheet)" purpose="output"}
+        Done.
+        """, agent: .codex)
+        XCTAssertEqual(reply.blocks, [
+            .paragraph("**Ready**"), .citation(.file(file)),
+            .list([MarkdownListItem(depth: 0, marker: "•", text: "Updated the estimates")]),
+            .citation(.web(try XCTUnwrap(URL(string: sheet)))), .paragraph("Done.")
+        ])
+        XCTAssertEqual(reply.copyText, "**Ready**\n\(file)\n\n- Updated the estimates\n\n\(sheet)\nDone.")
+    }
+
+    func testCitationsInExamplesAndOtherProvidersStayLiteral() {
+        let citation = #":codex-file-citation{path="/tmp/example.pdf" purpose="output"}"#
+        let example = "`\(citation)`\n~~~\n\(citation)\n~~~"
+        let reply = MarkdownBlocks.reply(example, agent: .codex)
+        XCTAssertEqual(reply.blocks, [.paragraph("`\(citation)`"), .code(citation)])
+        XCTAssertEqual(reply.copyText, example)
+        XCTAssertEqual(MarkdownBlocks.reply(citation, agent: .claude).blocks, [.paragraph(citation)])
+    }
+
+    func testOnlyLocalPathsAndWebAddressesBecomeCitations() {
+        for path in ["", "relative.pdf", "//server/path", "file:///tmp/run.command", "custom:open",
+                     "javascript:alert(1)", "https:///path", "https://user@example.org/"] {
+            let line = ":codex-file-citation{path=\"\(path)\" purpose=\"output\"}"
+            XCTAssertEqual(MarkdownBlocks.reply(line, agent: .codex).blocks, [.paragraph(line)])
+        }
+        XCTAssertNil(CodexFileCitation(#":codex-file-citation{path="/tmp/partial"#))
+        XCTAssertEqual(CodexFileCitation(#":codex-file-citation{path="/tmp/run.command"}"#), .file("/tmp/run.command"))
+    }
+
     func testHeadingsParagraphsAndRules() {
         let blocks = MarkdownBlocks.parse("## Pause agent\nIt keeps the **worktree**.\nResume continues.\n\n---\n### Use C# ##\n#hashtag")
         XCTAssertEqual(blocks, [

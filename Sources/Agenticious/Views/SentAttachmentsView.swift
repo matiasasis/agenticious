@@ -88,7 +88,7 @@ private struct SentImage: View {
     }
 }
 
-private extension View {
+extension View {
     func attachmentPill() -> some View {
         scaledFont(.callout).padding(.horizontal, 10).padding(.vertical, 5)
             .background(AgenticiousStyle.violet.opacity(0.15), in: Capsule())
