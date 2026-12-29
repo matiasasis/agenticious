@@ -30,13 +30,14 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 4. Open the agent’s card. Follow a task in **Activity** or an ongoing session in **Conversation**.
    When the agent is ready, [send a reply](#replies-and-attachments) or open **Terminal** to answer a startup prompt.
 
-## What's new in 1.15.1
+## What's new in 1.16.0
 
-- **BlackFox is much darker, with more contrast.** Backgrounds are near black in the app and its terminals, text is brighter and the
-  mint, blue and red accents are deeper. Choose it in [Settings → Preferences → Appearance](#theme).
-- **Queued messages no longer hide the end of the conversation.** If you’re at the end, it stays in view as the
-  [queue](#queued-messages) opens and grows. If you scrolled up to read, the conversation keeps your place, also when new messages arrive.
-  See [Follow latest](#activity-and-terminal).
+- **Sign in again when an agent loses access.** When Claude Code or Codex reports a sign-in failure, the agent moves to
+  **Needs you** and shows [how to sign in again](#signing-in-again). Queued messages stay in place.
+- **Open files and links from Codex replies.** Click a filename to show it in Finder or a web address to open it in your
+  browser. [Copy reply](#activity-and-terminal) includes the full path or address.
+- **Scroll back without missing a prompt.** Agenticious keeps checking the live [terminal](#activity-and-terminal)
+  for startup prompts while you read earlier output.
 
 See [all releases](https://github.com/matiasasis/agenticious/releases) for downloads, checksums and earlier changes.
 
@@ -58,8 +59,8 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 - **One card per agent** shows its status. Show the agent as a badge or plain text, or hide its name. Choose a color for each status. Open a card to see the full description, linked pull requests and cleanup commands.
 - **Session mode** lets you choose between a task the agent finishes and an ongoing conversation you end yourself.
 - **Step cards** show the plan and progress of agents in Task mode.
-- **[Sign-in alerts](#signing-in-again) (Unreleased)** show how to get a running Claude Code or Codex agent moving again when it loses access.
-- **[Files in Codex replies](#activity-and-terminal) (Unreleased)** let you show a file in Finder or open a shared document in your browser.
+- **[Sign-in alerts](#signing-in-again)** show how to get a running Claude Code or Codex agent moving again when it loses access.
+- **[Files in Codex replies](#activity-and-terminal)** let you show a file in Finder or open a shared document in your browser.
 - **"Needs you" and "Permission required" float to the top** with the reason. You also get a dock badge, a sound and a menu-bar counter.
   An ongoing session that has replied shows **Ready**: follow up whenever you like.
 - **Messages you can copy**: the app's messages and confirmations open in its own window and follow your text size.
@@ -197,7 +198,7 @@ seconds if the app is briefly unavailable. The MCP bridge retries too, then keep
 |---|---|---|
 | Chunk plan | `agenticious` MCP tools (`set_plan`, `update_chunk`); falls back to mirroring its TodoWrite list | `agenticious` MCP tools |
 | Needs you | `Notification` hook (other prompts / idle), `need_human` tool | `need_human` tool |
-| Sign-in required (Unreleased) | `StopFailure` with `authentication_failed`, cleared by `auth_success` | `task_complete` with `unauthorized` in the session log |
+| Sign-in required | `StopFailure` with `authentication_failed`, cleared by `auth_success` | `task_complete` with `unauthorized` in the session log |
 | Permission required | `PermissionRequest` hook, held open while its card shows in Activity; `Notification` hook (`permission_prompt`) when only the terminal can answer | — |
 | Tool finished | `PostToolUse` / `PostToolUseFailure` hooks, which also end a permission wait | — |
 | Turn finished | `Stop` hook; background tasks or scheduled wakeups show as Waiting | `notify` (agent-turn-complete), or the turn's end in its session log when that notice is lost |
@@ -226,7 +227,7 @@ settings replace your own `statusLine` there (it shows the model and both limits
 
 ### Signing in again
 
-**Unreleased.** When a running agent reports a sign-in failure, its card moves to **Needs you**.
+When a running agent reports a sign-in failure, its card moves to **Needs you**.
 Open the agent to see what to do. Queued messages stay put during sign-in.
 
 - **Claude Code** — Choose **Open terminal** and run `/login`. The alert clears when Claude confirms
@@ -658,7 +659,7 @@ Scroll up to read and **Follow latest** keeps your place. Scroll back to the end
 
 Web and email links open in their usual apps. File links reveal the selected file in Finder.
 
-**Unreleased.** When Codex references a file on its own line, click the filename to show it in Finder
+When Codex references a file on its own line, click the filename to show it in Finder
 or the web address to open it in your browser. Hover to see the full path or address.
 **Copy reply** includes the full path or address in place of the Codex markup.
 
@@ -890,7 +891,15 @@ plugin links on the [download page](https://matiasasis.github.io/agenticious/) a
 ## Earlier releases
 
 <details>
-<summary>Highlights from 1.1.0 through 1.15.0</summary>
+<summary>Highlights from 1.1.0 through 1.15.1</summary>
+
+### What's new in 1.15.1
+
+- **BlackFox is much darker, with more contrast.** Backgrounds are near black in the app and its terminals, text is brighter and the
+  mint, blue and red accents are deeper. Choose it in [Settings → Preferences → Appearance](#theme).
+- **Queued messages no longer hide the end of the conversation.** If you’re at the end, it stays in view as the
+  [queue](#queued-messages) opens and grows. If you scrolled up to read, the conversation keeps your place, also when new messages arrive.
+  See [Follow latest](#activity-and-terminal).
 
 ### What's new in 1.15.0
 
