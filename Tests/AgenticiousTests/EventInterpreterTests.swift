@@ -11,6 +11,42 @@ final class EventInterpreterTests: XCTestCase {
         return session
     }
 
+    @MainActor
+    func testClaudeAuthenticationFailureAndRecoveryAreSpecificToTheMainAgent() {
+        let session = session()
+        let success = ["notification_type": "auth_success"]
+        EventInterpreter.apply("StopFailure", ["error": "rate_limit"], to: session)
+        EventInterpreter.apply("StopFailure", ["error": "authentication_failed", "agent_id": "child"], to: session)
+        XCTAssertEqual(session.status, .working)
+        EventInterpreter.apply("StopFailure", ["error": "authentication_failed"], to: session)
+        EventInterpreter.apply("Notification", ["notification_type": "idle_prompt"], to: session)
+        XCTAssertEqual(session.status, .signInRequired(.claude))
+        EventInterpreter.apply("Notification", success, to: session)
+        XCTAssertEqual(session.status, .working)
+        XCTAssertFalse(session.isAwaitingPermission)
+        session.status = .needsYou("Which folder?")
+        EventInterpreter.apply("Notification", success, to: session)
+        XCTAssertEqual(session.status, .needsYou("Which folder?"))
+    }
+
+    @MainActor
+    func testSignInAlertsOnceAndKeepsRepliesOutOfTheTerminal() {
+        for agent in AgentKind.allCases {
+            let session = AgentSession(task: "Review", agent: agent, project: .none, directory: URL(fileURLWithPath: "/tmp"))
+            session.isRunning = true
+            session.terminalView = AgentTerminalView(frame: .zero)
+            session.status = .signInRequired(agent)
+            XCTAssertEqual(session.statusKind, .needsYou)
+            XCTAssertEqual(AgentAlert.transition(from: .working, to: session.status), .needsYou)
+            XCTAssertNil(AgentAlert.transition(from: session.status, to: session.status))
+            XCTAssertFalse(session.canReplyInline)
+            XCTAssertFalse(session.showsReplyBox)
+            XCTAssertFalse(session.canTakeQueuedMessage)
+            XCTAssertFalse(session.canSendDuringTurn)
+            XCTAssertTrue(session.status.attention?.reason.contains(agent == .claude ? "/login" : "codex login") == true)
+        }
+    }
+
     private var backgroundStop: [String: Any] {
         ["background_tasks": [["id": "ci-watcher", "type": "shell", "status": "running", "description": "Watch CI"]], "session_crons": []]
     }

@@ -34,7 +34,9 @@ struct ActivityView: View {
                 Toggle("Show tool calls", isOn: $showTools).toggleStyle(.checkbox).scaledFont(.caption)
                 Toggle("Follow latest", isOn: $followLatest).toggleStyle(.checkbox).scaledFont(.caption)
                     .help("Stay at the newest message. Scroll up to read and the conversation keeps your place until you return to the end.")
-                Button("Respond in terminal", action: openTerminal).buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
+                if !session.presentedStatus.requiresSignIn {
+                    Button("Respond in terminal", action: openTerminal).buttonStyle(AgenticiousButtonStyle(isPrimary: false, isCompact: true))
+                }
             }.padding(.horizontal, 12).padding(.vertical, 8)
             Divider()
             if StartupProblemCard.shows(for: session) {

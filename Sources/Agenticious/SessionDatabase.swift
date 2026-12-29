@@ -177,6 +177,7 @@ struct SessionDatabase {
         case .starting: ("starting", nil)
         case .working: ("working", nil)
         case .waiting: ("waiting", nil)
+        case let .signInRequired(agent): ("sign_in_required", agent.rawValue)
         case let .needsYou(reason): ("needs_you", reason)
         case let .permissionRequired(reason): ("permission_required", reason)
         case .yourTurn: ("your_turn", nil)
@@ -196,6 +197,7 @@ struct SessionDatabase {
         case "exited": .exited(detail.flatMap { Int32($0) })
         case "not_started": .notStarted(detail.flatMap { try? JSONDecoder().decode(LaunchFailure.self, from: Data($0.utf8)) }
             ?? LaunchFailure(code: nil, output: [], resuming: false))
+        case "sign_in_required": detail.flatMap(AgentKind.init(rawValue:)).map(SessionStatus.signInRequired) ?? .interrupted
         case "needs_you": .needsYou(detail ?? "")
         case "permission_required": .permissionRequired(detail ?? "")
         case "your_turn": .yourTurn

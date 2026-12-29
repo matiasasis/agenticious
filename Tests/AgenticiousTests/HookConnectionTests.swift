@@ -361,6 +361,23 @@ final class HookConnectionTests: XCTestCase {
     }
 
     @MainActor
+    func testSignInFailureAlertsOnceAndLoginClearsOnlyThatAgent() async throws {
+        let bench = try Bench(agents: 2)
+        defer { bench.close() }
+        let session = bench.session
+        let failure = ["error": "authentication_failed"]
+        let first = try await bench.post("StopFailure", failure)
+        try await eventually("the sign-in prompt") { first.response != nil && session.status == .signInRequired(.claude) }
+        let repeated = try await bench.post("StopFailure", failure)
+        try await eventually("the repeated failure") { repeated.response != nil }
+        XCTAssertEqual(bench.alerts, [.needsYou])
+        XCTAssertEqual(bench.sessions[1].status, .working)
+        let success = try await bench.post("Notification", ["notification_type": "auth_success"])
+        try await eventually("the sign-in confirmation") { success.response != nil && session.status == .working }
+        XCTAssertEqual(bench.alerts, [.needsYou])
+    }
+
+    @MainActor
     func testAutoFinalizeArchivesOnlyAfterTheFinalReplyAndRunsCleanup() async throws {
         let bench = try Bench(taskType: TaskType(template: TaskTemplate(name: "Tidy", autoFinalize: true)))
         defer { bench.close() }

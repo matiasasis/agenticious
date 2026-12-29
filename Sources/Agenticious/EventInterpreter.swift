@@ -38,6 +38,10 @@ enum EventInterpreter {
             toolFinished(payload, in: session)
         case "Notification":
             notified(payload, session: session)
+        case "StopFailure":
+            guard session.agent == .claude, !isSubagent(payload), !session.status.isFinished,
+                  payload["error"] as? String == "authentication_failed" else { return }
+            session.status = .signInRequired(.claude)
         case "Stop":
             turnFinished(session, hasBackgroundWork: hasBackgroundWork(payload))
         case "codex-notify":
@@ -143,6 +147,12 @@ enum EventInterpreter {
     }
 
     private static func notified(_ payload: [String: Any], session: AgentSession) {
+        if payload["notification_type"] as? String == "auth_success" {
+            if session.status == .signInRequired(.claude), !isSubagent(payload) {
+                session.status = .working
+            }
+            return
+        }
         let message = payload["message"] as? String ?? "Needs your input"
 
         if isIdleReminder(payload, message: message) {

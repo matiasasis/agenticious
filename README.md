@@ -58,6 +58,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 - **One card per agent** shows its status. Show the agent as a badge or plain text, or hide its name. Choose a color for each status. Open a card to see the full description, linked pull requests and cleanup commands.
 - **Session mode** lets you choose between a task the agent finishes and an ongoing conversation you end yourself.
 - **Step cards** show the plan and progress of agents in Task mode.
+- **[Sign-in alerts](#signing-in-again) (Unreleased)** show how to get a running Claude Code or Codex agent moving again when it loses access.
 - **"Needs you" and "Permission required" float to the top** with the reason. You also get a dock badge, a sound and a menu-bar counter.
   An ongoing session that has replied shows **Ready**: follow up whenever you like.
 - **Messages you can copy**: the app's messages and confirmations open in its own window and follow your text size.
@@ -193,6 +194,7 @@ seconds if the app is briefly unavailable. The MCP bridge retries too, then keep
 |---|---|---|
 | Chunk plan | `agenticious` MCP tools (`set_plan`, `update_chunk`); falls back to mirroring its TodoWrite list | `agenticious` MCP tools |
 | Needs you | `Notification` hook (other prompts / idle), `need_human` tool | `need_human` tool |
+| Sign-in required (Unreleased) | `StopFailure` with `authentication_failed`, cleared by `auth_success` | `task_complete` with `unauthorized` in the session log |
 | Permission required | `PermissionRequest` hook, held open while its card shows in Activity; `Notification` hook (`permission_prompt`) when only the terminal can answer | — |
 | Tool finished | `PostToolUse` / `PostToolUseFailure` hooks, which also end a permission wait | — |
 | Turn finished | `Stop` hook; background tasks or scheduled wakeups show as Waiting | `notify` (agent-turn-complete), or the turn's end in its session log when that notice is lost |
@@ -218,6 +220,19 @@ Agent launch uses per-session settings apart from [folder trust](#folder-trust).
 `~/Library/Application Support/Agenticious/sessions/<id>/` and passed with `--settings` / `--mcp-config`. Codex uses `-c` overrides.
 The Codex overrides replace your own `notify` setting for sessions started from Agenticious, and the Claude
 settings replace your own `statusLine` there (it shows the model and both limits instead).
+
+### Signing in again
+
+**Unreleased.** When a running agent reports a sign-in failure, its card moves to **Needs you**.
+Open the agent to see what to do. Queued messages stay put during sign-in.
+
+- **Claude Code** — Choose **Open terminal** and run `/login`. The alert clears when Claude confirms
+  sign-in. Give Claude a chance to continue before repeating your request.
+- **Codex** — Run `codex login` in a separate terminal window. After signing in, choose **Open terminal**
+  in Agenticious and retry your request there. The alert clears when Codex logs the new turn.
+
+Agenticious never resubmits the failed request for you. Detection depends on the provider reporting
+the failure. An idle agent may only report it when you next send a message.
 
 ### When an agent doesn't start
 

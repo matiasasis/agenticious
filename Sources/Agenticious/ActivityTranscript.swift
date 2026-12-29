@@ -20,6 +20,7 @@ struct ActivityEntry: Identifiable, Equatable {
     var isDiff = false
     /// The provider refused the model: usually one its CLI is too old to run.
     var modelUnavailable = false
+    var requiresSignIn = false
 
     var isCommand: Bool { kind == .tool && ["Bash", "exec_command", "shell", "shell_command", "exec"].contains(title) }
 
@@ -55,6 +56,22 @@ struct ContextUsage: Equatable {
     }
 }
 
+enum CodexTurn: Equatable {
+    case unknown, started, ended, signInRequired(Date?)
+
+    func signInTransition(from status: SessionStatus, since start: Date, changed: Bool) -> SessionStatus? {
+        switch self {
+        case .signInRequired(let time):
+            guard time.map({ $0 >= start }) ?? changed,
+                  [.starting, .working, .yourTurn, .waiting].contains(status) else { return nil }
+            return .signInRequired(.codex)
+        case .started where status == .signInRequired(.codex): return .working
+        case .ended where status == .signInRequired(.codex): return .yourTurn
+        default: return nil
+        }
+    }
+}
+
 struct TranscriptResult {
     var entries: [ActivityEntry] = []
     var contextUsage: ContextUsage?
@@ -64,8 +81,7 @@ struct TranscriptResult {
     /// The log's size and modification date when read; the same stamp next time means nothing new to parse.
     var stamp: TranscriptStamp?
     var isUnchanged = false
-    /// The log's last turn has ended, which Codex writes even when its notify can't reach Agenticious.
-    var turnEnded = false
+    var codexTurn: CodexTurn = .unknown
 }
 
 struct TranscriptStamp: Equatable {
@@ -134,7 +150,7 @@ enum ActivityTranscript {
             return TranscriptResult(entries: Array(entries.suffix(200)), contextUsage: contextUsage, url: url,
                                     conversationID: conversationID ?? metadataID(url),
                                     notice: start > 0 || entries.count > 200 ? "Showing recent activity. Full history remains in the terminal and provider log." : nil,
-                                    stamp: stamp, turnEnded: agent == .codex && codexTurnEnded(lines: lines))
+                                    stamp: stamp, codexTurn: agent == .codex ? codexTurn(lines: lines) : .unknown)
         } catch {
             return TranscriptResult(url: url, notice: "Could not read this session’s activity log. Use the terminal or retry.")
         }
@@ -184,28 +200,38 @@ enum ActivityTranscript {
     }
 
     /// The same, from the end of the log only: cheap enough to check while a planned agent works.
-    static func codexTurnEnded(at url: URL, tail: UInt64 = 65_536) -> Bool {
-        guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
+    static func codexTurn(at url: URL, tail: UInt64 = 65_536) -> CodexTurn {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return .unknown }
         defer { try? handle.close() }
-        guard let length = try? handle.seekToEnd() else { return false }
+        guard let length = try? handle.seekToEnd() else { return .unknown }
         try? handle.seek(toOffset: length > tail ? length - tail : 0)
         var lines = String(decoding: (try? handle.readToEnd()) ?? Data(), as: UTF8.self).components(separatedBy: "\n")
         if length > tail { lines.removeFirst() }
-        return codexTurnEnded(lines: lines)
+        return codexTurn(lines: lines)
     }
 
-    /// Whether Codex's last turn event says the turn is over: finished, failed or interrupted, not started.
-    static func codexTurnEnded(lines: [String]) -> Bool {
+    static func codexTurn(lines: [String]) -> CodexTurn {
         for line in lines.reversed() where line.contains("\"event_msg\"") {
             guard let object = json(line), object["type"] as? String == "event_msg",
-                  let type = (object["payload"] as? [String: Any])?["type"] as? String else { continue }
-            switch type {
-            case "task_complete", "turn_aborted": return true
-            case "task_started": return false
+                  let event = object["payload"] as? [String: Any] else { continue }
+            switch event["type"] as? String {
+            case "task_complete":
+                guard codexRequiresSignIn(event) else { return .ended }
+                let timestamp = object["timestamp"] as? String
+                return .signInRequired(timestamp.flatMap {
+                    (try? Date($0, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))) ?? (try? Date($0, strategy: .iso8601))
+                })
+            case "turn_aborted": return .ended
+            case "task_started": return .started
             default: continue
             }
         }
-        return false
+        return .unknown
+    }
+
+    private static func codexRequiresSignIn(_ event: [String: Any]) -> Bool {
+        let error = event["error"] as? [String: Any]
+        return error?["codex_error_info"] as? String == "unauthorized"
     }
 
     /// A turn Codex ended on an error, such as a model its server refuses. Otherwise it shows only in the terminal.
@@ -214,6 +240,7 @@ enum ActivityTranscript {
               let message = error["message"] as? String, !message.isEmpty else { return nil }
         var entry = ActivityEntry(id: "error-" + (event["turn_id"] as? String ?? "\(index)"), kind: .error,
                                   title: "Codex stopped", body: bounded(message))
+        entry.requiresSignIn = codexRequiresSignIn(event)
         entry.modelUnavailable = error["codex_error_info"] as? String == "model_not_found"
         return entry
     }

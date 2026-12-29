@@ -48,6 +48,11 @@ final class AgentResumeTests: XCTestCase {
                        + "'http://localhost/hook/\(session.id.uuidString)/PermissionRequest' 2>/dev/null || true",
                        "the reply reaches Claude as the hook's output; an unreachable app is an empty one")
 
+        let authentication = try XCTUnwrap(hooks["StopFailure"]?.first)
+        XCTAssertEqual(authentication["matcher"] as? String, "authentication_failed")
+        let hook = try XCTUnwrap((authentication["hooks"] as? [[String: Any]])?.first?["command"] as? String)
+        XCTAssertTrue(hook.hasSuffix("/StopFailure' >/dev/null 2>&1 || true"))
+
         let failure = try XCTUnwrap(hooks["PostToolUseFailure"]?.first)
         XCTAssertEqual(failure["matcher"] as? String, "*")
         let report = try XCTUnwrap((failure["hooks"] as? [[String: Any]])?.first?["command"] as? String)

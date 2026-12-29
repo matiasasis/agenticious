@@ -13,6 +13,7 @@ struct MessageQueueView: View {
 
     /// Why nothing is moving, when that isn't simply because the agent is still working.
     private var note: String? {
+        if session.status.requiresSignIn { return "These wait until you sign in and the agent finishes its turn." }
         if let problem = session.queueProblem { return problem }
         if !session.isRunning { return "These go out once you resume the agent and it finishes its turn." }
         return session.presentedStatus.needsAttention ? "These wait until you answer the agent." : nil
@@ -81,6 +82,7 @@ struct MessageQueueView: View {
             }
             .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
             Button("Send now") { store.sendQueued(message.id, to: session) }
+                .disabled(session.status.requiresSignIn)
                 .buttonStyle(PillButtonStyle(tint: AgenticiousStyle.violet))
                 .help("\(session.agent.displayName) reads it at its next step, without stopping its work")
         }

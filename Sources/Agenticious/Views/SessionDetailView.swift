@@ -37,6 +37,11 @@ struct SessionDetailView: View {
                     Button(hasQuestion ? "Answer in Activity" : "Review in Activity",
                            systemImage: hasQuestion ? "questionmark.bubble" : "lock.shield") { showActivity = true }
                         .buttonStyle(AgenticiousButtonStyle(isCompact: true))
+                } else if !hasCard, session.presentedStatus.requiresSignIn {
+                    if showActivity {
+                        Button("Open terminal", systemImage: "terminal") { showActivity = false }
+                            .buttonStyle(AgenticiousButtonStyle(isCompact: true))
+                    }
                 } else if !hasCard, !session.canReplyInline,
                           session.presentedStatus.needsAttention || session.presentedStatus == .yourTurn {
                     let title = session.startupPrompt == nil ? "Approve in terminal"
@@ -220,7 +225,7 @@ struct SessionDetailView: View {
     private var statusBanner: some View {
         let kind = session.statusKind
         switch session.presentedStatus {
-        case .needsYou, .permissionRequired:
+        case .needsYou, .signInRequired, .permissionRequired:
             if let attention = session.presentedStatus.attention {
                 Banner(kind: kind, text: attention.reason, systemImage: attention.symbol)
             }
