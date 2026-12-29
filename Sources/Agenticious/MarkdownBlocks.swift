@@ -3,6 +3,7 @@ import Foundation
 /// The block-level Markdown agents write in their replies. The text inside each block stays inline Markdown.
 enum MarkdownBlock: Equatable {
     case paragraph(String)
+    case citation(CodexFileCitation)
     case heading(level: Int, text: String)
     case list([MarkdownListItem])
     case quote(String)
@@ -11,6 +12,32 @@ enum MarkdownBlock: Equatable {
     /// Box-drawn tables, trees and diagrams: shown as typed, in a monospaced font, so their columns line up.
     case diagram(String)
     case rule
+}
+
+enum CodexFileCitation: Equatable {
+    case file(String)
+    case web(URL)
+
+    init?(_ line: String) {
+        guard line.hasPrefix(":codex-file-citation{"),
+              let match = line.wholeMatch(of: #/:codex-file-citation\{[ \t]*path="([^"]+)"(?:[ \t]+purpose="[^"]*")?[ \t]*\}/#) else { return nil }
+        let path = String(match.1)
+        guard !path.contains(where: \.isNewline), path.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
+        if path.hasPrefix("/"), !path.hasPrefix("//") {
+            self = .file(path)
+        } else {
+            guard let url = URL(string: path), let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
+                  let host = url.host, !host.isEmpty, url.user == nil, url.password == nil else { return nil }
+            self = .web(url)
+        }
+    }
+
+    var destination: String {
+        switch self {
+        case .file(let path): path
+        case .web(let url): url.absoluteString
+        }
+    }
 }
 
 struct MarkdownListItem: Equatable {
@@ -29,8 +56,13 @@ struct MarkdownTable: Equatable {
 
 enum MarkdownBlocks {
     static func parse(_ text: String) -> [MarkdownBlock] {
-        let lines = text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
+        reply(text, agent: nil).blocks
+    }
+
+    static func reply(_ text: String, agent: AgentKind?) -> (blocks: [MarkdownBlock], copyText: String) {
+        var lines = text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
         var blocks: [MarkdownBlock] = []
+        var hasCitations = false
         var paragraph: [String] = []
         var index = 0
 
@@ -56,6 +88,12 @@ enum MarkdownBlocks {
                 }
                 index += 1
                 blocks.append(.code(code.joined(separator: "\n")))
+            } else if agent == .codex, let citation = CodexFileCitation(trimmed) {
+                flushParagraph()
+                blocks.append(.citation(citation))
+                lines[index] = citation.destination
+                hasCitations = true
+                index += 1
             } else if let heading = heading(line) {
                 flushParagraph()
                 blocks.append(heading)
@@ -113,7 +151,7 @@ enum MarkdownBlocks {
             }
         }
         flushParagraph()
-        return blocks
+        return (blocks, hasCitations ? lines.joined(separator: "\n") : text)
     }
 
     private static func fence(_ trimmed: String) -> String? {
