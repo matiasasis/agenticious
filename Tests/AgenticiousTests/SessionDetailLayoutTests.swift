@@ -6,12 +6,41 @@ import XCTest
 final class SessionDetailLayoutTests: XCTestCase {
     private func all(_ view: NSView) -> [NSView] { view.subviews.flatMap { [$0] + all($0) } }
 
+    func testRenameSheetEditsOnlyTheTitleOfAnArchivedRun() throws {
+        let preset = try XCTUnwrap(TaskTemplate.defaults.first { $0.id == "chat" })
+        let session = AgentSession(task: "Chat: Compare releases", agent: .claude, project: .none,
+                                   directory: FileManager.default.temporaryDirectory, taskType: TaskType(template: preset))
+        session.isMarkedFinished = true
+        session.suggestTitle("Compare the latest releases")
+        let host = NSHostingView(rootView: RenameSessionSheet(session: session).environment(\.accessibilityEnabled, true))
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: host.fittingSize),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        host.layoutSubtreeIfNeeded()
+        let field = try XCTUnwrap(all(host).compactMap { $0 as? NSTextField }.first(where: \.isEditable))
+        XCTAssertEqual(field.stringValue, "Compare the latest releases")
+        XCTAssertTrue(window.makeFirstResponder(field))
+        let editor = try XCTUnwrap(field.currentEditor() as? NSTextView)
+        editor.selectAll(nil)
+        editor.insertText("Migration notes", replacementRange: editor.selectedRange())
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        host.layoutSubtreeIfNeeded()
+        let controls = host.accessibilityChildren() as? [AnyObject] ?? []
+        let save = try XCTUnwrap(controls.first { $0.accessibilityLabel?() == "Save" })
+        XCTAssertEqual(save.accessibilityPerformPress?(), true)
+        XCTAssertEqual(session.displayTitle, "Migration notes")
+        XCTAssertTrue(session.isMarkedFinished)
+    }
+
     func testSessionDescriptionExpandsOnlyWhenItExceedsTwoLines() throws {
         let twoLines = "Review the release notes.\nCheck the download links."
         let long = twoLines + "\nVerify the screenshots.\nCheck the installation steps.\nReport any issues."
         for scale: CGFloat in [1, 1.5] {
             func heading(_ task: String, width: CGFloat = 560) -> some View {
-                TaskHeading(type: TaskType(template: .custom), task: task, size: .large)
+                TaskHeading(type: TaskType(template: .custom), title: "Review release", details: task, size: .large)
                     .textSelection(.enabled)
                     .frame(width: width)
                     .environment(\.textScale, scale)

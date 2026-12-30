@@ -59,6 +59,7 @@ struct SessionDatabase {
         try database.migrate(to: 3) { try database.execute("ALTER TABLE sessions ADD COLUMN is_marked_finished INTEGER NOT NULL DEFAULT 0") }
         try database.migrate(to: 4) { try database.execute("ALTER TABLE sessions ADD COLUMN task_type TEXT") }
         try database.migrate(to: 5) { try database.execute("ALTER TABLE sessions ADD COLUMN cleanup_tasks TEXT NOT NULL DEFAULT '[]'") }
+        try database.migrate(to: 6) { try database.execute("ALTER TABLE sessions ADD COLUMN title TEXT") }
     }
 
     // MARK: - Writing
@@ -73,8 +74,8 @@ struct SessionDatabase {
                     id, task, prompt, agent, project_path, directory, started_at, last_activity,
                     worktree_root, worktree_path, worktree_branch, worktree_removed,
                     model_id, model_name, effort, status, status_detail, plan_source, conversation_id, pull_requests, is_marked_finished, task_type,
-                    cleanup_tasks
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    cleanup_tasks, title
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 session.id.uuidString, session.task, session.prompt, session.agent.rawValue, session.project.path,
                 session.directory.path, session.startedAt.timeIntervalSince1970, session.lastActivity.timeIntervalSince1970,
@@ -84,7 +85,7 @@ struct SessionDatabase {
                 String(decoding: try JSONEncoder().encode(session.pullRequests.map { $0.url.absoluteString }), as: UTF8.self),
                 session.isMarkedFinished,
                 try session.taskType.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) },
-                String(decoding: try JSONEncoder().encode(session.cleanupTasks), as: UTF8.self)
+                String(decoding: try JSONEncoder().encode(session.cleanupTasks), as: UTF8.self), session.title
             )
             try database.execute("DELETE FROM chunks WHERE session_id = ?", session.id.uuidString)
             for chunk in session.chunks {
@@ -124,7 +125,8 @@ struct SessionDatabase {
                 worktree: Self.worktree(row),
                 model: Self.model(row, agent: agent),
                 effort: row.string("effort"),
-                taskType: row.string("task_type")?.data(using: .utf8).flatMap { try? JSONDecoder().decode(TaskType.self, from: $0) }
+                taskType: row.string("task_type")?.data(using: .utf8).flatMap { try? JSONDecoder().decode(TaskType.self, from: $0) },
+                title: row.string("title")
             )
             let status = Self.decode(row.string("status"), detail: row.string("status_detail"))
             session.status = status.isFinished || status == .paused ? status : .interrupted

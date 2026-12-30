@@ -71,7 +71,7 @@ struct ActivityView: View {
                         if let notice { Text(notice).scaledFont(.caption).foregroundStyle(.secondary) }
                         if session.isOngoing {
                             ActivityCard(entry: ActivityEntry(id: "opening-question", kind: .userMessage, title: "Your message",
-                                                             body: session.displayedTaskType.details(for: session.task)),
+                                                             body: session.taskDetails),
                                          agent: session.agent)
                         }
                         let turnEnds = Self.turnEnds(visibleEntries, isWorking: session.isWorking)

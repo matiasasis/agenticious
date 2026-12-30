@@ -19,7 +19,7 @@ final class ChatTaskTests: XCTestCase {
         XCTAssertTrue(prompt.instructions.contains("Read referenced sources"))
         let instructions = ChunkingPrompt.inlined(with: prompt.instructions, isOngoing: true)
         XCTAssertTrue(instructions.contains("Completing an iteration does not end the session"))
-        XCTAssertFalse(instructions.contains("Before any other work, call `set_plan`"))
+        XCTAssertFalse(instructions.contains("call `set_plan`"))
         XCTAssertThrowsError(try TaskPrompt(template: chatPreset, input: " ", notes: "", skillPaths: []))
     }
 

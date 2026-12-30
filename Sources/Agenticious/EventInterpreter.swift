@@ -14,7 +14,7 @@ enum EventInterpreter {
         if isSubagent(payload) { trackSubagent(payload, in: session) }
         if case .ended = session.status, name != "UserPromptSubmit" {
             let tool = payload["tool"] as? String
-            guard name == "mcp", ["set_plan", "set_pull_requests", "add_cleanup"].contains(tool) else { return }
+            guard name == "mcp", ["set_plan", "set_title", "set_pull_requests", "add_cleanup"].contains(tool) else { return }
         }
         if (name == "Stop" || name == "codex-notify"), let reason = endedReason(payload) {
             end(reason, in: session)
@@ -215,6 +215,8 @@ enum EventInterpreter {
         let arguments = payload["args"] as? [String: Any] ?? [:]
 
         switch payload["tool"] as? String {
+        case "set_title":
+            if let title = arguments["title"] as? String { session.suggestTitle(title) }
         case "set_pull_requests":
             session.recordPullRequests(in: (arguments["urls"] as? [String] ?? []).joined(separator: "\n"))
         case "add_cleanup":

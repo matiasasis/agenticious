@@ -1,12 +1,19 @@
 /// The built-in "skill" every agent gets. It makes the agent break its work into chunks the dashboard can draw
 /// as boxes, and makes it say explicitly when it is blocked on the human.
 enum ChunkingPrompt {
+    private static let titleInstruction = """
+    At the start of this run, call `set_title` once with a specific 4–10 word title for the opening request. \
+    Keep relevant ticket or PR numbers. Leave out the preset name. Agenticious shows it separately.
+    """
+
     static let text = """
     You are running inside Agenticious, a dashboard where the human watches many agents at once. \
     They cannot read your terminal all the time. They see one box per chunk of your work and a flag when you need them. \
     Keep that picture accurate with the `agenticious` MCP tools:
 
-    1. Before any other work, call `set_plan` with 3 to 8 chunks (1 or 2 is fine for a quick question; never skip it). Each chunk is a verifiable outcome with a short title \
+    \(titleInstruction)
+
+    1. Before starting work, call `set_plan` with 3 to 8 chunks (1 or 2 is fine for a quick question; never skip it). Each chunk is a verifiable outcome with a short title \
     of 6 words or fewer, like "Add migration" or "Write interaction spec". Don't list activities like "Think" or "Investigate".
     2. Call `update_chunk` with status `in_progress` when you start a chunk and `done` when you finish it. \
     Use `blocked` plus a note when you can't continue it.
@@ -35,6 +42,7 @@ enum ChunkingPrompt {
 
     static let ongoingText = """
     This is an ongoing Agenticious session. Follow the preset instructions for each request.
+    \(titleInstruction)
     A step plan is optional. After each iteration, report the result and wait for the next message.
     Use need_human for clarification and set_pull_requests for verified pull request URLs.
     If you create a test database, a worktree, a server, or a container, register its removal with add_cleanup.

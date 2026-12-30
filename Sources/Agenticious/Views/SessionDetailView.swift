@@ -115,8 +115,9 @@ struct SessionDetailView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
-            TaskHeading(type: session.displayedTaskType, task: session.task, size: .large)
-                .textSelection(.enabled)
+            TaskHeading(type: session.displayedTaskType, title: session.displayTitle, details: session.taskDetails, size: .large) {
+                store.renamingSession = session
+            }
 
             if textScale == 1 {
                 HStack(spacing: 12) { summary; actions; Spacer(); location }

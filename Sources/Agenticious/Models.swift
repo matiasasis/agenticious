@@ -181,6 +181,8 @@ final class AgentSession: ObservableObject, Identifiable {
     let model: ModelChoice?
     let effort: String?
     let taskType: TaskType?
+    let displayedTaskType: TaskType
+    @Published private(set) var title: String?
 
     @Published var isMarkedFinished = false
     @Published var isArchiving = false
@@ -249,7 +251,8 @@ final class AgentSession: ObservableObject, Identifiable {
 
     init(
         id: UUID = UUID(), task: String, prompt: String? = nil, agent: AgentKind, project: Project, directory: URL,
-        startedAt: Date = Date(), worktree: Worktree? = nil, model: ModelChoice? = nil, effort: String? = nil, taskType: TaskType? = nil
+        startedAt: Date = Date(), worktree: Worktree? = nil, model: ModelChoice? = nil, effort: String? = nil,
+        taskType: TaskType? = nil, title: String? = nil
     ) {
         self.id = id
         self.startedAt = startedAt
@@ -262,6 +265,8 @@ final class AgentSession: ObservableObject, Identifiable {
         self.model = model
         self.effort = effort
         self.taskType = taskType
+        displayedTaskType = taskType ?? TaskType.legacy(title: task)
+        self.title = title
         recordPullRequests(in: task + "\n" + self.prompt)
     }
 
@@ -276,7 +281,37 @@ final class AgentSession: ObservableObject, Identifiable {
         for reference in additions where !pullRequests.contains(reference) { pullRequests.append(reference) }
     }
 
-    var displayedTaskType: TaskType { taskType ?? TaskType.legacy(title: task) }
+    var displayTitle: String { title ?? fallbackTitle }
+    var cardDetails: String { title == nil && displayTitle == taskDetails ? "" : taskDetails }
+    private(set) lazy var taskDetails = displayedTaskType.details(for: task)
+
+    private lazy var fallbackTitle: String = {
+        let name = displayedTaskType.name
+        let prefix = [name + " - ", name + ":", name + " "].first {
+            task.range(of: $0, options: [.anchored, .caseInsensitive]) != nil
+        }
+        let words = task.dropFirst(prefix?.count ?? 0).split(maxSplits: 10, whereSeparator: \.isWhitespace)
+        guard !words.isEmpty else { return "Untitled" }
+        return words.prefix(10).joined(separator: " ") + (words.count > 10 ? "…" : "")
+    }()
+
+    func suggestTitle(_ suggestion: String) {
+        guard title == nil else { return }
+        rename(suggestion)
+    }
+
+    func normalizedTitle(_ value: String) -> String {
+        let text = value.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let prefix = displayedTaskType.name + " -"
+        guard text.lowercased().hasPrefix(prefix.lowercased()) else { return text }
+        return text.dropFirst(prefix.count).trimmingCharacters(in: .whitespaces)
+    }
+
+    func rename(_ value: String) {
+        let name = normalizedTitle(value)
+        if !name.isEmpty { title = name }
+    }
+
     var isOngoing: Bool { displayedTaskType.isOngoing }
     var statusKind: StatusKind { presentedStatus.kind(ongoing: isOngoing) }
     var canEndSession: Bool { isOngoing && !isMarkedFinished && !isArchiving && backgroundTask == nil }

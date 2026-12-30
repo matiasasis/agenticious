@@ -62,6 +62,8 @@ final class ResilienceTests: XCTestCase {
         let session = try XCTUnwrap(store.session(saved.id))
         try await eventually("the replayed plan") { session.chunks.map(\.title) == ["Inspect code", "Fix it"] }
         XCTAssertFalse(FileManager.default.fileExists(atPath: outbox.appendingPathComponent("\(saved.id.uuidString).jsonl").path))
+        _ = try await callBridge("set_title", ["title": "Clean up the build scripts"], session: saved.id, socket: socket, outbox: outbox)
+        try await eventually("the suggested title") { session.title == "Clean up the build scripts" }
         let direct = try await callBridge("update_chunk", ["index": 1, "status": "done"], session: saved.id, socket: socket, outbox: outbox)
         XCTAssertTrue(direct.contains("Shown on the Agenticious dashboard."), direct)
         try await eventually("the update") { session.chunks.first?.status == .done }

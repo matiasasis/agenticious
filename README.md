@@ -46,7 +46,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 | Reuse a workflow | [Task presets](#task-presets-and-skills) · [Skills](#skills) · [Shortcuts](#shortcuts) · [Stream Deck](#stream-deck) |
 | Run agents in parallel | [Worktrees](#worktrees) · [Folder trust](#folder-trust) · [Subagents](#subagents) |
 | Follow progress and respond | [Activity and terminal](#activity-and-terminal) · [Replies and attachments](#replies-and-attachments) · [Queued messages](#queued-messages) · [Permission requests](#permission-requests) · [Pull request links](#pull-request-links) |
-| Find, resume or finish work | [Queue and History](#navigation-and-menu-bar) · [Footer](#the-footer) · [Archiving](#archiving) · [Cleanup](#cleanup-tasks) · [Work to review](#work-to-review) · [Ended tasks](#ended-tasks) |
+| Find, resume or finish work | [Queue and History](#navigation-and-menu-bar) · [Run titles (unreleased)](#run-titles) · [Footer](#the-footer) · [Archiving](#archiving) · [Cleanup](#cleanup-tasks) · [Work to review](#work-to-review) · [Ended tasks](#ended-tasks) |
 | Customize the app | [Theme](#theme) · [Cards and status colors](#settings-and-the-menu-bar) · [Text size](#text-size) · [Notifications](#notifications-and-sounds) |
 | Check connections and usage | [Coding agents](#coding-agents-and-the-welcome-guide) · [Providers](#provider-diagnostics) · [Usage and refresh intervals](#usage-and-background-refresh) |
 | Fix a startup issue or update | [Startup problems](#when-an-agent-doesnt-start) · [Updates](#updates) |
@@ -461,6 +461,22 @@ Select a card to see its messages, or right-click for session actions.
 Below the Agenticious name at the top of the sidebar, **Agents** counts tasks outside history,
 **Working** counts starting or actively working agents, and **Needs you** counts agents blocked
 on your input or approval, including **Permission required**. Waiting and idle processes do not count as working.
+
+#### Run titles
+
+**Unreleased.** A new run starts with a short preview of the preset’s task title. The agent suggests
+a 4–10 word title from your opening request using `set_title`. The preset name appears in small
+type above the title. The first suggestion stays in place as you follow up. Older runs and runs
+without a suggestion keep the preview.
+
+Double-click the title in the run details or click the pencil. You can also right-click a card in
+the sidebar, Queue or History and choose **Rename**. Edit the title and choose **Save**.
+You can rename a run at any time, even before a suggestion arrives. Your title survives restarts
+and the agent can’t overwrite it. Cards in the sidebar, Queue and History show the original
+input below the title. Open the run to read the full request.
+
+In **History**, search by preset, current title or original request. You can combine a word from
+the title with a workspace, branch or provider.
 
 #### The footer
 
