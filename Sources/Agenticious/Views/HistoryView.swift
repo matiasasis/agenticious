@@ -17,7 +17,7 @@ struct HistoryView: View {
             }
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search tasks, workspaces, branches or providers", text: $store.history.search)
+                TextField("Search titles, tasks, workspaces, branches or providers", text: $store.history.search)
                     .textFieldStyle(.plain)
                     .accessibilityLabel("Search history")
                 if !store.history.search.isEmpty {
@@ -33,7 +33,7 @@ struct HistoryView: View {
                           systemImage: "clock.arrow.circlepath")
                         .scaledFont(.largeTitle.bold())
                 } description: {
-                    Text(store.history.search.isEmpty ? "Archived agents will appear here." : "Try another task, workspace, branch or provider.")
+                    Text(store.history.search.isEmpty ? "Archived agents will appear here." : "Try another title, task, workspace, branch or provider.")
                         .scaledFont(.body)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -78,7 +78,7 @@ private struct HistoryRow: View {
                 Text(session.startedAt, format: .dateTime.month(.abbreviated).day().year().hour().minute())
             }
             .scaledFont(.caption).foregroundStyle(.secondary)
-            TaskHeading(type: session.displayedTaskType, task: session.task, size: .compact)
+            TaskHeading(type: session.displayedTaskType, title: session.displayTitle, size: .compact)
             HStack {
                 AgentBadge(agent: session.agent, detail: session.modelSummary)
                 Spacer()

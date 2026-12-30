@@ -15,6 +15,15 @@ let statusValues = ["pending", "in_progress", "done", "blocked"]
 
 let tools: [[String: Any]] = [
     [
+        "name": "set_title",
+        "description": "Suggest a title once at the start of a run. Aim for 4–10 words and keep relevant ticket or PR numbers. Omit the preset prefix. Existing titles are preserved.",
+        "inputSchema": [
+            "type": "object",
+            "properties": ["title": ["type": "string", "minLength": 1]],
+            "required": ["title"],
+        ],
+    ],
+    [
         "name": "set_pull_requests",
         "description": "Attach the verified full HTTPS URLs of pull requests this task implements, creates, reviews, fixes, or merges. Call as soon as the PR is identified or created. Adds links without removing earlier ones.",
         "inputSchema": [

@@ -67,6 +67,7 @@ final class SessionStore: ObservableObject {
     var selectionBeforeCleanup: Selection?
     @Published var history = SessionHistory()
     @Published var composer: Composer?
+    @Published var renamingSession: AgentSession?
     /// The Add workspace window, where a folder is opened or a new one is created, and the step it opens on.
     @Published var addingWorkspace: AddWorkspaceStep?
     /// What the main window has to tell you, in its own dialog.
@@ -911,7 +912,7 @@ final class SessionStore: ObservableObject {
         // The agent is about to carry on with what is queued, so it isn't your turn yet.
         guard session.queue.isEmpty || !session.canTakeQueuedMessage else { return }
         guard let event = AgentAlert.transition(from: oldStatus, to: session.presentedStatus) else { return }
-        notifications.notify(event, sessionID: session.id, message: event.message(task: session.task))
+        notifications.notify(event, sessionID: session.id, message: event.message(task: session.displayTitle))
     }
 
     private func perform(_ action: AgentNotificationAction, on id: UUID, text: String?) {
@@ -1116,7 +1117,7 @@ final class SessionStore: ObservableObject {
             guard !sendQueued(next.id, to: session) else { return }
             // The alert held back for this message is due after all.
             guard let event = AgentAlert.transition(from: .working, to: session.presentedStatus) else { return }
-            notifications.notify(event, sessionID: session.id, message: event.message(task: session.task))
+            notifications.notify(event, sessionID: session.id, message: event.message(task: session.displayTitle))
         }
     }
 

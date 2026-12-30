@@ -40,6 +40,7 @@ struct MainView: View {
         .background { Color.clear.sheet(item: $store.addingWorkspace) { AddWorkspaceSheet(step: $0) } }
         .background { Color.clear.sheet(item: $store.cleanupReview) { CleanupReviewView(review: $0) } }
         .background { Color.clear.sheet(isPresented: $store.showsWorkReport) { WorkReviewView() } }
+        .background { Color.clear.sheet(item: $store.renamingSession) { RenameSessionSheet(session: $0) } }
         .appMessage($store.alert)
         .onAppear(perform: launchFromCommandLine)
     }
@@ -322,7 +323,7 @@ struct SessionRow: View {
         .backgroundTask(session.backgroundTask, isCompact: true)
         .contentShape(RoundedRectangle(cornerRadius: 12))
         .onHover { isHovered = $0 }
-        .help(session.task)
+        .help(session.displayTitle)
     }
 
     @ViewBuilder
@@ -368,6 +369,7 @@ struct SessionMenu: View {
     let session: AgentSession
 
     var body: some View {
+        Button("Rename", systemImage: "pencil") { store.renamingSession = session }
         Button(session.isMarkedFinished ? "Retry archive cleanup" : "Archive agent", systemImage: "archivebox") { store.archive(session) }
             .disabled(session.isArchiving)
         if !session.status.isFinished && !session.isMarkedFinished {
@@ -459,7 +461,7 @@ struct SessionCard: View {
             .backgroundTask(session.backgroundTask, isCompact: preferences.isCompact)
             .contentShape(shape)
             .onHover { isHovered = $0 }
-            .help(session.task)
+            .help(session.displayTitle)
     }
 }
 
@@ -542,9 +544,9 @@ private struct TaskCardContent: View {
         HStack(spacing: 7) {
             if !showsHeader { dot }
             if fields[.preset] {
-                TaskHeading(type: session.displayedTaskType, task: session.task, size: small ? .compact : .regular)
+                TaskHeading(type: session.displayedTaskType, title: session.displayTitle, size: small ? .compact : .regular)
             } else {
-                Text(session.task)
+                Text(verbatim: session.titleText)
                     .scaledFont(small ? .system(size: 13, weight: .semibold) : .title3.weight(.semibold))
                     .lineLimit(compact ? 1 : small ? 2 : 3)
                     .multilineTextAlignment(.leading)

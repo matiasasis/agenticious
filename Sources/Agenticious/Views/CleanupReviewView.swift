@@ -174,7 +174,7 @@ private struct CleanupHeading: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: session.task).scaledFont(.headline).lineLimit(2)
+            Text(verbatim: session.displayTitle).scaledFont(.headline).lineLimit(2)
             Text(verbatim: PermissionText.visible(session.directory.path))
                 .scaledFont(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

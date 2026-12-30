@@ -608,33 +608,42 @@ struct TaskHeading: View {
     enum Size { case compact, regular, large }
 
     let type: TaskType
-    let task: String
+    let title: String
+    var details = ""
     var size = Size.regular
+    var rename: (() -> Void)?
 
     var body: some View {
-        let details = type.details(for: task)
         HStack(alignment: .top, spacing: spacing) {
             TaskTypeIcon(type: type, size: size)
-            VStack(alignment: .leading, spacing: size == .large ? 6 : 4) {
-                Text(type.name)
-                    .scaledFont(titleFont)
-                    .foregroundStyle(.primary)
-                    .lineLimit(2)
-                if !details.isEmpty {
-                    if size == .large {
-                        SessionTaskDetails(details: details)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline) {
+                    if let rename {
+                        heading.onTapGesture(count: 2, perform: rename)
+                        Button("Rename", systemImage: "pencil", action: rename)
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.plain)
+                            .foregroundStyle(AgenticiousStyle.violet)
+                            .help("Rename this run")
                     } else {
-                        Text(details)
-                            .scaledFont(size == .compact ? .system(size: 11) : .callout)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(size == .compact ? 2 : 3)
+                        heading
                     }
+                }
+                if !details.isEmpty {
+                    SessionTaskDetails(details: details).textSelection(.enabled)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .multilineTextAlignment(.leading)
-        .help([type.name, details].filter { !$0.isEmpty }.joined(separator: "\n"))
+    }
+
+    private var heading: some View {
+        Text(verbatim: title)
+            .scaledFont(titleFont)
+            .foregroundStyle(.primary)
+            .lineLimit(size == .large ? nil : 3)
+            .help(title)
     }
 
     private var spacing: CGFloat {
