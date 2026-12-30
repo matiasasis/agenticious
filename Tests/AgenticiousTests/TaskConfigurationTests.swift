@@ -107,6 +107,7 @@ final class TaskConfigurationTests: XCTestCase {
             let legacy = try Database(url: url)
             try legacy.execute("ALTER TABLE sessions DROP COLUMN cleanup_tasks")
             try legacy.execute("ALTER TABLE sessions DROP COLUMN task_type")
+            try legacy.execute("ALTER TABLE sessions DROP COLUMN title")
             try legacy.execute("PRAGMA user_version = 3")
         }
         let sessions = try SessionDatabase(url: url).load()

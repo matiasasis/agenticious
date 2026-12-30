@@ -604,37 +604,69 @@ struct AgentCounters: View {
     }
 }
 
+struct TaskPresetLabel: View {
+    let type: TaskType
+    var size = TaskHeading.Size.regular
+
+    var body: some View {
+        Text(verbatim: type.name.uppercased())
+            .scaledFont(.system(size: size == .compact ? 10 : size == .large ? 12 : 11, weight: .semibold))
+            .tracking(0.7)
+            .foregroundStyle(AgenticiousStyle.violet)
+            .lineLimit(1)
+            .help(type.name)
+    }
+}
+
 struct TaskHeading: View {
     enum Size { case compact, regular, large }
 
-    let type: TaskType
-    let task: String
+    let type: TaskType?
+    let title: String
+    let details: String
     var size = Size.regular
+    var rename: (() -> Void)?
 
     var body: some View {
-        let details = type.details(for: task)
         HStack(alignment: .top, spacing: spacing) {
-            TaskTypeIcon(type: type, size: size)
+            if let type { TaskTypeIcon(type: type, size: size).accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: size == .large ? 6 : 4) {
-                Text(type.name)
-                    .scaledFont(titleFont)
-                    .foregroundStyle(.primary)
-                    .lineLimit(2)
+                if let type { TaskPresetLabel(type: type, size: size) }
+                HStack(alignment: .firstTextBaseline) {
+                    if let rename {
+                        heading.onTapGesture(count: 2, perform: rename)
+                        Button("Rename", systemImage: "pencil", action: rename)
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.plain)
+                            .foregroundStyle(AgenticiousStyle.violet)
+                            .help("Rename this run")
+                    } else {
+                        heading
+                    }
+                }
                 if !details.isEmpty {
                     if size == .large {
-                        SessionTaskDetails(details: details)
+                        SessionTaskDetails(details: details).textSelection(.enabled)
                     } else {
-                        Text(details)
+                        Text(verbatim: details)
                             .scaledFont(size == .compact ? .system(size: 11) : .callout)
                             .foregroundStyle(.secondary)
                             .lineLimit(size == .compact ? 2 : 3)
+                            .help(details)
                     }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .multilineTextAlignment(.leading)
-        .help([type.name, details].filter { !$0.isEmpty }.joined(separator: "\n"))
+    }
+
+    private var heading: some View {
+        Text(verbatim: title)
+            .scaledFont(titleFont)
+            .foregroundStyle(.primary)
+            .lineLimit(size == .large ? nil : 3)
+            .help(title)
     }
 
     private var spacing: CGFloat {

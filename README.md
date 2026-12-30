@@ -30,11 +30,14 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 4. Open the agent’s card. Follow a task in **Activity** or an ongoing session in **Conversation**.
    When the agent is ready, [send a reply](#replies-and-attachments) or open **Terminal** to answer a startup prompt.
 
-## What's new in 1.16.1
+## What's new in 1.17.0
 
-- **Codex browser updates are easier to read.** In [Activity and Conversation](#activity-and-terminal), a globe
-  marks the browser update. Other short status updates use an info icon. **Copy reply** keeps the status text
-  without the surrounding markup.
+- **Recover interrupted work in one click.** After a crash or update, choose
+  [Resume all interrupted](#resume-all-interrupted) in the sidebar. It reopens eligible sessions
+  across workspaces and leaves paused and ended agents alone.
+- **Give runs names you’ll recognize.** Agents suggest [short titles](#run-titles) from your
+  opening request. Double-click a title to change it, or right-click a card and choose **Rename**.
+  Search History by title, preset or original request.
 
 See [all releases](https://github.com/matiasasis/agenticious/releases) for downloads, checksums and earlier changes.
 
@@ -46,7 +49,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 | Reuse a workflow | [Task presets](#task-presets-and-skills) · [Skills](#skills) · [Shortcuts](#shortcuts) · [Stream Deck](#stream-deck) |
 | Run agents in parallel | [Worktrees](#worktrees) · [Folder trust](#folder-trust) · [Subagents](#subagents) |
 | Follow progress and respond | [Activity and terminal](#activity-and-terminal) · [Replies and attachments](#replies-and-attachments) · [Queued messages](#queued-messages) · [Permission requests](#permission-requests) · [Pull request links](#pull-request-links) |
-| Find, resume or finish work | [Queue and History](#navigation-and-menu-bar) · [Footer](#the-footer) · [Archiving](#archiving) · [Cleanup](#cleanup-tasks) · [Work to review](#work-to-review) · [Ended tasks](#ended-tasks) |
+| Find, resume or finish work | [Queue and History](#navigation-and-menu-bar) · [Resume all interrupted](#resume-all-interrupted) · [Run titles](#run-titles) · [Footer](#the-footer) · [Archiving](#archiving) · [Cleanup](#cleanup-tasks) · [Work to review](#work-to-review) · [Ended tasks](#ended-tasks) |
 | Customize the app | [Theme](#theme) · [Cards and status colors](#settings-and-the-menu-bar) · [Text size](#text-size) · [Notifications](#notifications-and-sounds) |
 | Check connections and usage | [Coding agents](#coding-agents-and-the-welcome-guide) · [Providers](#provider-diagnostics) · [Usage and refresh intervals](#usage-and-background-refresh) |
 | Fix a startup issue or update | [Startup problems](#when-an-agent-doesnt-start) · [Updates](#updates) |
@@ -466,6 +469,29 @@ Below the Agenticious name at the top of the sidebar, **Agents** counts tasks ou
 **Working** counts starting or actively working agents, and **Needs you** counts agents blocked
 on your input or approval, including **Permission required**. Waiting and idle processes do not count as working.
 
+#### Resume all interrupted
+
+After a crash, update or restart, click **Resume all interrupted** above
+**Mark all as finished** in the sidebar. The button appears only when at least one **Interrupted**
+session in the queue can resume. It reopens all eligible sessions across workspaces and keeps
+your current selection. Paused and ended sessions stay stopped, and History stays untouched.
+
+#### Run titles
+
+A new run starts with a short preview of the preset’s task title. The agent suggests
+a 4–10 word title from your opening request using `set_title`. The preset name appears in small
+type above the title. The first suggestion stays in place as you follow up. Older runs and runs
+without a suggestion keep the preview.
+
+Double-click the title in the run details or click the pencil. You can also right-click a card in
+the sidebar, Queue or History and choose **Rename**. Edit the title and choose **Save**.
+You can rename a run at any time, even before a suggestion arrives. Your title survives restarts
+and the agent can’t overwrite it. Cards in the sidebar, Queue and History show the original
+input below the title. Open the run to read the full request.
+
+In **History**, search by preset, current title or original request. You can combine a word from
+the title with a workspace, branch or provider.
+
 #### The footer
 
 A thin bar along the bottom of the window stays in place on every screen.
@@ -476,7 +502,8 @@ A thin bar along the bottom of the window stays in place on every screen.
 | Broom | [Cleanup](#cleanup-tasks) | The number of commands to review, in orange. It is dimmed at zero, and a spinner replaces it during cleanup. |
 | Page with a magnifying glass | [Work to review](#work-to-review) | The number of findings. It appears only when there are some. |
 
-Rest the pointer on an icon to see its name and details. **Mark all as finished**, warnings and update cards stay in the sidebar.
+Rest the pointer on an icon to see its name and details.
+**Resume all interrupted**, **Mark all as finished**, warnings and update cards stay in the sidebar.
 
 ### Usage and background refresh
 
@@ -897,7 +924,13 @@ plugin links on the [download page](https://matiasasis.github.io/agenticious/) a
 ## Earlier releases
 
 <details>
-<summary>Highlights from 1.1.0 through 1.16.0</summary>
+<summary>Highlights from 1.1.0 through 1.16.1</summary>
+
+### What's new in 1.16.1
+
+- **Codex browser updates are easier to read.** In [Activity and Conversation](#activity-and-terminal), a globe
+  marks the browser update. Other short status updates use an info icon. **Copy reply** keeps the status text
+  without the surrounding markup.
 
 ### What's new in 1.16.0
 

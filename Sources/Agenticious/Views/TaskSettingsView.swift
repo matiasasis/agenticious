@@ -286,7 +286,7 @@ private struct PresetEditorSheet: View {
 
     private var summonForm: some View {
         card("Task title", symbol: "rectangle.and.pencil.and.ellipsis") {
-            field("CARD TITLE", caption: "{{input}} becomes what you typed.") {
+            field("INITIAL TITLE", caption: "{{input}} becomes what you typed. The agent suggests a short title when it starts.") {
                 TextField("{{input}}", text: $draft.titlePattern).scaledFont(.body.monospaced())
             }
         }

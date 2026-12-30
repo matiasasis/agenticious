@@ -67,6 +67,7 @@ final class SessionStore: ObservableObject {
     var selectionBeforeCleanup: Selection?
     @Published var history = SessionHistory()
     @Published var composer: Composer?
+    @Published var renamingSession: AgentSession?
     /// The Add workspace window, where a folder is opened or a new one is created, and the step it opens on.
     @Published var addingWorkspace: AddWorkspaceStep?
     /// What the main window has to tell you, in its own dialog.
@@ -211,6 +212,7 @@ final class SessionStore: ObservableObject {
 
     func count(in list: AgentList) -> Int { sessions.filter { list.includes(isMarkedFinished: $0.isMarkedFinished) }.count }
 
+    var sessionsToResume: [AgentSession] { visibleSessions.filter { $0.status == .interrupted && $0.canResume } }
     var sessionsToFinish: [AgentSession] { visibleSessions.filter(\.canMarkFinished) }
 
     func markAllFinished() {
@@ -464,8 +466,22 @@ final class SessionStore: ObservableObject {
         selection = .session(session.id)
     }
 
-    /// Starts the agent again on its earlier conversation, in the same folder, still reporting to this session.
-    /// After a launch that didn't start, Try again repeats that launch: a first start has no conversation to reopen.
+    func resumeAll() {
+        resumeAll(using: restart)
+    }
+
+    func resumeAll(using restart: (AgentSession) -> AppMessage?) {
+        var failures: [String] = []
+        for session in sessionsToResume {
+            if let error = restart(session) {
+                failures.append("\(session.displayTitle) — \(error.text)")
+            }
+        }
+        if !failures.isEmpty {
+            alert = AppMessage("Couldn't resume some agents", details: failures)
+        }
+    }
+
     func resume(_ session: AgentSession) {
         guard session.showsResumeAction else { return }
         guard session.canResume else {
@@ -474,7 +490,15 @@ final class SessionStore: ObservableObject {
             return
         }
 
-        // Paused or quit before Claude ever ran, there is no conversation to resume: start it afresh instead.
+        if let error = restart(session) {
+            alert = error
+        } else {
+            selection = .session(session.id)
+        }
+    }
+
+    /// A failed first launch or a pause before Claude ran leaves no conversation to reopen.
+    private func restart(_ session: AgentSession) -> AppMessage? {
         let resuming = session.status.launchFailure?.resuming
             ?? (session.agent != .claude || session.transcriptURL != nil
                 || ActivityTranscript.claudeConversationExists(session.conversationID))
@@ -486,9 +510,9 @@ final class SessionStore: ObservableObject {
             session.prepareToResume()
             if !resuming { session.status = .starting }
             attachTerminal(to: session, running: spec, resuming: resuming)
-            selection = .session(session.id)
+            return nil
         } catch {
-            alert = AppMessage("Couldn't \(resuming ? "resume" : "start") the agent", error.localizedDescription)
+            return AppMessage("Couldn't \(resuming ? "resume" : "start") the agent", error.localizedDescription)
         }
     }
 
@@ -911,7 +935,7 @@ final class SessionStore: ObservableObject {
         // The agent is about to carry on with what is queued, so it isn't your turn yet.
         guard session.queue.isEmpty || !session.canTakeQueuedMessage else { return }
         guard let event = AgentAlert.transition(from: oldStatus, to: session.presentedStatus) else { return }
-        notifications.notify(event, sessionID: session.id, message: event.message(task: session.task))
+        notifications.notify(event, sessionID: session.id, message: event.message(task: session.displayTitle))
     }
 
     private func perform(_ action: AgentNotificationAction, on id: UUID, text: String?) {
@@ -1116,7 +1140,7 @@ final class SessionStore: ObservableObject {
             guard !sendQueued(next.id, to: session) else { return }
             // The alert held back for this message is due after all.
             guard let event = AgentAlert.transition(from: .working, to: session.presentedStatus) else { return }
-            notifications.notify(event, sessionID: session.id, message: event.message(task: session.task))
+            notifications.notify(event, sessionID: session.id, message: event.message(task: session.displayTitle))
         }
     }
 
