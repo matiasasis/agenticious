@@ -4,6 +4,30 @@ import XCTest
 
 @MainActor
 final class SessionRowLayoutTests: XCTestCase {
+    func testOnlyTheSelectedCardPointsIntoTheSidebarMargin() throws {
+        let session = AgentSession(task: "Check the sidebar", agent: .codex, project: .none,
+                                   directory: FileManager.default.temporaryDirectory)
+        session.status = .working
+
+        func render(selected: Bool) throws -> NSBitmapImageRep {
+            let row = SessionRow(session: session, isSelected: selected)
+                .frame(width: 260)
+                .padding(.trailing, 12)
+                .background(.black)
+            return NSBitmapImageRep(cgImage: try XCTUnwrap(ImageRenderer(content: row).cgImage))
+        }
+
+        let selected = try render(selected: true)
+        let other = try render(selected: false)
+        XCTAssertEqual(selected.size, other.size)
+        let x = selected.pixelsWide - 6
+        let center = selected.pixelsHigh / 2
+        let background = try XCTUnwrap(other.colorAt(x: x, y: 1))
+        XCTAssertEqual(other.colorAt(x: x, y: center), background)
+        XCTAssertNotEqual(try XCTUnwrap(selected.colorAt(x: x, y: center)), background)
+        XCTAssertEqual(selected.colorAt(x: x, y: 1), background)
+    }
+
     func testInterruptedCardWithoutBranchKeepsResumeOnTheRight() throws {
         for width: CGFloat in [260, 390] {
             let row = layout(status: .interrupted, width: width)
