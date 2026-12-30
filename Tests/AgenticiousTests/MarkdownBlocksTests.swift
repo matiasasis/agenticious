@@ -2,6 +2,49 @@ import XCTest
 @testable import Agenticious
 
 final class MarkdownBlocksTests: XCTestCase {
+    func testBrowserStatusAndFileCitationRenderAndCopyTogether() {
+        let title = "Comprobé que el navegador sigue inaccesible"
+        let reply = MarkdownBlocks.reply("""
+        Antes
+        ::browser-complete{title="\(title)"}
+        **Listo**
+
+        :codex-file-citation{path="/tmp/Informe.pdf" purpose="output"}
+        """, agent: .codex)
+        XCTAssertEqual(reply.blocks, [
+            .paragraph("Antes"), .status(name: "browser-complete", title: title),
+            .paragraph("**Listo**"), .citation(.file("/tmp/Informe.pdf"))
+        ])
+        XCTAssertEqual(reply.copyText, "Antes\n\(title)\n**Listo**\n\n/tmp/Informe.pdf")
+    }
+
+    func testTitleOnlyStatusesDecodeQuotedTextWithoutParsingTheTitleAsMarkdown() {
+        let line = #"::task-update{ title="Checked \"A {1}\" and **B**" }"#
+        let reply = MarkdownBlocks.reply(line, agent: .codex)
+        let title = #"Checked "A {1}" and **B**"#
+        XCTAssertEqual(reply.blocks, [.status(name: "task-update", title: title)])
+        XCTAssertEqual(reply.copyText, title)
+    }
+
+    func testBrowserStatusIsLiteralInExamplesAndOutsideCodexReplies() {
+        let line = #"::browser-complete{title="Checked the page"}"#
+        let example = "Example: \(line)\n~~~\n\(line)\n~~~"
+        let reply = MarkdownBlocks.reply(example, agent: .codex)
+        XCTAssertEqual(reply.blocks, [.paragraph("Example: \(line)"), .code(line)])
+        XCTAssertEqual(reply.copyText, example)
+        XCTAssertEqual(MarkdownBlocks.reply(line, agent: .claude).blocks, [.paragraph(line)])
+        XCTAssertEqual(MarkdownBlocks.parse(line), [.paragraph(line)])
+    }
+
+    func testIncompleteOrRicherDirectivesKeepTheirContent() {
+        for line in [#"::browser-complete{title="Partial"#, #"::browser-complete{title=" "}"#,
+                     #"::browser-complete{title="One\nTwo"}"#, #"::note{title="Check" body="More details"}"#] {
+            let reply = MarkdownBlocks.reply(line, agent: .codex)
+            XCTAssertEqual(reply.blocks, [.paragraph(line)])
+            XCTAssertEqual(reply.copyText, line)
+        }
+    }
+
     func testCodexOutputCitationsKeepTheirPlaceAndCopyAsDestinations() throws {
         let file = "/Users/example/Documents/Plan de acción (final).pdf"
         let sheet = "https://docs.google.com/spreadsheets/d/example/edit?tab=t.0&mode=view#gid=10"

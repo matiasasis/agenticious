@@ -61,6 +61,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 - **Step cards** show the plan and progress of agents in Task mode.
 - **[Sign-in alerts](#signing-in-again)** show how to get a running Claude Code or Codex agent moving again when it loses access.
 - **[Files in Codex replies](#activity-and-terminal)** let you show a file in Finder or open a shared document in your browser.
+- **[Codex status updates](#activity-and-terminal) (Unreleased)** show what happened in the browser alongside the reply.
 - **"Needs you" and "Permission required" float to the top** with the reason. You also get a dock badge, a sound and a menu-bar counter.
   An ongoing session that has replied shows **Ready**: follow up whenever you like.
 - **Messages you can copy**: the app's messages and confirmations open in its own window and follow your text size.
@@ -662,6 +663,10 @@ Web and email links open in their usual apps. File links reveal the selected fil
 When Codex references a file on its own line, click the filename to show it in Finder
 or the web address to open it in your browser. Hover to see the full path or address.
 **Copy reply** includes the full path or address in place of the Codex markup.
+
+**Unreleased.** A globe marks a browser update from Codex. Read the text beside it to see what
+happened, including when Codex couldn’t reach a page. Other short status updates use an info icon.
+**Copy reply** keeps the status text without the markup.
 
 - Replies are plain text, with a copy button under the last one of each turn. Your messages sit in a bubble on the right.
 - Images you attached to a reply appear as thumbnails under your text. Click one to open it. Attached files appear by name;

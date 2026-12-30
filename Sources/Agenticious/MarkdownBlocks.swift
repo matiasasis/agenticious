@@ -4,6 +4,7 @@ import Foundation
 enum MarkdownBlock: Equatable {
     case paragraph(String)
     case citation(CodexFileCitation)
+    case status(name: String, title: String)
     case heading(level: Int, text: String)
     case list([MarkdownListItem])
     case quote(String)
@@ -62,7 +63,7 @@ enum MarkdownBlocks {
     static func reply(_ text: String, agent: AgentKind?) -> (blocks: [MarkdownBlock], copyText: String) {
         var lines = text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
         var blocks: [MarkdownBlock] = []
-        var hasCitations = false
+        var hasDirectives = false
         var paragraph: [String] = []
         var index = 0
 
@@ -88,11 +89,11 @@ enum MarkdownBlocks {
                 }
                 index += 1
                 blocks.append(.code(code.joined(separator: "\n")))
-            } else if agent == .codex, let citation = CodexFileCitation(trimmed) {
+            } else if agent == .codex, let directive = codexDirective(trimmed) {
                 flushParagraph()
-                blocks.append(.citation(citation))
-                lines[index] = citation.destination
-                hasCitations = true
+                blocks.append(directive.block)
+                lines[index] = directive.copyText
+                hasDirectives = true
                 index += 1
             } else if let heading = heading(line) {
                 flushParagraph()
@@ -151,7 +152,21 @@ enum MarkdownBlocks {
             }
         }
         flushParagraph()
-        return (blocks, hasCitations ? lines.joined(separator: "\n") : text)
+        return (blocks, hasDirectives ? lines.joined(separator: "\n") : text)
+    }
+
+    private static func codexDirective(_ line: String) -> (block: MarkdownBlock, copyText: String)? {
+        if let citation = CodexFileCitation(line) {
+            return (.citation(citation), citation.destination)
+        }
+
+        // Keep directives with extra fields intact so copying a reply never drops their content.
+        guard line.hasPrefix("::"),
+              let match = line.wholeMatch(of: #/::([a-z][a-z0-9-]*)\{[ \t]*title[ \t]*=[ \t]*(".*")[ \t]*\}/#),
+              let title = try? JSONDecoder().decode(String.self, from: Data(match.2.utf8)),
+              !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !title.contains(where: \.isNewline) else { return nil }
+        return (.status(name: String(match.1), title: title), title)
     }
 
     private static func fence(_ trimmed: String) -> String? {
