@@ -195,7 +195,7 @@ private struct Sidebar: View {
             UpdateReadyCard()
             ToolUpdateCards()
             if !store.sessionsToResume.isEmpty {
-                Button("Resume all", systemImage: "play.fill", action: store.resumeAll)
+                Button("Resume all interrupted", systemImage: "play.fill", action: store.resumeAll)
                     .buttonStyle(PillButtonStyle(tint: AgenticiousStyle.lime, fillsWidth: true))
                     .help("Resume interrupted agents across all workspaces")
             }

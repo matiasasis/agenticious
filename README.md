@@ -46,7 +46,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 | Reuse a workflow | [Task presets](#task-presets-and-skills) · [Skills](#skills) · [Shortcuts](#shortcuts) · [Stream Deck](#stream-deck) |
 | Run agents in parallel | [Worktrees](#worktrees) · [Folder trust](#folder-trust) · [Subagents](#subagents) |
 | Follow progress and respond | [Activity and terminal](#activity-and-terminal) · [Replies and attachments](#replies-and-attachments) · [Queued messages](#queued-messages) · [Permission requests](#permission-requests) · [Pull request links](#pull-request-links) |
-| Find, resume or finish work | [Queue and History](#navigation-and-menu-bar) · [Resume all (unreleased)](#resume-all) · [Run titles (unreleased)](#run-titles) · [Footer](#the-footer) · [Archiving](#archiving) · [Cleanup](#cleanup-tasks) · [Work to review](#work-to-review) · [Ended tasks](#ended-tasks) |
+| Find, resume or finish work | [Queue and History](#navigation-and-menu-bar) · [Resume all interrupted (unreleased)](#resume-all-interrupted) · [Run titles (unreleased)](#run-titles) · [Footer](#the-footer) · [Archiving](#archiving) · [Cleanup](#cleanup-tasks) · [Work to review](#work-to-review) · [Ended tasks](#ended-tasks) |
 | Customize the app | [Theme](#theme) · [Cards and status colors](#settings-and-the-menu-bar) · [Text size](#text-size) · [Notifications](#notifications-and-sounds) |
 | Check connections and usage | [Coding agents](#coding-agents-and-the-welcome-guide) · [Providers](#provider-diagnostics) · [Usage and refresh intervals](#usage-and-background-refresh) |
 | Fix a startup issue or update | [Startup problems](#when-an-agent-doesnt-start) · [Updates](#updates) |
@@ -462,12 +462,12 @@ Below the Agenticious name at the top of the sidebar, **Agents** counts tasks ou
 **Working** counts starting or actively working agents, and **Needs you** counts agents blocked
 on your input or approval, including **Permission required**. Waiting and idle processes do not count as working.
 
-#### Resume all
+#### Resume all interrupted
 
-**Unreleased.** After a crash, update or restart, click **Resume all** above **Mark all as finished**
-in the sidebar to reopen every eligible **Interrupted** session across workspaces. Your current
-selection stays in place. Paused and ended sessions stay stopped, and History stays untouched.
-The button appears only while at least one interrupted session in the queue can resume.
+**Unreleased.** After a crash, update or restart, click **Resume all interrupted** above
+**Mark all as finished** in the sidebar. The button appears only when at least one **Interrupted**
+session in the queue can resume. It reopens all eligible sessions across workspaces and keeps
+your current selection. Paused and ended sessions stay stopped, and History stays untouched.
 
 #### Run titles
 
