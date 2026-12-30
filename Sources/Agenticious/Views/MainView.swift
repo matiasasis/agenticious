@@ -75,7 +75,7 @@ struct MainView: View {
                     .id(session.id)
                     .overlay(alignment: .leading) {
                         if !session.isMarkedFinished {
-                            AgenticiousStyle.lime.opacity(0.35)
+                            palette.color(session.statusKind).opacity(0.5)
                                 .frame(width: 2)
                                 .allowsHitTesting(false)
                                 .accessibilityHidden(true)
@@ -126,7 +126,7 @@ private struct Sidebar: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            ScrollView { workspaces }
+            WorkspaceScrollView { workspaces }
             footer
         }
         .background(AgenticiousStyle.ink)
@@ -185,7 +185,8 @@ private struct Sidebar: View {
             }
             AgentCounters()
         }
-        .padding(16)
+        .padding([.horizontal, .top], 16)
+        .padding(.bottom, 8)
     }
 
     private var footer: some View {
@@ -212,7 +213,9 @@ private struct Sidebar: View {
                 .disabled(store.sessionsToFinish.isEmpty)
                 .help("Move all done agents across workspaces to History")
         }
-        .padding(12).background(AgenticiousStyle.ink)
+        .padding([.horizontal, .bottom], 12)
+        .padding(.top, 8)
+        .background(AgenticiousStyle.ink)
     }
 }
 
@@ -335,13 +338,13 @@ struct SessionRow: View {
         .overlay(RoundedRectangle(cornerRadius: 12)
             .stroke(color.opacity(isSelected ? 1 : isHovered ? 0.8 : 0.45), lineWidth: isSelected ? 2 : 1))
         .backgroundTask(session.backgroundTask, isCompact: true)
-        .overlay(alignment: .trailing) { selectionPointer }
+        .overlay(alignment: .trailing) { selectionPointer(color: color) }
         .contentShape(RoundedRectangle(cornerRadius: 12))
         .onHover { isHovered = $0 }
         .help(session.displayTitle)
     }
 
-    private var selectionPointer: some View {
+    private func selectionPointer(color: Color) -> some View {
         Path { path in
             path.move(to: .zero)
             path.addQuadCurve(to: CGPoint(x: 10, y: 10), control: CGPoint(x: 1, y: 5))
@@ -349,9 +352,9 @@ struct SessionRow: View {
             path.addQuadCurve(to: CGPoint(x: 0, y: 24), control: CGPoint(x: 1, y: 19))
             path.closeSubpath()
         }
-        .fill(AgenticiousStyle.lime)
+        .fill(color)
         .frame(width: 12, height: 24)
-        .offset(x: 11)
+        .offset(x: 12)
         .opacity(isSelected ? 1 : 0)
         .animation(reduceMotion || !isSelected ? nil : .easeOut(duration: 0.15), value: isSelected)
         .allowsHitTesting(false)
