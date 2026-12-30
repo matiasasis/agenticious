@@ -284,6 +284,7 @@ final class AgentSession: ObservableObject, Identifiable {
     var titlePrefix: String { displayedTaskType.name.uppercased() + " - " }
     var titleText: String { title ?? fallbackTitle }
     var displayTitle: String { titlePrefix + titleText }
+    var cardDetails: String { title == nil && titleText == taskDetails ? "" : taskDetails }
     private(set) lazy var taskDetails = displayedTaskType.details(for: task)
 
     private lazy var fallbackTitle: String = {

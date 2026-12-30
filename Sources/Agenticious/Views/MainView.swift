@@ -543,14 +543,9 @@ private struct TaskCardContent: View {
     private var heading: some View {
         HStack(spacing: 7) {
             if !showsHeader { dot }
-            if fields[.preset] {
-                TaskHeading(type: session.displayedTaskType, title: session.displayTitle, size: small ? .compact : .regular)
-            } else {
-                Text(verbatim: session.titleText)
-                    .scaledFont(small ? .system(size: 13, weight: .semibold) : .title3.weight(.semibold))
-                    .lineLimit(compact ? 1 : small ? 2 : 3)
-                    .multilineTextAlignment(.leading)
-            }
+            TaskHeading(type: fields[.preset] ? session.displayedTaskType : nil,
+                        title: fields[.preset] ? session.displayTitle : session.titleText,
+                        details: session.cardDetails, size: small ? .compact : .regular)
         }
     }
 

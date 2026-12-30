@@ -78,7 +78,7 @@ private struct HistoryRow: View {
                 Text(session.startedAt, format: .dateTime.month(.abbreviated).day().year().hour().minute())
             }
             .scaledFont(.caption).foregroundStyle(.secondary)
-            TaskHeading(type: session.displayedTaskType, title: session.displayTitle, size: .compact)
+            TaskHeading(type: session.displayedTaskType, title: session.displayTitle, details: session.cardDetails, size: .compact)
             HStack {
                 AgentBadge(agent: session.agent, detail: session.modelSummary)
                 Spacer()

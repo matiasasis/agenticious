@@ -31,6 +31,17 @@ final class SessionTitleTests: XCTestCase {
         XCTAssertEqual(session.status, .needsYou("Which release?"))
     }
 
+    func testCardsKeepTheOriginalInputThroughSuggestionAndRename() {
+        let session = chat()
+        XCTAssertEqual(session.titleText, "What remains?")
+        XCTAssertTrue(session.cardDetails.isEmpty)
+        session.suggestTitle("Plan the next migration")
+        XCTAssertEqual(session.cardDetails, "What remains?")
+        session.rename("Migration checklist")
+        session.isMarkedFinished = true
+        XCTAssertEqual(session.cardDetails, "What remains?")
+    }
+
     func testCodeOnlyRequestKeepsTheSnippetOutOfTheTitle() {
         let session = chat("```swift\nprint(42)\n```")
         XCTAssertEqual(session.displayTitle, "CHAT - Untitled")

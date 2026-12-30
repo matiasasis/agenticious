@@ -607,16 +607,16 @@ struct AgentCounters: View {
 struct TaskHeading: View {
     enum Size { case compact, regular, large }
 
-    let type: TaskType
+    let type: TaskType?
     let title: String
-    var details = ""
+    let details: String
     var size = Size.regular
     var rename: (() -> Void)?
 
     var body: some View {
         HStack(alignment: .top, spacing: spacing) {
-            TaskTypeIcon(type: type, size: size)
-            VStack(alignment: .leading, spacing: 6) {
+            if let type { TaskTypeIcon(type: type, size: size) }
+            VStack(alignment: .leading, spacing: size == .large ? 6 : 4) {
                 HStack(alignment: .firstTextBaseline) {
                     if let rename {
                         heading.onTapGesture(count: 2, perform: rename)
@@ -630,7 +630,15 @@ struct TaskHeading: View {
                     }
                 }
                 if !details.isEmpty {
-                    SessionTaskDetails(details: details).textSelection(.enabled)
+                    if size == .large {
+                        SessionTaskDetails(details: details).textSelection(.enabled)
+                    } else {
+                        Text(verbatim: details)
+                            .scaledFont(size == .compact ? .system(size: 11) : .callout)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(size == .compact ? 2 : 3)
+                            .help(details)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
