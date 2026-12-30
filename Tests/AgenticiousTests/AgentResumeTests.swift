@@ -3,6 +3,67 @@ import XCTest
 
 final class AgentResumeTests: XCTestCase {
     @MainActor
+    func testResumeAllOnlyRestartsEligibleInterruptedAgentsAcrossWorkspaces() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("test.sqlite")
+        let database = try SessionDatabase(url: url)
+        func save(_ task: String, _ status: SessionStatus, project: Project = .none, archived: Bool = false) throws {
+            let session = AgentSession(task: task, agent: .codex, project: project, directory: folder)
+            session.status = status
+            session.isMarkedFinished = archived
+            try database.save(session)
+        }
+        try save("First", .working)
+        try save("Second", .interrupted, project: Project(path: folder.path))
+        try save("Paused", .paused)
+        try save("Ended", .ended("Stopped"))
+        try save("Failed", .exited(1))
+        try save("Done", .done(nil))
+        try save("History", .interrupted, archived: true)
+
+        let store = SessionStore(databaseURL: url, port: 0)
+        store.selection = .history
+        var attempted: [String] = []
+        store.resumeAll { session in
+            attempted.append(session.task)
+            session.prepareToResume()
+            return nil
+        }
+        XCTAssertEqual(attempted.sorted(), ["First", "Second"])
+        XCTAssertEqual(store.selection, .history)
+        XCTAssertTrue(store.sessionsToResume.isEmpty)
+        XCTAssertNil(store.alert)
+    }
+
+    @MainActor
+    func testResumeAllKeepsGoingAfterLaunchErrorsAndLeavesFailuresAvailableToRetry() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("test.sqlite")
+        let database = try SessionDatabase(url: url)
+        for task in ["One", "Two", "Three"] {
+            let session = AgentSession(task: task, agent: .claude, project: .none, directory: folder)
+            session.status = .interrupted
+            try database.save(session)
+        }
+        let store = SessionStore(databaseURL: url, port: 0)
+        var attempts = 0
+        store.resumeAll { session in
+            attempts += 1
+            if attempts <= 2 { return AppMessage("Launch failed") }
+            session.prepareToResume()
+            return nil
+        }
+        XCTAssertEqual(attempts, 3)
+        XCTAssertEqual(store.sessionsToResume.count, 2)
+        XCTAssertEqual(store.alert?.details.count, 2)
+        for session in store.sessionsToResume {
+            XCTAssertTrue(try XCTUnwrap(store.alert).text.contains(session.displayTitle))
+        }
+    }
+
+    @MainActor
     func testResumeLaunchSubmitsContinuationToSavedConversationForBothProviders() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
