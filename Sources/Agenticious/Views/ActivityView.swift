@@ -344,6 +344,14 @@ private struct ActivityMarkdown: View {
                     LinkedMarkdownText(text: text)
                 case let .citation(citation):
                     FileCitationView(citation: citation)
+                case let .status(name, title):
+                    Label {
+                        Text(verbatim: title).textSelection(.enabled)
+                    } icon: {
+                        Image(systemName: name == "browser-complete" ? "globe" : "info.circle")
+                    }
+                    .scaledFont(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 case let .heading(level, text):
                     Text(inlineMarkdown(text)).scaledFont(headingFont(level)).textSelection(.enabled)
                         .padding(.top, level <= 2 ? 6 : 2)
