@@ -4,6 +4,34 @@ import XCTest
 
 @MainActor
 final class FooterBarTests: XCTestCase {
+    func testResumeAllAppearsAboveFinishOnlyForResumableInterruptedAgents() throws {
+        let bench = try FooterBench()
+        defer { bench.close() }
+        let session = try XCTUnwrap(bench.store.visibleSessions.first)
+        let window = bench.window(scale: 1)
+        defer { window.orderOut(nil) }
+        session.status = .paused
+        bench.settle(window)
+        XCTAssertNil(bench.button("Resume all interrupted", in: window))
+        try bench.snapshot(window, "paused")
+
+        session.status = .interrupted
+        session.worktreeRemoved = true
+        bench.settle(window)
+        XCTAssertNil(bench.button("Resume all interrupted", in: window))
+
+        session.worktreeRemoved = false
+        bench.settle(window)
+        let resume = try bench.frame(of: "Resume all interrupted", in: window)
+        let finish = try bench.frame(of: "Mark all as finished", in: window)
+        XCTAssertGreaterThan(resume.minY, finish.maxY)
+        try bench.snapshot(window, "interrupted")
+
+        session.prepareToResume()
+        bench.settle(window)
+        XCTAssertNil(bench.button("Resume all interrupted", in: window))
+    }
+
     /// The smallest window, on every kind of screen, from the normal text size to the largest.
     func testTheFooterStaysAlongTheBottomOfTheWindow() throws {
         let bench = try FooterBench()
