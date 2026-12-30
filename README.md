@@ -30,14 +30,11 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 4. Open the agent’s card. Follow a task in **Activity** or an ongoing session in **Conversation**.
    When the agent is ready, [send a reply](#replies-and-attachments) or open **Terminal** to answer a startup prompt.
 
-## What's new in 1.16.0
+## What's new in 1.16.1
 
-- **Sign in again when an agent loses access.** When Claude Code or Codex reports a sign-in failure, the agent moves to
-  **Needs you** and shows [how to sign in again](#signing-in-again). Queued messages stay in place.
-- **Open files and links from Codex replies.** Click a filename to show it in Finder or a web address to open it in your
-  browser. [Copy reply](#activity-and-terminal) includes the full path or address.
-- **Scroll back without missing a prompt.** Agenticious keeps checking the live [terminal](#activity-and-terminal)
-  for startup prompts while you read earlier output.
+- **Codex browser updates are easier to read.** In [Activity and Conversation](#activity-and-terminal), a globe
+  marks the browser update. Other short status updates use an info icon. **Copy reply** keeps the status text
+  without the surrounding markup.
 
 See [all releases](https://github.com/matiasasis/agenticious/releases) for downloads, checksums and earlier changes.
 
@@ -61,7 +58,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 - **Step cards** show the plan and progress of agents in Task mode.
 - **[Sign-in alerts](#signing-in-again)** show how to get a running Claude Code or Codex agent moving again when it loses access.
 - **[Files in Codex replies](#activity-and-terminal)** let you show a file in Finder or open a shared document in your browser.
-- **[Codex status updates](#activity-and-terminal) (Unreleased)** show what happened in the browser alongside the reply.
+- **[Codex status updates](#activity-and-terminal)** show what happened in the browser alongside the reply.
 - **"Needs you" and "Permission required" float to the top** with the reason. You also get a dock badge, a sound and a menu-bar counter.
   An ongoing session that has replied shows **Ready**: follow up whenever you like.
 - **Messages you can copy**: the app's messages and confirmations open in its own window and follow your text size.
@@ -664,7 +661,7 @@ When Codex references a file on its own line, click the filename to show it in F
 or the web address to open it in your browser. Hover to see the full path or address.
 **Copy reply** includes the full path or address in place of the Codex markup.
 
-**Unreleased.** A globe marks a browser update from Codex. Read the text beside it to see what
+A globe marks a browser update from Codex. Read the text beside it to see what
 happened, including when Codex couldn’t reach a page. Other short status updates use an info icon.
 **Copy reply** keeps the status text without the markup.
 
@@ -896,7 +893,16 @@ plugin links on the [download page](https://matiasasis.github.io/agenticious/) a
 ## Earlier releases
 
 <details>
-<summary>Highlights from 1.1.0 through 1.15.1</summary>
+<summary>Highlights from 1.1.0 through 1.16.0</summary>
+
+### What's new in 1.16.0
+
+- **Sign in again when an agent loses access.** When Claude Code or Codex reports a sign-in failure, the agent moves to
+  **Needs you** and shows [how to sign in again](#signing-in-again). Queued messages stay in place.
+- **Open files and links from Codex replies.** Click a filename to show it in Finder or a web address to open it in your
+  browser. [Copy reply](#activity-and-terminal) includes the full path or address.
+- **Scroll back without missing a prompt.** Agenticious keeps checking the live [terminal](#activity-and-terminal)
+  for startup prompts while you read earlier output.
 
 ### What's new in 1.15.1
 
