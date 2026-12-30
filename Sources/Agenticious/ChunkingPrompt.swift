@@ -3,7 +3,7 @@
 enum ChunkingPrompt {
     private static let titleInstruction = """
     At the start of this run, call `set_title` once with a specific 4–10 word title for the opening request. \
-    Keep relevant ticket or PR numbers. Omit the preset prefix, which Agenticious adds.
+    Keep relevant ticket or PR numbers. Leave out the preset name. Agenticious shows it separately.
     """
 
     static let text = """

@@ -7,21 +7,17 @@ struct RenameSessionSheet: View {
 
     init(session: AgentSession) {
         self.session = session
-        _title = State(initialValue: session.titleText)
+        _title = State(initialValue: session.displayTitle)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             Label("Rename run", systemImage: "pencil")
                 .scaledFont(.title2.bold())
-            HStack(spacing: 4) {
-                Text(verbatim: session.titlePrefix)
-                    .scaledFont(.headline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+            VStack(alignment: .leading, spacing: 6) {
+                TaskPresetLabel(type: session.displayedTaskType)
                 TextField("Run title", text: $title)
                     .scaledFont(.body)
-                    .frame(minWidth: 220)
             }
             HStack {
                 Spacer()

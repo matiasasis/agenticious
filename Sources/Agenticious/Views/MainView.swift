@@ -544,7 +544,7 @@ private struct TaskCardContent: View {
         HStack(spacing: 7) {
             if !showsHeader { dot }
             TaskHeading(type: fields[.preset] ? session.displayedTaskType : nil,
-                        title: fields[.preset] ? session.displayTitle : session.titleText,
+                        title: session.displayTitle,
                         details: session.cardDetails, size: small ? .compact : .regular)
         }
     }

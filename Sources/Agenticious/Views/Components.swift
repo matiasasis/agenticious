@@ -604,6 +604,20 @@ struct AgentCounters: View {
     }
 }
 
+struct TaskPresetLabel: View {
+    let type: TaskType
+    var size = TaskHeading.Size.regular
+
+    var body: some View {
+        Text(verbatim: type.name.uppercased())
+            .scaledFont(.system(size: size == .compact ? 10 : size == .large ? 12 : 11, weight: .semibold))
+            .tracking(0.7)
+            .foregroundStyle(AgenticiousStyle.violet)
+            .lineLimit(1)
+            .help(type.name)
+    }
+}
+
 struct TaskHeading: View {
     enum Size { case compact, regular, large }
 
@@ -615,8 +629,9 @@ struct TaskHeading: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: spacing) {
-            if let type { TaskTypeIcon(type: type, size: size) }
+            if let type { TaskTypeIcon(type: type, size: size).accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: size == .large ? 6 : 4) {
+                if let type { TaskPresetLabel(type: type, size: size) }
                 HStack(alignment: .firstTextBaseline) {
                     if let rename {
                         heading.onTapGesture(count: 2, perform: rename)

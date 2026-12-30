@@ -16,7 +16,7 @@ let statusValues = ["pending", "in_progress", "done", "blocked"]
 let tools: [[String: Any]] = [
     [
         "name": "set_title",
-        "description": "Suggest a title once at the start of a run. Aim for 4–10 words and keep relevant ticket or PR numbers. Omit the preset prefix. Existing titles are preserved.",
+        "description": "Suggest a title once at the start of a run. Aim for 4–10 words and keep relevant ticket or PR numbers. Leave out the preset name. Existing titles are preserved.",
         "inputSchema": [
             "type": "object",
             "properties": ["title": ["type": "string", "minLength": 1]],

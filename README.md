@@ -465,17 +465,17 @@ on your input or approval, including **Permission required**. Waiting and idle p
 #### Run titles
 
 **Unreleased.** A new run starts with a short preview of the preset’s task title. The agent suggests
-a 4–10 word title from your opening request using `set_title`. Agenticious adds the preset name,
-as in **CHAT - Compare options for shipping the new search**. The first suggestion stays in place
-as you follow up. Older runs and runs without a suggestion keep the preview.
+a 4–10 word title from your opening request using `set_title`. The preset name appears in small
+type above the title. The first suggestion stays in place as you follow up. Older runs and runs
+without a suggestion keep the preview.
 
 Double-click the title in the run details or click the pencil. You can also right-click a card in
-the sidebar, Queue or History and choose **Rename**. Edit the words after the preset name and
-choose **Save**. You can do this at any time, even before a suggestion arrives. Your title survives
-restarts and the agent can’t overwrite it. Cards in the sidebar, Queue and History show the original
+the sidebar, Queue or History and choose **Rename**. Edit the title and choose **Save**.
+You can rename a run at any time, even before a suggestion arrives. Your title survives restarts
+and the agent can’t overwrite it. Cards in the sidebar, Queue and History show the original
 input below the title. Open the run to read the full request.
 
-In **History**, search by the current title or original request. You can combine a word from
+In **History**, search by preset, current title or original request. You can combine a word from
 the title with a workspace, branch or provider.
 
 #### The footer

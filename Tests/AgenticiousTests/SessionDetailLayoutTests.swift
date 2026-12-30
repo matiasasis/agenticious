@@ -31,7 +31,7 @@ final class SessionDetailLayoutTests: XCTestCase {
         let controls = host.accessibilityChildren() as? [AnyObject] ?? []
         let save = try XCTUnwrap(controls.first { $0.accessibilityLabel?() == "Save" })
         XCTAssertEqual(save.accessibilityPerformPress?(), true)
-        XCTAssertEqual(session.displayTitle, "CHAT - Migration notes")
+        XCTAssertEqual(session.displayTitle, "Migration notes")
         XCTAssertTrue(session.isMarkedFinished)
     }
 

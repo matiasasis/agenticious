@@ -281,15 +281,15 @@ final class AgentSession: ObservableObject, Identifiable {
         for reference in additions where !pullRequests.contains(reference) { pullRequests.append(reference) }
     }
 
-    var titlePrefix: String { displayedTaskType.name.uppercased() + " - " }
-    var titleText: String { title ?? fallbackTitle }
-    var displayTitle: String { titlePrefix + titleText }
-    var cardDetails: String { title == nil && titleText == taskDetails ? "" : taskDetails }
+    var displayTitle: String { title ?? fallbackTitle }
+    var cardDetails: String { title == nil && displayTitle == taskDetails ? "" : taskDetails }
     private(set) lazy var taskDetails = displayedTaskType.details(for: task)
 
     private lazy var fallbackTitle: String = {
         let name = displayedTaskType.name
-        let prefix = [titlePrefix, name + ":", name + " "].first { task.hasPrefix($0) }
+        let prefix = [name + " - ", name + ":", name + " "].first {
+            task.range(of: $0, options: [.anchored, .caseInsensitive]) != nil
+        }
         let words = task.dropFirst(prefix?.count ?? 0).split(maxSplits: 10, whereSeparator: \.isWhitespace)
         guard !words.isEmpty else { return "Untitled" }
         return words.prefix(10).joined(separator: " ") + (words.count > 10 ? "…" : "")
@@ -302,7 +302,7 @@ final class AgentSession: ObservableObject, Identifiable {
 
     func normalizedTitle(_ value: String) -> String {
         let text = value.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        let prefix = titlePrefix.dropLast()
+        let prefix = displayedTaskType.name + " -"
         guard text.lowercased().hasPrefix(prefix.lowercased()) else { return text }
         return text.dropFirst(prefix.count).trimmingCharacters(in: .whitespaces)
     }

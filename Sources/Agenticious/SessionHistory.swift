@@ -11,8 +11,8 @@ struct SessionHistory {
         let terms = search.split(whereSeparator: \.isWhitespace).map(String.init)
         let matches = sessions.filter { session in
             session.isMarkedFinished && terms.allSatisfy { term in
-                [session.displayTitle, session.task, session.taskDetails, session.project.name, session.project.path ?? "",
-                 session.worktree?.branch ?? "", session.agent.displayName]
+                [session.displayTitle, session.displayedTaskType.name, session.task, session.taskDetails,
+                 session.project.name, session.project.path ?? "", session.worktree?.branch ?? "", session.agent.displayName]
                     .contains { $0.localizedStandardContains(term) }
             }
         }.sorted {
