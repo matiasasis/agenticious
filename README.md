@@ -30,14 +30,12 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 4. Open the agent’s card. Follow a task in **Activity** or an ongoing session in **Conversation**.
    When the agent is ready, [send a reply](#replies-and-attachments) or open **Terminal** to answer a startup prompt.
 
-## What's new in 1.17.0
+## What's new in 1.18.0
 
-- **Recover interrupted work in one click.** After a crash or update, choose
-  [Resume all interrupted](#resume-all-interrupted) in the sidebar. It reopens eligible sessions
-  across workspaces and leaves paused and ended agents alone.
-- **Give runs names you’ll recognize.** Agents suggest [short titles](#run-titles) from your
-  opening request. Double-click a title to change it, or right-click a card and choose **Rename**.
-  Search History by title, preset or original request.
+- **Spot the open agent.** A small triangle on the [selected sidebar card](#navigation-and-menu-bar)
+  points to the open pane. Both the triangle and the pane’s edge match the agent’s status color.
+- **Page through workspaces.** The sidebar now scrolls without a scroll bar. Click the arrows at
+  the faded edges to move up or down, or scroll with your mouse wheel or trackpad.
 
 See [all releases](https://github.com/matiasasis/agenticious/releases) for downloads, checksums and earlier changes.
 
@@ -57,7 +55,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 - **Your agents, your pick**: a welcome guide on first launch finds which of `claude` and `codex` your login shell can
   run. Agenticious then offers, checks and tracks usage only for the agents you use.
 - **One card per agent** shows its status. Show the agent as a badge or plain text, or hide its name. Choose a color for each status. Open a card to see the full description, linked pull requests and cleanup commands.
-- **[Sidebar navigation](#navigation-and-menu-bar) (Unreleased)** marks the open agent and lets you page through workspaces without a scroll bar.
+- **[Sidebar navigation](#navigation-and-menu-bar)** marks the open agent and lets you page through workspaces without a scroll bar.
 - **Session mode** lets you choose between a task the agent finishes and an ongoing conversation you end yourself.
 - **Step cards** show the plan and progress of agents in Task mode.
 - **[Sign-in alerts](#signing-in-again)** show how to get a running Claude Code or Codex agent moving again when it loses access.
@@ -450,7 +448,7 @@ even when empty. Removing a favorite leaves its files and agents in place.
 
 Select a card to see its messages, or right-click for session actions.
 
-**Unreleased.** A small triangle connects the selected card to the open agent’s pane.
+A small triangle connects the selected card to the open agent’s pane.
 The triangle and the line along the pane use the agent’s status color.
 The workspace list scrolls without a scroll bar. Use the mouse wheel or trackpad, or click the
 up or down arrow to move a page at a time. A faded edge shows where there’s more to see.
@@ -926,7 +924,16 @@ plugin links on the [download page](https://matiasasis.github.io/agenticious/) a
 ## Earlier releases
 
 <details>
-<summary>Highlights from 1.1.0 through 1.16.1</summary>
+<summary>Highlights from 1.1.0 through 1.17.0</summary>
+
+### What's new in 1.17.0
+
+- **Recover interrupted work in one click.** After a crash or update, choose
+  [Resume all interrupted](#resume-all-interrupted) in the sidebar. It reopens eligible sessions
+  across workspaces and leaves paused and ended agents alone.
+- **Give runs names you’ll recognize.** Agents suggest [short titles](#run-titles) from your
+  opening request. Double-click a title to change it, or right-click a card and choose **Rename**.
+  Search History by title, preset or original request.
 
 ### What's new in 1.16.1
 
