@@ -57,6 +57,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 - **Your agents, your pick**: a welcome guide on first launch finds which of `claude` and `codex` your login shell can
   run. Agenticious then offers, checks and tracks usage only for the agents you use.
 - **One card per agent** shows its status. Show the agent as a badge or plain text, or hide its name. Choose a color for each status. Open a card to see the full description, linked pull requests and cleanup commands.
+- **[Sidebar navigation](#navigation-and-menu-bar) (Unreleased)** marks the open agent and lets you page through workspaces without a scroll bar.
 - **Session mode** lets you choose between a task the agent finishes and an ongoing conversation you end yourself.
 - **Step cards** show the plan and progress of agents in Task mode.
 - **[Sign-in alerts](#signing-in-again)** show how to get a running Claude Code or Codex agent moving again when it loses access.
@@ -448,6 +449,11 @@ to **Add to favorites**, **Remove from favorites** or set **Cleanup commands…*
 even when empty. Removing a favorite leaves its files and agents in place.
 
 Select a card to see its messages, or right-click for session actions.
+
+**Unreleased.** A small triangle connects the selected card to the open agent’s pane.
+The triangle and the line along the pane use the agent’s status color.
+The workspace list scrolls without a scroll bar. Use the mouse wheel or trackpad, or click the
+up or down arrow to move a page at a time. A faded edge shows where there’s more to see.
 
 - **Pause** stops a task’s process and keeps its conversation and worktree. **Resume** reopens it.
   After a restart, work that was running appears as **Interrupted**. Resume requires the working folder.
