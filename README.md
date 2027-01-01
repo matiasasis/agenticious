@@ -30,16 +30,16 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 4. Open the agent’s card. Follow a task in **Activity** or an ongoing session in **Conversation**.
    When the agent is ready, [send a reply](#replies-and-attachments) or open **Terminal** to answer a startup prompt.
 
-## What's new in 1.19.0
+## What's new in 1.20.0
 
-- **Tell sessions apart at a glance.** A lime speech bubble means **Ready**, a green checkmark means
-  **Done** and a gray square means **Ended**. Each [status icon](#status-icons) stays visible even when you hide the text.
-- **Compare [images in agent replies](#images-in-agent-replies).** Click a local image for Quick Look
-  or right-click to copy it, save it or show it in Finder.
-- **Arrange your [workspaces](#navigation-and-menu-bar).** Drag them in the sidebar or right-click to move them up or down.
-  Summon follows the same order.
-- **[Type a reply](#replies-and-attachments) as soon as you open an agent.** Click its card on Home or in the sidebar.
-  A colored outline shows where you can type.
+- **Read [questions](#activity-and-terminal) in context.** Questions and choices stay in the conversation after
+  you answer, even with tool calls hidden. **Needs you** flags a required answer.
+- **See why a [task](#ongoing-sessions) stopped.** An unfinished task can continue up to twice without another
+  completed step. If it still needs help, its card explains why. **Ready** is for ongoing conversations.
+  In Codex, review the [Stop hook](#how-it-knows-what-the-agent-is-doing) with `/hooks` to enable continuations.
+- **Recognize a new [run](#run-titles) immediately.** Its card and header show the opening words of your request
+  while the agent suggests a title.
+- **Find the active [reply box](#replies-and-attachments).** A softer outline surrounds your message, attachments and controls.
 
 See [all releases](https://github.com/matiasasis/agenticious/releases) for downloads, checksums and earlier changes.
 
@@ -63,14 +63,14 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
   Drag workspaces into your preferred order. Summon uses the same order.
 - **Session mode** lets you choose between a task the agent finishes and an ongoing conversation you end yourself.
 - **Step cards** show the plan and progress of agents in Task mode.
-- **Unreleased** — [Unfinished tasks](#ongoing-sessions) can keep working after a reply. A task that stops
-  without finishing shows **Needs you** with a reason.
+- **[Unfinished tasks](#ongoing-sessions)** can keep working after a reply. If a task needs your help,
+  **Needs you** explains why.
 - **[Sign-in alerts](#signing-in-again)** show how to get a running Claude Code or Codex agent moving again when it loses access.
 - **[Files in Codex replies](#activity-and-terminal)** let you show a file in Finder or open a shared document in your browser.
 - **[Codex status updates](#activity-and-terminal)** show what happened in the browser alongside the reply.
 - **"Needs you" and "Permission required" float to the top** with the reason. You also get a dock badge, a sound and a menu-bar counter.
   An ongoing session that has replied shows **Ready**: follow up whenever you like.
-- **Unreleased** — [Needs you questions](#activity-and-terminal) appear in the conversation and stay there after you answer.
+- **[Questions](#activity-and-terminal)** appear in the conversation and stay there after you answer.
 - **Messages you can copy**: the app's messages and confirmations open in its own window and follow your text size.
 - **Approve in place**: when Claude asks to run a command or change a file, the request is pinned at the top of
   Activity. Review the details there or answer in the terminal. Codex approvals stay in the terminal.
@@ -81,7 +81,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
   To archive the task, choose **Mark as finished** on the right of its sidebar card.
 - **Context compacted** marks where a long conversation was summarized. Click it to read Claude’s summary.
   See [Activity and terminal](#activity-and-terminal).
-- **[Queued messages](#queued-messages)** let you write while the agent works. Each one goes out when the agent’s turn ends.
+- **[Queued messages](#queued-messages)** let you write while the agent works. They go out when the conversation is **Ready** or the task is **Done**.
 - **[Theme](#theme)** and **[Conversation style](#conversation-style)** set how the app looks and how much of the agent’s work you see.
 - **[Replies and attachments](#replies-and-attachments)** let you send screenshots, attach files and check context usage.
   Click an agent in the sidebar or on Home to start typing in its reply box.
@@ -113,15 +113,13 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 ## Replies and attachments
 
 In **Activity** or **Conversation**, use the reply box when the agent asks for input or finishes a turn.
-For a **Done** task, choose **Continue** first. You can also write while the agent
-works: your message [waits in a queue](#queued-messages) until the agent’s turn ends.
+For a **Done** task, choose **Continue** first. You can also [queue a message](#queued-messages)
+while the agent works.
 
-Click an agent in the sidebar or on Home and start typing. A colored outline
-shows which reply box has keyboard focus. If you have a draft, the cursor goes to its end.
-Click the same sidebar card again to return to the box. Terminal and permission prompts keep their usual controls.
-
-**Unreleased** — The focus outline is thinner and softer. It surrounds your message,
-attachments and the controls below them.
+Click an agent in the sidebar or on Home and start typing. A thin outline around your message,
+attachments and controls shows which reply box has keyboard focus. If you have a draft, the cursor
+goes to its end. Click the same sidebar card again to return to the box. Terminal and permission
+prompts keep their usual controls.
 
 | To | In the reply box |
 | --- | --- |
@@ -146,8 +144,8 @@ at the top of the sidebar and open [Settings → Updates](#updates).
 ### Queued messages
 
 The reply box stays open while the agent works, in tasks and ongoing sessions. Press **Return** and
-the message joins the queue above the box. When the agent’s turn ends, the first message goes out. The rest follow
-one at a time, each after the next turn.
+the message joins the queue above the box. When a conversation is **Ready** or a task is **Done**, the first message
+goes out. The rest follow one at a time, each after the next turn.
 
 The end of the conversation stays in view above the queue, unless you scrolled up to read.
 
@@ -162,10 +160,9 @@ respond. **Send now** also holds back when the terminal may be showing a menu, s
 Return would pick an option there.
 
 Finishing a task with messages in its queue continues the task instead of archiving it. You get no “ready” alert between queued
-messages. The queue lasts until you quit Agenticious or archive the agent. If the agent stops, its queue goes out
-after you resume it and its turn ends.
+messages. The queue lasts until you quit Agenticious or archive the agent.
 
-**Unreleased** — Messages stay queued during background waits, after a denied request or interruption,
+Messages stay queued during background waits, after a denied request or interruption,
 and when a task stops with unfinished steps. Check the last reply before sending a queued message yourself.
 
 ## Run
@@ -244,7 +241,7 @@ Agent launch uses per-session settings apart from [folder trust](#folder-trust).
 The Codex overrides replace your own `notify` setting for sessions started from Agenticious, and the Claude
 settings replace your own `statusLine` there (it shows the model and both limits instead).
 
-**Unreleased** — For [unfinished tasks](#ongoing-sessions), Agenticious can ask the provider to continue
+For [unfinished tasks](#ongoing-sessions), Agenticious can ask the provider to continue
 through its `Stop` hook. Codex receives a per-launch hook that posts once to the private socket.
 Use `/hooks` in Codex to review the command before trusting it. Agenticious leaves your trust settings alone.
 If the hook is disabled, untrusted or unavailable, the completion notice or session log still flags unfinished work.
@@ -511,15 +508,10 @@ your current selection. Paused and ended sessions stay stopped, and History stay
 
 #### Run titles
 
-In 1.19.0, a new run starts with a short preview of the preset’s task title. The agent suggests
-a 4–10 word title from your opening request using `set_title`. The preset name appears in small
-type above the title. The first suggestion stays in place as you follow up. Older runs and runs
-without a suggestion keep the preview.
-
-**Unreleased** — New cards and the run header show up to the first six words of your
-request, with an ellipsis if the preview is cut short. Once you or the agent name the run,
-your original input appears below the title. If the first turn ends without a title,
-the run uses the preset’s usual preview.
+A new card and its header show up to the first six words of your request. An ellipsis marks a
+shortened preview. The agent suggests a 4–10 word title using `set_title`. The preset name appears
+above it and the original request below. The title stays in place as you follow up. If the first
+turn ends without a title, the run uses the preset’s usual preview.
 
 Double-click the title in the run details or click the pencil. You can also right-click a card in
 the sidebar, Queue or History and choose **Rename**. Edit the title and choose **Save**.
@@ -574,7 +566,7 @@ Click a notification to open the agent. The available actions depend on the even
 | --- | --- |
 | Finished its turn | **Reply…** sends a message from the banner. |
 | Mission complete or Ended | **Archive** starts archiving and opens the review if cleanup needs approval. |
-| Stopped unexpectedly | **Resume** tries to reopen the conversation. |
+| Stopped unexpectedly | **Resume** opens the agent if it’s still running or tries to reopen its conversation. |
 | Needs you, Permission required or Didn’t start | **Open** shows the agent. Review commands in the app or terminal. |
 
 ### Updates
@@ -762,10 +754,7 @@ When a long conversation fills the agent’s memory, Claude or Codex summarizes 
 part and carries on from that summary. Activity marks the spot with a **Context compacted** divider.
 Click it to read Claude’s summary. Codex doesn’t save a readable copy, so its divider has nothing to open.
 
-In 1.19.0, **Needs you** questions appear above the reply box. When Agenticious recognizes
-the question in the agent’s log, it also shows it above your answer.
-
-**Unreleased** — Questions read like other messages in **Activity** and **Conversation**.
+Questions read like other messages in **Activity** and **Conversation**.
 When the agent needs an answer to proceed, the sidebar and header show **Needs you**.
 Optional questions can appear while work continues. Reply in the usual box for Codex,
 including when it lists choices. For Claude’s choice card, use **Send answer**.
@@ -957,9 +946,7 @@ Agents report **Ended** with the `end` tool when you cancel work, ask them to st
 In **Settings → Task presets**, edit a preset and choose **Task** for a job with a clear finish or **Ongoing**
 to work together over multiple turns.
 
-In 1.19.0 a task can show **Your turn** after an ordinary reply.
-
-**Unreleased** — Only an ongoing conversation becomes **Ready**. You can follow up whenever you like.
+Only an ongoing conversation becomes **Ready**. You can follow up whenever you like.
 A task keeps its goal across replies.
 
 - If steps remain open or no plan was reported, the [stop hook](#how-it-knows-what-the-agent-is-doing)
@@ -1007,7 +994,18 @@ plugin links on the [download page](https://matiasasis.github.io/agenticious/) a
 ## Earlier releases
 
 <details>
-<summary>Highlights from 1.1.0 through 1.18.0</summary>
+<summary>Highlights from 1.1.0 through 1.19.0</summary>
+
+### What's new in 1.19.0
+
+- **Tell sessions apart at a glance.** A lime speech bubble means **Ready**, a green checkmark means
+  **Done** and a gray square means **Ended**. Each [status icon](#status-icons) stays visible even when you hide the text.
+- **Compare [images in agent replies](#images-in-agent-replies).** Click a local image for Quick Look
+  or right-click to copy it, save it or show it in Finder.
+- **Arrange your [workspaces](#navigation-and-menu-bar).** Drag them in the sidebar or right-click to move them up or down.
+  Summon follows the same order.
+- **[Type a reply](#replies-and-attachments) as soon as you open an agent.** Click its card on Home or in the sidebar.
+  A colored outline shows where you can type.
 
 ### What's new in 1.18.0
 
@@ -1139,7 +1137,7 @@ plugin links on the [download page](https://matiasasis.github.io/agenticious/) a
 ### What's new in 1.8.0
 
 - **Ready** means an ongoing session has replied and you can follow up whenever you like.
-  Before 1.8.0 this said **Your turn**, which still appears on one-off tasks. **Needs you** and
+  Before 1.8.0 this said **Your turn**. One-off tasks kept that label until 1.20.0. **Needs you** and
   **Permission required** still mean the agent is blocked. Working defaults to purple and Ready to soft gray.
 - **Status colors** in **Settings → Preferences → Appearance** lets you select a status and
   preview a swatch or a custom color on a task card. Changes apply across the app and persist on this Mac.

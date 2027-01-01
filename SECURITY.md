@@ -16,7 +16,7 @@ In [Manage providers](README.md#provider-diagnostics), check the selected folder
 before confirming **Disconnect**. This removes saved configuration. Shared or user-level
 settings can affect several projects.
 
-**Unreleased** — A [task continuation](README.md#ongoing-sessions) can run more agent work under the
+A [task continuation](README.md#ongoing-sessions) can run more agent work under the
 session’s existing permissions and consume provider usage. Review the Codex Stop command in `/hooks`.
 It uses the system curl to post the hook payload over the private Agenticious socket. Leave it untrusted
 to skip automatic continuation in Codex. Agenticious never grants trust to the hook.
