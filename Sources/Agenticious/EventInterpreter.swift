@@ -225,8 +225,7 @@ enum EventInterpreter {
         case "set_plan": setPlan(arguments, in: session)
         case "update_chunk": updateChunk(arguments, in: session)
         case "need_human":
-            session.isAwaitingPermission = false
-            session.status = .needsYou(arguments["reason"] as? String ?? "Needs your input")
+            session.askHuman(arguments["reason"] as? String ?? "Needs your input")
         case "finish": finish(arguments, in: session)
         case "end":
             if let reason = arguments["reason"] as? String, !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {

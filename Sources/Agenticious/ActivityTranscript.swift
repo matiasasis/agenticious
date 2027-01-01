@@ -1,13 +1,14 @@
 import Foundation
 
 struct ActivityEntry: Identifiable, Equatable {
-    enum Kind: String { case message, userMessage, tool, error, compaction }
+    enum Kind: String { case message, userMessage, question, tool, error, compaction }
     enum State: String { case running, completed, failed, unknown }
     let id: String
     let kind: Kind
     var title: String
     var body: String
-    var inReplyTo: String?
+    var questionSummary: String?
+    var isNativeQuestion = false
     /// Sent with your message, and shown under it rather than in its text.
     var attachments = SentAttachments()
     var output = ""
@@ -21,6 +22,10 @@ struct ActivityEntry: Identifiable, Equatable {
     /// The provider refused the model: usually one its CLI is too old to run.
     var modelUnavailable = false
     var requiresSignIn = false
+
+    static func question(id: String, text: String) -> ActivityEntry {
+        ActivityEntry(id: "question-" + id, kind: .question, title: "Question", body: text)
+    }
 
     var isCommand: Bool { kind == .tool && ["Bash", "exec_command", "shell", "shell_command", "exec"].contains(title) }
 
@@ -251,23 +256,17 @@ enum ActivityTranscript {
         let openingPrompt = chatPrompt?.trimmingCharacters(in: .whitespacesAndNewlines)
         var entries: [ActivityEntry] = []
         var positions: [String: Int] = [:]
-        var question: (id: String, text: String)?
+        var toolQuestions: [String: String] = [:]
         var compactTrigger: String?
         func append(_ entry: ActivityEntry) {
             if let index = positions[entry.id] {
                 var replacement = entry
-                replacement.inReplyTo = entries[index].inReplyTo
                 if entry.kind == .tool, !entries[index].output.isEmpty {
                     replacement.output = entries[index].output
                     replacement.state = entries[index].state
                 }
                 entries[index] = replacement
                 return
-            }
-            var entry = entry
-            if entry.kind == .userMessage {
-                entry.inReplyTo = question?.text
-                question = nil
             }
             positions[entry.id] = entries.count
             entries.append(entry)
@@ -286,13 +285,12 @@ enum ActivityTranscript {
         }
         func appendTool(id: String, name: String, input: [String: Any], directory: String?) {
             if openingPrompt != nil, positions[id] == nil, let reason = humanQuestion(name: name, input: input) {
-                question = (id, bounded(reason))
+                toolQuestions[id] = bounded(reason)
             }
             append(tool(id: id, name: name, input: input, directory: directory))
         }
         func complete(_ id: String, output: String, failed: Bool?) {
             guard let index = positions[id] else { return }
-            if failed == true, question?.id == id { question = nil }
             entries[index].output = bounded(output)
             entries[index].state = failed.map { $0 ? .failed : .completed } ?? .unknown
         }
@@ -339,12 +337,24 @@ enum ActivityTranscript {
                         appendTool(id: id, name: block["name"] as? String ?? "Tool",
                                    input: block["input"] as? [String: Any] ?? [:], directory: object["cwd"] as? String)
                     case "tool_result":
-                        complete(block["tool_use_id"] as? String ?? "", output: text(block["content"]), failed: block["is_error"] as? Bool ?? false)
+                        let id = block["tool_use_id"] as? String ?? ""
+                        complete(id, output: text(block["content"]), failed: block["is_error"] as? Bool ?? false)
+                        if openingPrompt != nil, let index = positions[id], entries[index].title == "AskUserQuestion",
+                           let answer = claudeAnswer(object["toolUseResult"], id: id) {
+                            append(answer)
+                        }
                     default: break
                     }
                 }
             } else {
                 if object["type"] as? String == "event_msg", let event = object["payload"] as? [String: Any] {
+                    if openingPrompt != nil, let question = codexQuestion(event) {
+                        // A nested MCP call and its enclosing exec have different IDs.
+                        if let wrapper = entries.last(where: { $0.state == .running && toolQuestions[$0.id] == question.body }) {
+                            toolQuestions.removeValue(forKey: wrapper.id)
+                        }
+                        if question.state == .completed { append(question) }
+                    }
                     if let entry = codexError(event, index: index) { append(entry) }
                     if let usage = ContextUsage(codexEvent: event) { onContextUsage(usage) }
                     continue
@@ -372,13 +382,62 @@ enum ActivityTranscript {
                     let output = text(item["output"])
                     let parsed = json(output)
                     let code = (parsed?["exit_code"] as? Int) ?? ((parsed?["metadata"] as? [String: Any])?["exit_code"] as? Int)
-                    let failed = (code ?? exitCode(in: output)).map { $0 != 0 } ?? (output.hasPrefix("Script failed\n") ? true : nil)
+                    let rejected = parsed?["accepted"] as? Bool == false || output.hasPrefix("Script failed\n")
+                    let failed = rejected ? true : (code ?? exitCode(in: output)).map { $0 != 0 }
                     complete(item["call_id"] as? String ?? "", output: parsed?["output"] as? String ?? withoutCodexHeader(output), failed: failed)
                 default: break
                 }
             }
         }
-        return entries
+        guard openingPrompt != nil else { return entries }
+        return conversationEntries(entries, toolQuestions: toolQuestions)
+    }
+
+    private static func conversationEntries(_ entries: [ActivityEntry], toolQuestions: [String: String]) -> [ActivityEntry] {
+        var result: [ActivityEntry] = []
+        for entry in entries {
+            if entry.kind == .message, let last = result.last, last.kind == .question,
+               entry.body == last.body || entry.body == last.questionSummary { continue }
+            guard entry.kind == .tool, entry.state != .failed else {
+                result.append(entry)
+                continue
+            }
+            if let reason = toolQuestions[entry.id] {
+                result.append(entry)
+                result.append(.question(id: entry.id, text: reason))
+            } else if entry.isNativeQuestion {
+                // Older agents flagged the blocker just before sending the full question and its choices.
+                var question = ActivityEntry.question(id: entry.id, text: entry.body)
+                if let last = result.last, last.kind == .question, !last.isNativeQuestion {
+                    question.questionSummary = result.removeLast().body
+                }
+                question.isNativeQuestion = true
+                result.append(entry)
+                result.append(question)
+            } else {
+                result.append(entry)
+            }
+        }
+        return result
+    }
+
+    private static func claudeAnswer(_ result: Any?, id: String) -> ActivityEntry? {
+        guard let result = result as? [String: Any], let answers = result["answers"] as? [String: String] else { return nil }
+        let text = AgentQuestion.parse(result).compactMap { answers[$0.text] }.joined(separator: "\n")
+        guard !text.isEmpty else { return nil }
+        return ActivityEntry(id: "answer-" + id, kind: .userMessage, title: "You", body: bounded(text))
+    }
+
+    private static func codexQuestion(_ event: [String: Any]) -> ActivityEntry? {
+        guard event["type"] as? String == "item_completed", let item = event["item"] as? [String: Any],
+              item["type"] as? String == "McpToolCall", item["server"] as? String == "agenticious",
+              item["tool"] as? String == "need_human", let id = item["id"] as? String,
+              let arguments = item["arguments"] as? [String: Any],
+              let text = humanQuestion(name: "need_human", input: arguments) else { return nil }
+        var entry = ActivityEntry.question(id: id, text: bounded(text))
+        let result = item["result"] as? [String: Any]
+        if item["status"] as? String != "completed" || result?["isError"] as? Bool == true { entry.state = .failed }
+        return entry
     }
 
     /// How text the provider or Agenticious added begins, for log lines that don't say who wrote them.
@@ -450,14 +509,15 @@ enum ActivityTranscript {
     }
 
     private static func tool(id: String, name: String, input: [String: Any], directory: String?) -> ActivityEntry {
-        let questions = name == "AskUserQuestion" ? AgentQuestion.parse(input) : []
+        let questions = AgentQuestion.fromTool(name, input: input)
         let change = diff(name: name, input: input)
         let body = !questions.isEmpty ? questions.map { question in
-            ([question.text] + question.options.map { "  • " + $0.label }).joined(separator: "\n")
+            ([question.text] + question.options.map { "- " + $0.label }).joined(separator: "\n")
         }.joined(separator: "\n\n") : change ?? command(name: name, input: input) ?? text(input)
         let directory = input["workdir"] as? String ?? directory
         let file = input["file_path"] as? String ?? input["path"] as? String
         var entry = ActivityEntry(id: id, kind: .tool, title: name, body: bounded(body), directory: directory, file: file, state: .running)
+        entry.isNativeQuestion = !questions.isEmpty
         entry.isDiff = change != nil
         entry.detail = questions.first?.text ?? detail(name: name, input: input, file: file, directory: directory)
         return entry

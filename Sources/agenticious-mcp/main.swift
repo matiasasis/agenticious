@@ -77,7 +77,7 @@ let tools: [[String: Any]] = [
     ],
     [
         "name": "need_human",
-        "description": "Flag that you're blocked on the human. Pass a one-line question, then ask it in the terminal.",
+        "description": "Only when you cannot proceed, ask once here and wait. Include choices in the question. Do not repeat it in chat or a second tool.",
         "inputSchema": [
             "type": "object",
             "properties": ["reason": ["type": "string"]],

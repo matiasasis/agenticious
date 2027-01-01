@@ -6,7 +6,7 @@ final class ActivityTranscriptTests: XCTestCase {
         String(decoding: try! JSONSerialization.data(withJSONObject: object), as: UTF8.self)
     }
 
-    func testCodexQuestionStaysWithOnlyTheNextReplyWhenToolsAreHidden() {
+    func testCodexQuestionStaysWhereAskedWhenToolsAreHidden() {
         let script = #"text((await tools.mcp__agenticious__need_human({reason:"Enable \"cleanup\"?"})).content)"#
         let lines = [
             line(["type": "response_item", "payload": ["type": "custom_tool_call", "name": "exec", "call_id": "a", "input": script]]),
@@ -18,8 +18,66 @@ final class ActivityTranscriptTests: XCTestCase {
         let entries = ActivityTranscript.parse(lines: lines, agent: .codex, chatPrompt: "")
         XCTAssertEqual(entries.first?.body, script)
         let chat = entries.filter { $0.kind != .tool }
-        XCTAssertEqual(chat.map(\.body), ["It's optional.", "Yes", "What changed?"])
-        XCTAssertEqual(chat.map(\.inReplyTo), [nil, "Enable \"cleanup\"?", nil])
+        XCTAssertEqual(chat.map(\.kind), [.question, .message, .userMessage, .userMessage])
+        XCTAssertEqual(chat.map(\.body), ["Enable \"cleanup\"?", "It's optional.", "Yes", "What changed?"])
+    }
+
+    private func codexQuestion(_ id: String, status: String = "completed", server: String = "agenticious") -> String {
+        line(["type": "event_msg", "payload": ["type": "item_completed", "item": [
+            "type": "McpToolCall", "id": id, "server": server, "tool": "need_human",
+            "arguments": ["reason": "Which project?"], "status": status]]])
+    }
+
+    func testCodexReportsTheQuestionEvenWhenAHelperHidesTheArguments() {
+        let call = line(["type": "response_item", "payload": ["type": "custom_tool_call", "name": "exec",
+                        "call_id": "outer", "input": "await ask(question)"]])
+        let lines = [call, codexQuestion("inner"), codexQuestion("inner"), codexQuestion("other", server: "other")]
+        let waiting = ActivityTranscript.parse(lines: lines, agent: .codex, chatPrompt: "")
+        XCTAssertEqual(waiting.map(\.kind), [.tool, .question])
+        XCTAssertEqual(waiting.last?.body, "Which project?")
+        let reply = line(["type": "response_item", "payload": ["type": "message", "role": "user", "content": "Agenticious"]])
+        let answered = ActivityTranscript.parse(lines: lines + [reply, codexQuestion("again")], agent: .codex, chatPrompt: "")
+        XCTAssertEqual(answered.map(\.kind), [.tool, .question, .userMessage, .question])
+    }
+
+    func testCodexChoicesReplaceTheBlockerAndKeepTheLiveQuestionFromRepeating() {
+        let questions = [["title": "Choose a project", "options": ["Store", "Blog"]], ["title": "Which branch?"]]
+        let native = line(["type": "response_item", "payload": ["type": "function_call", "name": "request_user_input_async",
+                           "call_id": "choices", "arguments": line(["questions": questions])]])
+        let entries = ActivityTranscript.parse(lines: [codexQuestion("a"), native], agent: .codex, chatPrompt: "")
+        let chat = ActivityView.conversation(entries, showTools: false, question: "Which project?")
+        XCTAssertEqual(chat.map(\.body), ["Choose a project\n- Store\n- Blog\n\nWhich branch?"])
+        let rejected = line(["type": "response_item", "payload": ["type": "function_call_output", "call_id": "choices",
+                             "output": line(["accepted": false])]])
+        let fallback = ActivityTranscript.parse(lines: [codexQuestion("a"), native, rejected], agent: .codex, chatPrompt: "")
+        XCTAssertEqual(fallback.filter { $0.kind == .question }.map(\.body), ["Which project?"])
+    }
+
+    func testClaudeCardOwnsTheQuestionUntilAnswered() {
+        let questions = [["question": "Choose a project", "options": [["label": "Store"], ["label": "Blog"]]]] as [[String: Any]]
+        let call = line(["message": ["role": "assistant", "content": [
+            ["type": "tool_use", "id": "a", "name": "need_human", "input": ["reason": "Which project?"]],
+            ["type": "tool_use", "id": "b", "name": "AskUserQuestion", "input": ["questions": questions]]]]])
+        let answer = line(["type": "user", "message": ["role": "user", "content": [["type": "tool_result", "tool_use_id": "b"]]],
+                           "toolUseResult": ["questions": questions, "answers": ["Choose a project": "Blog"]]])
+        let waiting = ActivityTranscript.parse(lines: [call], agent: .claude, chatPrompt: "")
+        XCTAssertTrue(ActivityView.conversation(waiting, showTools: false, question: nil, heldID: "b").isEmpty)
+        let entries = ActivityTranscript.parse(lines: [call, answer], agent: .claude, chatPrompt: "")
+        let chat = ActivityView.conversation(entries, showTools: false, question: nil)
+        XCTAssertEqual(chat.map(\.kind), [.question, .userMessage])
+        XCTAssertEqual(chat.map(\.body), ["Choose a project\n- Store\n- Blog", "Blog"])
+    }
+
+    func testCodexMCPResultTakesPrecedenceOverTheWrapper() {
+        let call = line(["type": "response_item", "payload": ["type": "custom_tool_call", "name": "exec",
+                        "call_id": "outer", "input": #"await tools.mcp__agenticious__need_human({reason:"Which project?"})"#]])
+        let output = line(["type": "response_item", "payload": ["type": "custom_tool_call_output", "call_id": "outer", "output": "Shown"]])
+        func kinds(_ status: String) -> [ActivityEntry.Kind] {
+            ActivityTranscript.parse(lines: [call, codexQuestion("inner", status: status), output],
+                                     agent: .codex, chatPrompt: "").map(\.kind)
+        }
+        XCTAssertEqual(kinds("completed"), [.tool, .question])
+        XCTAssertEqual(kinds("failed"), [.tool])
     }
 
     func testClaudeQuestionSurvivesRepeatedLogEntriesAndSkipsToolResults() {
@@ -29,8 +87,8 @@ final class ActivityTranscriptTests: XCTestCase {
         let answer = line(["uuid": "reply", "message": ["role": "user", "content": "Agenticious"]])
         let followUp = line(["uuid": "next", "message": ["role": "user", "content": "Run the tests"]])
         let entries = ActivityTranscript.parse(lines: [call, result, answer, answer, call, followUp], agent: .claude, chatPrompt: "")
-        XCTAssertEqual(entries.map(\.kind), [.tool, .userMessage, .userMessage])
-        XCTAssertEqual(entries.map(\.inReplyTo), [nil, "Which project?", nil])
+        XCTAssertEqual(entries.map(\.kind), [.tool, .question, .userMessage, .userMessage])
+        XCTAssertEqual(entries.map(\.body).dropFirst(), ["Which project?", "Agenticious", "Run the tests"])
     }
 
     func testFailedAndUnrelatedToolCallsLeaveRepliesAlone() {
@@ -44,7 +102,7 @@ final class ActivityTranscriptTests: XCTestCase {
         ]
         let entries = ActivityTranscript.parse(lines: lines, agent: .codex, chatPrompt: "")
         XCTAssertEqual(entries.last?.body, "Continue")
-        XCTAssertNil(entries.last?.inReplyTo)
+        XCTAssertEqual(entries.map(\.kind), [.tool, .tool, .userMessage])
     }
 
     func testClaudeToolsMessagesAndErrors() {
@@ -351,7 +409,7 @@ final class ActivityTranscriptTests: XCTestCase {
         XCTAssertTrue(ActivityTranscript.parse(lines: lines, agent: .claude).isEmpty)
     }
 
-    func testLoadedTextDoesNotTakeTheQuestionFromYourReply() {
+    func testLoadedTextStaysHiddenBetweenQuestionAndReply() {
         let lines = [
             line(["type": "assistant", "message": ["role": "assistant", "content": [
                 ["type": "tool_use", "id": "q", "name": "mcp__agenticious__need_human", "input": ["reason": "Which project?"]]]]]),
@@ -359,7 +417,7 @@ final class ActivityTranscriptTests: XCTestCase {
             line(["type": "user", "uuid": "reply", "origin": ["kind": "human"], "message": ["role": "user", "content": "Agenticious"]])
         ]
         let entries = ActivityTranscript.parse(lines: lines, agent: .claude, chatPrompt: "")
-        XCTAssertEqual(entries.map(\.inReplyTo), [nil, "Which project?"])
+        XCTAssertEqual(entries.map(\.body).dropFirst(), ["Which project?", "Agenticious"])
     }
 
     func testCodexShowsOnlyThePartsYouWrote() {

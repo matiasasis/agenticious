@@ -58,6 +58,27 @@ final class ToolCallViewTests: XCTestCase {
         XCTAssertEqual(try codex("exec", input: "a", output: "Wall time is up\nOutput").output, "Wall time is up\nOutput")
     }
 
+    @MainActor
+    func testQuestionAppearsOnceBeforeAndAfterTheLogCatchesUp() {
+        let session = AgentSession(task: "Chat", agent: .codex, project: .none, directory: URL(fileURLWithPath: "/tmp"))
+        let text = "Which project?"
+        EventInterpreter.apply("mcp", ["tool": "need_human", "args": ["reason": text]], to: session)
+        XCTAssertEqual(session.status, .needsYou(text))
+        let tool = ActivityEntry(id: "a", kind: .tool, title: "exec", body: "ask()")
+        let question = ActivityEntry.question(id: "q", text: text)
+        let answer = ActivityEntry(id: "r", kind: .userMessage, title: "You", body: "Agenticious")
+        func chat(_ entries: [ActivityEntry], tools: Bool = false) -> [ActivityEntry] {
+            ActivityView.conversation(entries, showTools: tools, question: session.inlineQuestion)
+        }
+        XCTAssertEqual(chat([tool]).map(\.body), [text])
+        XCTAssertEqual(chat([tool, question]), [question])
+        XCTAssertEqual(chat([tool, question], tools: true), [tool, question])
+        EventInterpreter.apply("UserPromptSubmit", [:], to: session)
+        XCTAssertEqual(chat([tool, question, answer]), [question, answer])
+        EventInterpreter.apply("Notification", ["message": "Open the terminal"], to: session)
+        XCTAssertNil(session.inlineQuestion)
+    }
+
     func testOnlyTheLastReplyOfATurnGetsACopyButton() {
         let entries = [("a", ActivityEntry.Kind.message), ("b", .message), ("t", .tool), ("u", .userMessage), ("u2", .userMessage), ("c", .message)]
             .map { ActivityEntry(id: $0.0, kind: $0.1, title: "", body: "") }
