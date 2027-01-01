@@ -2,6 +2,8 @@ import SwiftUI
 import Combine
 
 struct MessageComposer<Actions: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isFocused = false
     @Bindable var draft: MessageDraft
     let voiceOverLabel: String
     var placeholder = ""
@@ -20,7 +22,7 @@ struct MessageComposer<Actions: View>: View {
         VStack(spacing: 0) {
             SnippetEditor(text: $draft.text, placeholder: placeholder, font: .systemFont(ofSize: 14),
                           minHeight: minHeight, maxHeight: maxHeight, focusOnAppear: focusOnAppear,
-                          focusRequested: $draft.focusRequested, highlightsFocus: isFlat,
+                          focusRequested: $draft.focusRequested, onFocusChange: isFlat ? { isFocused = $0 } : nil,
                           replacements: replacements, onPasteImages: { draft.images += $0 }, onSubmit: onSubmit)
                 .onHeightChange { onEditorHeightChange?($0) }
                 .accessibilityLabel(voiceOverLabel)
@@ -35,7 +37,14 @@ struct MessageComposer<Actions: View>: View {
             controls
         }
         .background {
-            if !isFlat {
+            if isFlat {
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(AgenticiousStyle.violet.opacity(0.035))
+                    .strokeBorder(AgenticiousStyle.violet.opacity(0.5))
+                    .padding(4)
+                    .opacity(isFocused ? 1 : 0)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: isFocused)
+            } else {
                 RoundedRectangle(cornerRadius: 16).fill(AgenticiousStyle.panel)
                     .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
             }

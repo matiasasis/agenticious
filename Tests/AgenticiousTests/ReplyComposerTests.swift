@@ -134,6 +134,41 @@ final class ReplyComposerTests: XCTestCase {
     }
 
     @MainActor
+    func testFocusOutlineEnclosesTheEditorAndControls() throws {
+        _ = NSApplication.shared
+        let session = AgentSession(task: "Review login", agent: .codex, project: .none,
+                                   directory: FileManager.default.temporaryDirectory)
+        session.status = .working
+        session.contextUsage = ContextUsage(claudeStatus: ["context_window": ["used_percentage": 36.0]])
+        session.replyDraft.text = "Keep the retry button visible."
+        session.replyDraft.attach([URL(fileURLWithPath: "/tmp/Login error.png")])
+        let view = NSHostingView(rootView: ReplyComposer(session: session)
+            .frame(width: 780).background(AgenticiousStyle.ink).environment(\.colorScheme, .dark))
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: view.fittingSize),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = view
+        view.layoutSubtreeIfNeeded()
+        let editor = try XCTUnwrap(findEditor(in: view))
+
+        func snapshot(focused: Bool) throws -> NSBitmapImageRep {
+            XCTAssertTrue(window.makeFirstResponder(focused ? editor : nil))
+            RunLoop.main.run(until: Date().addingTimeInterval(0.25))
+            return try render(view, name: focused ? "focused" : "unfocused")
+        }
+
+        let focused = try snapshot(focused: true)
+        let blurred = try snapshot(focused: false)
+        XCTAssertEqual(focused.size, blurred.size)
+        let x = focused.pixelsWide / 2
+        let inset = Int(4 * CGFloat(focused.pixelsHigh) / focused.size.height)
+        for y in [inset, focused.pixelsHigh - inset - 1] {
+            let outline = try XCTUnwrap(focused.colorAt(x: x, y: y))
+            XCTAssertNotEqual(outline, focused.colorAt(x: x, y: focused.pixelsHigh / 2))
+            XCTAssertNotEqual(outline, blurred.colorAt(x: x, y: y))
+        }
+    }
+
+    @MainActor
     func testComposerSendsMultilineReplyOnlyWhenReady() async throws {
         _ = NSApplication.shared
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -231,17 +266,19 @@ final class ReplyComposerTests: XCTestCase {
     }
 
     @MainActor
-    private func render(_ view: NSView, name: String, width: CGFloat = 780) throws {
+    @discardableResult
+    private func render(_ view: NSView, name: String, width: CGFloat = 780) throws -> NSBitmapImageRep {
         view.layoutSubtreeIfNeeded()
         view.frame.size = view.fittingSize
         view.layoutSubtreeIfNeeded()
         XCTAssertEqual(view.frame.width, width)
         XCTAssertLessThan(view.frame.height, 280)
+        let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: bitmap)
         if let path = ProcessInfo.processInfo.environment["REPLY_SNAPSHOT_DIR"] {
-            let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-            view.cacheDisplay(in: view.bounds, to: bitmap)
             try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path + "/" + name + ".png"))
         }
+        return bitmap
     }
 
     private func returnKey(shift: Bool = false) throws -> NSEvent {
