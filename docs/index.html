@@ -42,7 +42,7 @@
             ><a class="text-link" href="#install">How to install ↗</a>
           </div>
           <p class="caption">
-            Version 1.18.0 · Free · Apple silicon · macOS 14+
+            Version 1.19.0 · Free · Apple silicon · macOS 14+
           </p>
           <p class="signing">
             This build is not notarized. macOS may ask you to approve the first launch.
@@ -51,7 +51,7 @@
         <div
           class="preview"
           role="img"
-          aria-label="Illustrative dashboard with three agent tasks: a review waiting for input, a running feature implementation and a completed bug fix."
+          aria-label="Illustrative dashboard with three agent tasks: a conversation ready for a follow-up, a running feature implementation and a completed bug fix."
         >
           <div class="window-bar">
             <span class="traffic">● ● ●</span><span>Agenticious</span
@@ -70,12 +70,17 @@
                 <span class="provider">✳ Claude Code</span>
                 <h3>Review the release</h3>
               </div>
-              <span class="status waiting">Needs you</span>
+              <span class="status ready">
+                <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor">
+                  <path d="M4 1h8a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H8l-4 3v-3a3 3 0 0 1-3-3V4a3 3 0 0 1 3-3Z" />
+                </svg>
+                Ready
+              </span>
             </div>
             <div class="task">
               <div class="task-top">
                 <span class="provider codex">◈ Codex</span
-                ><span class="status">Working</span>
+                ><span class="status"><span aria-hidden="true">⚙︎</span> Working</span>
               </div>
               <h3>Build the new search</h3>
               <p>Connecting the interface to the API.</p>
@@ -87,7 +92,7 @@
             <div class="task">
               <div class="task-top">
                 <span class="provider">✳ Claude Code</span
-                ><span class="status done">Done</span>
+                ><span class="status done"><span aria-hidden="true">✓</span> Done</span>
               </div>
               <h3>Fix the checkout bug</h3>
               <p>Tests passed. Ready for a look.</p>
@@ -108,7 +113,7 @@
             Follow each agent’s steps, expand the task with Show more and open linked pull requests.
             Needs you and Permission required move to the top. Ready means an ongoing session
             has replied and can wait for you.
-            <strong>Unreleased</strong> — Drag workspace names in the sidebar or right-click to
+            Drag workspace names in the sidebar or right-click to
             move them up or down. Summon follows the same order.
             <a href="https://github.com/matiasasis/agenticious#status-icons">Status icons</a>
             distinguish a lime Ready bubble from a Done checkmark and an Ended square, even when you hide the labels.
@@ -170,25 +175,19 @@
           <h2>Keep a conversation going.</h2>
           <p>
             Talk through an idea with Chat, refine a change with Iterate or try a local Prototype.
-            Use Show tool calls to show or hide what any agent did. Choose End session when
-            you’re done. For a task marked Done, use Continue to ask a follow-up.
-            <a href="https://github.com/matiasasis/agenticious#activity-and-terminal">Activity</a>
-            shows your follow-up under “You” alongside the agent’s replies. When a long conversation
-            gets summarized, a Context compacted divider marks the spot. Click it to read the summary.
-            Only messages you wrote appear under “You”, not text the agent loads for itself.
-            Replies read as plain text, with a block for each thing the agent does. Images you attached appear as thumbnails under your message
-            and files by name. For software work, a
+            In <a href="https://github.com/matiasasis/agenticious#activity-and-terminal">Activity</a>
+            and Conversation, your messages appear on the right, with attached images and files underneath.
+            Turn on Show tool calls to see what the agent did. Choose
             <a href="https://github.com/matiasasis/agenticious#conversation-style">Code style</a>
-            also shows its commands and the lines it changed.
-            Your messages sit on the right. Tasks and conversations start with only messages, and hide
-            what the agent did until you turn on Show tool calls.
-            In Codex replies, click a filename to show it in Finder
-            or a shared document’s web address to open it in your browser.
-            Look for the globe beside a Codex browser update.
-            Copy reply includes the status text without the markup.
+            to see commands and edits. Click Context compacted to read Claude’s summary.
+            Choose End session when you’re done or Continue to follow up on a completed task.
           </p>
           <p>
-            <strong>Unreleased</strong> — Compare
+            Click a filename in a Codex reply to show it in Finder or a shared document’s address
+            to open it in your browser. A globe marks browser updates. Copy reply keeps the update text.
+          </p>
+          <p>
+            Compare local
             <a href="https://github.com/matiasasis/agenticious#images-in-agent-replies">images in agent replies</a>
             side by side. Click to open Quick Look or right-click to copy, save or show an image in Finder.
           </p>
@@ -207,7 +206,7 @@
             and scrolling up to read keeps your place.
           </p>
           <p>
-            <strong>Unreleased</strong> — Click an agent in the sidebar or on Home and
+            Click an agent in the sidebar or on Home and
             start typing. A colored outline shows when the reply box has keyboard focus.
           </p>
           <a href="https://github.com/matiasasis/agenticious#replies-and-attachments">Send replies and files ↗</a>

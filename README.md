@@ -30,12 +30,16 @@ See [Apple's instructions](https://support.apple.com/en-us/102445). Organization
 4. Open the agent’s card. Follow a task in **Activity** or an ongoing session in **Conversation**.
    When the agent is ready, [send a reply](#replies-and-attachments) or open **Terminal** to answer a startup prompt.
 
-## What's new in 1.18.0
+## What's new in 1.19.0
 
-- **Spot the open agent.** A small triangle on the [selected sidebar card](#navigation-and-menu-bar)
-  points to the open pane. Both the triangle and the pane’s edge match the agent’s status color.
-- **Page through workspaces.** The sidebar now scrolls without a scroll bar. Click the arrows at
-  the faded edges to move up or down, or scroll with your mouse wheel or trackpad.
+- **Tell sessions apart at a glance.** A lime speech bubble means **Ready**, a green checkmark means
+  **Done** and a gray square means **Ended**. Each [status icon](#status-icons) stays visible even when you hide the text.
+- **Compare [images in agent replies](#images-in-agent-replies).** Click a local image for Quick Look
+  or right-click to copy it, save it or show it in Finder.
+- **Arrange your [workspaces](#navigation-and-menu-bar).** Drag them in the sidebar or right-click to move them up or down.
+  Summon follows the same order.
+- **[Type a reply](#replies-and-attachments) as soon as you open an agent.** Click its card on Home or in the sidebar.
+  A colored outline shows where you can type.
 
 See [all releases](https://github.com/matiasasis/agenticious/releases) for downloads, checksums and earlier changes.
 
@@ -56,7 +60,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
   run. Agenticious then offers, checks and tracks usage only for the agents you use.
 - **One card per agent** shows its status. Show the agent as a badge or plain text, or hide its name. Choose a color for each status. Open a card to see the full description, linked pull requests and cleanup commands.
 - **[Sidebar navigation](#navigation-and-menu-bar)** marks the open agent and lets you page through workspaces without a scroll bar.
-  **Unreleased** — Drag workspaces into your preferred order. Summon uses the same order.
+  Drag workspaces into your preferred order. Summon uses the same order.
 - **Session mode** lets you choose between a task the agent finishes and an ongoing conversation you end yourself.
 - **Step cards** show the plan and progress of agents in Task mode.
 - **[Sign-in alerts](#signing-in-again)** show how to get a running Claude Code or Codex agent moving again when it loses access.
@@ -77,7 +81,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 - **[Queued messages](#queued-messages)** let you write while the agent works. Each one goes out when the agent’s turn ends.
 - **[Theme](#theme)** and **[Conversation style](#conversation-style)** set how the app looks and how much of the agent’s work you see.
 - **[Replies and attachments](#replies-and-attachments)** let you send screenshots, attach files and check context usage.
-  **Unreleased** — Click an agent in the sidebar or on Home to start typing in its reply box.
+  Click an agent in the sidebar or on Home to start typing in its reply box.
 - **[Cleanup tasks](#cleanup-tasks)** let you review commands when you finish a task or approve them together in **Cleanup**.
 - **[The footer](#the-footer)** opens History, Cleanup and Work to review from any screen.
 - **[Work to review](#work-to-review)** finds changes in idle Git worktrees. Ask an agent what’s worth keeping after cleanup or run an optional project check.
@@ -109,7 +113,7 @@ In **Activity** or **Conversation**, use the reply box when the agent asks for i
 For a **Done** task, choose **Continue** first. You can also write while the agent
 works: your message [waits in a queue](#queued-messages) until the agent’s turn ends.
 
-**Unreleased** — Click an agent in the sidebar or on Home and start typing. A colored outline
+Click an agent in the sidebar or on Home and start typing. A colored outline
 shows which reply box has keyboard focus. If you have a draft, the cursor goes to its end.
 Click the same sidebar card again to return to the box. Terminal and permission prompts keep their usual controls.
 
@@ -449,16 +453,15 @@ The original task stays complete until you send a message.
 
 The sidebar groups active agents by workspace. Use **Add workspace…** beside **Workspaces** to open
 a folder or create one. Click the arrow next to a workspace to collapse its cards. Right-click the
-name to set **Cleanup commands…**. In 1.18.0, use **Add to favorites** to keep a workspace visible
-when empty or **Remove from favorites** to hide it once its last agent leaves the queue.
+name to set **Cleanup commands…**. Use **Add workspace** to keep a workspace visible
+when empty or **Remove workspace** to hide it once its last agent leaves the queue.
 Removing a workspace leaves its files and agents in place.
 
-**Unreleased** — Drag a workspace name or its handle onto another workspace. The line shows where
+Drag a workspace name or its handle onto another workspace. The line shows where
 the workspace and its cards will land. You can also right-click the name and choose **Move up**
 or **Move down**. Agenticious remembers the order on this Mac and uses it in Summon (⌘N).
-New workspaces appear at the end, just above **No project**. The menu now calls the two actions
-**Add workspace** and **Remove workspace**. Moving a removed workspace while it still has agents
-in the queue won't add it back.
+New workspaces appear at the end, just above **No project**. If a removed workspace
+still has agents in the queue, moving it won’t add it back.
 
 Select a card to see its messages, or right-click for session actions.
 
@@ -609,15 +612,13 @@ Messages and confirmations appear in the app and let you copy their text.
 Under **Agent**, **Badge with logo** shows the name and logo,
 **Plain text** shows the name alone and **Hidden** leaves it off the card. Existing choices are preserved.
 The preview sits beside the list of details in wide windows and below it in narrow ones.
-In 1.18.0, Home and sidebar cards show three dots one at a time after **Working**. With Reduce Motion
-turned on in macOS, all three dots stay visible.
 
 #### Status icons
 
-**Unreleased** — Each status has its own icon, even when you hide **Status text**.
+Each status has its own icon, even when you hide **Status text**.
 Look for a lime speech bubble when a conversation is **Ready**, a green checkmark
-for **Done** and a gray stop square for **Ended**. A rotating gear replaces the animated dots for
-**Working**. Turn on Reduce Motion in macOS to keep it still. Your custom status colors still apply.
+for **Done** and a gray stop square for **Ended**. A rotating gear means **Working**.
+Turn on Reduce Motion in macOS to keep it still. Your custom status colors still apply.
 Choose **Soft gray** for Ready to match the previous default.
 
 In **Appearance → Status colors**, select a status and choose a swatch or **Custom** color.
@@ -627,7 +628,7 @@ The preview shows the result on a card. **Restore defaults** resets all status c
 
 In **Settings → Preferences → Appearance → Theme**, choose **Agenticious** (the default) or **BlackFox**,
 a near-black look with bright text and mint and blue accents. The whole app changes at once, open terminals included. Your
-[status colors](#settings-and-the-menu-bar) stay as you set them, and Stream Deck keys keep the Agenticious colors.
+[status colors](#status-icons) stay as you set them, and Stream Deck keys keep the Agenticious colors.
 Agents that choose their own exact terminal colors keep them.
 
 BlackFox is inspired by [BlackFox for Zed](https://github.com/matejcerny/BlackFoxZed) by Matěj Černý.
@@ -718,7 +719,8 @@ A globe marks a browser update from Codex. Read the text beside it to see what
 happened, including when Codex couldn’t reach a page. Other short status updates use an info icon.
 **Copy reply** keeps the status text without the markup.
 
-- Replies are plain text, with a copy button under the last one of each turn. Your messages sit in a bubble on the right.
+- Replies can include [local images](#images-in-agent-replies). A copy button appears under the last reply of each turn.
+  Your messages sit in a bubble on the right.
 - Images you attached to a reply appear as thumbnails under your text. Click one to open it. Attached files appear by name;
   click one to show it in Finder. An image whose saved copy is gone, such as after archiving, shows as **Image**.
   The agent still receives the paths, which you can see in **Terminal** or the provider's log.
@@ -763,7 +765,7 @@ The view reads up to the latest 4 MiB, shows at most 200 entries, and labels con
 
 #### Images in agent replies
 
-**Unreleased** — In Activity and Conversation, Claude and Codex can show local images in their
+In Activity and Conversation, Claude and Codex can show local images in their
 replies. Click a preview to see the original in Quick Look. Use the arrow keys to compare images
 in a gallery. Right-click a preview for **Copy Image**, **Save Image As…** or **Show in Finder**.
 
@@ -960,7 +962,14 @@ plugin links on the [download page](https://matiasasis.github.io/agenticious/) a
 ## Earlier releases
 
 <details>
-<summary>Highlights from 1.1.0 through 1.17.0</summary>
+<summary>Highlights from 1.1.0 through 1.18.0</summary>
+
+### What's new in 1.18.0
+
+- **Spot the open agent.** A small triangle on the [selected sidebar card](#navigation-and-menu-bar)
+  points to the open pane. Both the triangle and the pane’s edge match the agent’s status color.
+- **Page through workspaces.** The sidebar now scrolls without a scroll bar. Click the arrows at
+  the faded edges to move up or down, or scroll with your mouse wheel or trackpad.
 
 ### What's new in 1.17.0
 

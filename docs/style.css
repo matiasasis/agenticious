@@ -226,19 +226,26 @@ p {
   color: var(--purple);
 }
 .status {
-  font-size: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
   color: var(--purple);
   border: 1px solid #755398;
   border-radius: 20px;
   padding: 2px 9px;
 }
-.done {
+.status svg {
+  width: 11px;
+  height: 11px;
+}
+.ready {
   color: var(--lime);
   border-color: #516535;
 }
-.waiting {
-  color: #f3c27d;
-  border-color: #7d633f;
+.done {
+  color: #63d882;
+  border-color: #356b46;
 }
 .task h3 {
   font-size: 16px;
