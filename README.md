@@ -56,6 +56,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
   run. Agenticious then offers, checks and tracks usage only for the agents you use.
 - **One card per agent** shows its status. Show the agent as a badge or plain text, or hide its name. Choose a color for each status. Open a card to see the full description, linked pull requests and cleanup commands.
 - **[Sidebar navigation](#navigation-and-menu-bar)** marks the open agent and lets you page through workspaces without a scroll bar.
+  **Unreleased** — Drag workspaces into your preferred order. Summon uses the same order.
 - **Session mode** lets you choose between a task the agent finishes and an ongoing conversation you end yourself.
 - **Step cards** show the plan and progress of agents in Task mode.
 - **[Sign-in alerts](#signing-in-again)** show how to get a running Claude Code or Codex agent moving again when it loses access.
@@ -87,7 +88,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
   connection checks run while Agenticious is the active app, at intervals set in **Settings → Preferences → Background refresh**.
 - **Summon from anywhere**: bind a key combination to a project, preset and agent configuration, or put your visible presets behind one Stream Deck key,
   and a floating Summon window opens over whatever you are working on. Click the project name in the title to see
-  a compact list of favorites with the parent folder under each name. Each project remembers its last preset.
+  a compact list of workspaces with the parent folder under each name. Each project remembers its last preset.
 - **Project icons and owners**: projects that have an icon of their own (favicon, app icon, logo) show it beside their
   name, and the sidebar shows who owns each repository.
 - **Workspaces that remember**: create a workspace for a topic, with its own icon, and agents keep notes there that
@@ -171,7 +172,7 @@ To launch a task directly from a fresh app process, supply `--task`. From a loca
 .build/Agenticious.app/Contents/MacOS/Agenticious --task "Explain the test suite" --agent codex --dir "$PWD"
 ```
 
-This starts the agent immediately. Supplying a directory adds it to favorites and runs the agent
+This starts the agent immediately. Supplying a directory adds it to your workspaces and runs the agent
 in that folder without creating a worktree. Omit `--dir` for **No project** or `--agent` for Claude Code.
 Use `--model` and `--effort` to override the provider defaults.
 
@@ -370,7 +371,7 @@ Open **Settings → Shortcuts → New shortcut**. Click **Record shortcut** and 
 for example `⌃⌥R`. Include ⌘, ⌃ or ⌥ unless you use a function key. Esc cancels recording. Standard shortcuts
 such as ⌘V, ⌘S and ⌘Q stay available to other apps.
 
-Choose a favorite project, **No project** or **Last project**. Pick a preset (including Chat) or use the project's
+Choose a saved workspace, **No project** or **Last project**. Pick a preset (including Chat) or use the project's
 last preset. Keep the last agent settings or choose Claude Code or Codex, a model and thinking effort. Worktree
 choices apply to all presets in Git projects. For example, one shortcut can open Review PR in your app with Opus
 at high effort and another can open Review PR in your website with Codex. Each key combination works system-wide
@@ -442,9 +443,17 @@ If the agent has stopped, Agenticious reopens the saved conversation when its ID
 The original task stays complete until you send a message.
 
 The sidebar groups active agents by workspace. Use **Add workspace…** beside **Workspaces** to open
-a folder or create one. Click the arrow next to a workspace to collapse its cards. Right-click its name
-to **Add to favorites**, **Remove from favorites** or set **Cleanup commands…**. Favorites stay visible
-even when empty. Removing a favorite leaves its files and agents in place.
+a folder or create one. Click the arrow next to a workspace to collapse its cards. Right-click the
+name to set **Cleanup commands…**. In 1.18.0, use **Add to favorites** to keep a workspace visible
+when empty or **Remove from favorites** to hide it once its last agent leaves the queue.
+Removing a workspace leaves its files and agents in place.
+
+**Unreleased** — Drag a workspace name or its handle onto another workspace. The line shows where
+the workspace and its cards will land. You can also right-click the name and choose **Move up**
+or **Move down**. Agenticious remembers the order on this Mac and uses it in Summon (⌘N).
+New workspaces appear at the end, just above **No project**. The menu now calls the two actions
+**Add workspace** and **Remove workspace**. Moving a removed workspace while it still has agents
+in the queue won't add it back.
 
 Select a card to see its messages, or right-click for session actions.
 
@@ -667,7 +676,7 @@ folder. Agenticious omits raw output, server URLs and credentials. Run the displ
 commands in that folder for details, then refresh after fixing an issue.
 
 Choose the folder under **Check in** before changing a connection. **Choose folder…** also adds
-the folder to favorites. For Claude Code, open `/mcp` to approve or reconnect servers. In Codex,
+the folder to your workspaces. For Claude Code, open `/mcp` to approve or reconnect servers. In Codex,
 use `/mcp` to inspect live connections and `codex mcp login <server-name>` in your shell for OAuth.
 
 **Disconnect** removes the server’s saved configuration after confirmation. Shared or user-level
@@ -749,7 +758,7 @@ In **Task input**, press **Return** or **⌘Return** to start and
 **⌘N** starts with the selected agent’s project or the last workspace. Click the project name in the title
 to switch workspaces and restore that project’s preset. An explicit preset from a shortcut or `--new-agent`
 takes priority. Model and thinking effort are remembered separately for each provider.
-**Task input** grows to take whatever room is left at the bottom of the window, and gives it back when an image, an attached file or a larger text size needs it. Removed favorites are not restored as the default workspace. The sheet adapts to the available display size (up to 1080 × 920 points). Provider, **Model** and **Thinking effort** share one row, the last two as drop-downs; a model without a choice of effort shows **Not adjustable**. Below them, **Own worktree** (all presets in Git projects) and **Skills** sit side by side, and Skills takes the whole row when there's no worktree to offer.
+**Task input** grows to take whatever room is left at the bottom of the window, and gives it back when an image, an attached file or a larger text size needs it. Removed workspaces are not restored as the default workspace. The sheet adapts to the available display size (up to 1080 × 920 points). Provider, **Model** and **Thinking effort** share one row, the last two as drop-downs; a model without a choice of effort shows **Not adjustable**. Below them, **Own worktree** (all presets in Git projects) and **Skills** sit side by side, and Skills takes the whole row when there's no worktree to offer.
 
 **Project icons and owners.** Agenticious looks in each project folder once per launch, in the background. It reads only the usual icon folders: the top of the repository, `public/`, `static/`, `assets/`, `app/`, `src/app/`, `app/assets/images/` (and its `logos/` and `icons/`), `build/`, `src-tauri/icons/`, `.github/` and a few more (the full list is `ProjectDetails.folders`). For Swift packages it also checks each immediate target’s `Sources/<target>/Resources/` folder for icons such as `BundleIcon.png` and `AppIcon.png`. There it collects touch icons and app icons (`apple-touch-icon*.png`, `icon.png`), favicons (`favicon.ico`, `favicon-32x32.png`) and logos (`logo.png`). The one changed most recently wins, dated by its last git commit (or the file's date outside git), so an old icon left behind after a rebrand loses to the new one. Between equally recent files, an app icon beats a favicon, and a favicon beats a logo. A file that doesn't open as an image is skipped. A project without one shows a folder on a plain tile, so names still line up; **No project** shows a light bulb, with **Ideas & questions** above it and a line setting it apart from the folders. The sidebar also shows the repository's owner as a small label above the project name: the account or organization in the `origin` remote's address (`git@github.com:acme/app.git` → acme). A project without a remote shows none.
 
@@ -870,7 +879,7 @@ or one week. The default is **Only when I press Refresh**. Scheduled checks run 
 is in front and catch up when you return. Open **Work to review** in [the footer](#the-footer)
 when there are findings, or **View results** in Preferences. Refresh after saving or publishing your work.
 
-The check covers the main checkout and registered Git worktrees of favorite projects and projects
+The check covers the main checkout and registered Git worktrees of saved workspaces and projects
 in your queue or History. It skips checkouts used by queued, running or archiving agents.
 It counts staged and unstaged files, untracked items and commits on the checked-out branch
 that don’t appear on any local remote-tracking branch. Git can group an untracked folder as one item.

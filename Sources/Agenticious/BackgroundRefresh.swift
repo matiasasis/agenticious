@@ -22,7 +22,7 @@ enum BackgroundCheck: String, CaseIterable, Identifiable {
         switch self {
         case .providers: "Sign-in and MCP server status for the coding agents you use, shown in the Providers button."
         case .usage: "Codex limits and today's Claude tokens, read from local session logs. Claude limits also update whenever a Claude agent started here replies."
-        case .worktrees: "Check Git worktrees in favorite and past projects for uncommitted changes and local commits. Skips checkouts in use by agents. Only you can start an investigation."
+        case .worktrees: "Check Git worktrees in saved and past workspaces for uncommitted changes and local commits. Skips checkouts in use by agents. Only you can start an investigation."
         case .models: "Lets you know when the coding agents you use add a model, and marks it New in the Summon window. Claude Code and Codex fetch their model lists themselves each time they run; this reads what they found."
         }
     }
