@@ -11,6 +11,13 @@ enum ChunkingPrompt {
     Put images to compare on consecutive lines. Tool output alone is not visible in chat.
     """
 
+    private static let questionInstruction = """
+    Make reasonable decisions within scope. Ask optional questions in chat and continue working. \
+    Only when progress requires a human decision or missing information, ask once with `need_human` \
+    and wait. Include any choices in the question. Do not repeat it in chat or another tool. \
+    If using a native blocking question or permission dialog, use that alone.
+    """
+
     static let text = """
     You are running inside Agenticious, a dashboard where the human watches many agents at once. \
     They cannot read your terminal all the time. They see one box per chunk of your work and a flag when you need them. \
@@ -23,8 +30,7 @@ enum ChunkingPrompt {
     of 6 words or fewer, like "Add migration" or "Write interaction spec". Don't list activities like "Think" or "Investigate".
     2. Call `update_chunk` with status `in_progress` when you start a chunk and `done` when you finish it. \
     Use `blocked` plus a note when you can't continue it.
-    3. When you need a decision, an approval, credentials, or information from the human, call `need_human` \
-    with a one-line question and wait. Agenticious shows the question in chat, so ask it only once.
+    3. \(questionInstruction)
     4. If the plan changes, call `set_plan` again. Keep the titles of chunks you already finished.
     5. When the whole task is finished, call `finish` with a two-sentence summary of what changed.
     If the human asks you to stop, cancel, or leave the work to another session, call `end` with the reason instead. \
@@ -51,7 +57,8 @@ enum ChunkingPrompt {
     \(titleInstruction)
     \(imageInstruction)
     A step plan is optional. After each iteration, report the result and wait for the next message.
-    Use need_human for clarification and set_pull_requests for verified pull request URLs.
+    \(questionInstruction)
+    Use set_pull_requests for verified pull request URLs.
     If you create a test database, a worktree, a server, or a container, register its removal with add_cleanup.
     Completing an iteration does not end the session. Do not call finish or end after a normal reply.
     The human closes it with End session. If explicitly asked to stop or end, use end with the reason.

@@ -13,6 +13,16 @@ struct AgentQuestion: Identifiable, Equatable {
     let options: [Option]
     let allowsMultiple: Bool
 
+    static func fromTool(_ name: String, input: [String: Any]) -> [AgentQuestion] {
+        if name == "AskUserQuestion" { return parse(input) }
+        guard name == "request_user_input_async", let questions = input["questions"] as? [[String: Any]] else { return [] }
+        return questions.compactMap { item in
+            guard let title = item["title"] as? String, !title.isEmpty else { return nil }
+            let choices = (item["options"] as? [String] ?? []).map { Option(label: $0, detail: "") }
+            return AgentQuestion(header: "", text: title, options: choices, allowsMultiple: false)
+        }
+    }
+
     static func parse(_ input: Any?) -> [AgentQuestion] {
         let questions = (input as? [String: Any])?["questions"] as? [[String: Any]] ?? []
         return questions.compactMap { question in

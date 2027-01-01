@@ -7,6 +7,8 @@ struct ActivityEntry: Identifiable, Equatable {
     let kind: Kind
     var title: String
     var body: String
+    var questionSummary: String?
+    var isNativeQuestion = false
     /// Sent with your message, and shown under it rather than in its text.
     var attachments = SentAttachments()
     var output = ""
@@ -22,7 +24,7 @@ struct ActivityEntry: Identifiable, Equatable {
     var requiresSignIn = false
 
     static func question(id: String, text: String) -> ActivityEntry {
-        ActivityEntry(id: "question-" + id, kind: .question, title: "Needs you", body: text)
+        ActivityEntry(id: "question-" + id, kind: .question, title: "Question", body: text)
     }
 
     var isCommand: Bool { kind == .tool && ["Bash", "exec_command", "shell", "shell_command", "exec"].contains(title) }
@@ -335,7 +337,12 @@ enum ActivityTranscript {
                         appendTool(id: id, name: block["name"] as? String ?? "Tool",
                                    input: block["input"] as? [String: Any] ?? [:], directory: object["cwd"] as? String)
                     case "tool_result":
-                        complete(block["tool_use_id"] as? String ?? "", output: text(block["content"]), failed: block["is_error"] as? Bool ?? false)
+                        let id = block["tool_use_id"] as? String ?? ""
+                        complete(id, output: text(block["content"]), failed: block["is_error"] as? Bool ?? false)
+                        if openingPrompt != nil, let index = positions[id], entries[index].title == "AskUserQuestion",
+                           let answer = claudeAnswer(object["toolUseResult"], id: id) {
+                            append(answer)
+                        }
                     default: break
                     }
                 }
@@ -375,17 +382,50 @@ enum ActivityTranscript {
                     let output = text(item["output"])
                     let parsed = json(output)
                     let code = (parsed?["exit_code"] as? Int) ?? ((parsed?["metadata"] as? [String: Any])?["exit_code"] as? Int)
-                    let failed = (code ?? exitCode(in: output)).map { $0 != 0 } ?? (output.hasPrefix("Script failed\n") ? true : nil)
+                    let rejected = parsed?["accepted"] as? Bool == false || output.hasPrefix("Script failed\n")
+                    let failed = rejected ? true : (code ?? exitCode(in: output)).map { $0 != 0 }
                     complete(item["call_id"] as? String ?? "", output: parsed?["output"] as? String ?? withoutCodexHeader(output), failed: failed)
                 default: break
                 }
             }
         }
-        guard !toolQuestions.isEmpty else { return entries }
-        return entries.flatMap { entry -> [ActivityEntry] in
-            guard entry.state != .failed, let text = toolQuestions[entry.id] else { return [entry] }
-            return [entry, .question(id: entry.id, text: text)]
+        guard openingPrompt != nil else { return entries }
+        return conversationEntries(entries, toolQuestions: toolQuestions)
+    }
+
+    private static func conversationEntries(_ entries: [ActivityEntry], toolQuestions: [String: String]) -> [ActivityEntry] {
+        var result: [ActivityEntry] = []
+        for entry in entries {
+            if entry.kind == .message, let last = result.last, last.kind == .question,
+               entry.body == last.body || entry.body == last.questionSummary { continue }
+            guard entry.kind == .tool, entry.state != .failed else {
+                result.append(entry)
+                continue
+            }
+            if let reason = toolQuestions[entry.id] {
+                result.append(entry)
+                result.append(.question(id: entry.id, text: reason))
+            } else if entry.isNativeQuestion {
+                // Older agents flagged the blocker just before sending the full question and its choices.
+                var question = ActivityEntry.question(id: entry.id, text: entry.body)
+                if let last = result.last, last.kind == .question, !last.isNativeQuestion {
+                    question.questionSummary = result.removeLast().body
+                }
+                question.isNativeQuestion = true
+                result.append(entry)
+                result.append(question)
+            } else {
+                result.append(entry)
+            }
         }
+        return result
+    }
+
+    private static func claudeAnswer(_ result: Any?, id: String) -> ActivityEntry? {
+        guard let result = result as? [String: Any], let answers = result["answers"] as? [String: String] else { return nil }
+        let text = AgentQuestion.parse(result).compactMap { answers[$0.text] }.joined(separator: "\n")
+        guard !text.isEmpty else { return nil }
+        return ActivityEntry(id: "answer-" + id, kind: .userMessage, title: "You", body: bounded(text))
     }
 
     private static func codexQuestion(_ event: [String: Any]) -> ActivityEntry? {
@@ -469,14 +509,15 @@ enum ActivityTranscript {
     }
 
     private static func tool(id: String, name: String, input: [String: Any], directory: String?) -> ActivityEntry {
-        let questions = name == "AskUserQuestion" ? AgentQuestion.parse(input) : []
+        let questions = AgentQuestion.fromTool(name, input: input)
         let change = diff(name: name, input: input)
         let body = !questions.isEmpty ? questions.map { question in
-            ([question.text] + question.options.map { "  • " + $0.label }).joined(separator: "\n")
+            ([question.text] + question.options.map { "- " + $0.label }).joined(separator: "\n")
         }.joined(separator: "\n\n") : change ?? command(name: name, input: input) ?? text(input)
         let directory = input["workdir"] as? String ?? directory
         let file = input["file_path"] as? String ?? input["path"] as? String
         var entry = ActivityEntry(id: id, kind: .tool, title: name, body: bounded(body), directory: directory, file: file, state: .running)
+        entry.isNativeQuestion = !questions.isEmpty
         entry.isDiff = change != nil
         entry.detail = questions.first?.text ?? detail(name: name, input: input, file: file, directory: directory)
         return entry

@@ -77,7 +77,7 @@ let tools: [[String: Any]] = [
     ],
     [
         "name": "need_human",
-        "description": "Show a one-line question in chat and flag that you need the human. Wait for their answer without repeating the question.",
+        "description": "Only when you cannot proceed, ask once here and wait. Include choices in the question. Do not repeat it in chat or a second tool.",
         "inputSchema": [
             "type": "object",
             "properties": ["reason": ["type": "string"]],

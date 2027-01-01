@@ -748,9 +748,11 @@ Click it to read Claude’s summary. Codex doesn’t save a readable copy, so it
 In 1.19.0, **Needs you** questions appear above the reply box. When Agenticious recognizes
 the question in the agent’s log, it also shows it above your answer.
 
-**Unreleased** — When an agent asks for input, look for the raised hand in **Activity** or
-**Conversation**. Reply in the usual box. The question stays where the agent asked it, even
-with **Show tool calls** off. The sidebar and header still show what the agent needs while it waits.
+**Unreleased** — Questions read like other messages in **Activity** and **Conversation**.
+When the agent needs an answer to proceed, the sidebar and header show **Needs you**.
+Optional questions can appear while work continues. Reply in the usual box for Codex,
+including when it lists choices. For Claude’s choice card, use **Send answer**.
+Recorded questions and choices stay in the conversation with **Show tool calls** off.
 
 Use the [reply box](#replies-and-attachments) for messages and files. Choose **Terminal** or
 **Respond in terminal** for startup prompts, Codex approvals and raw output. Switching tabs keeps

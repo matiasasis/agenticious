@@ -40,6 +40,34 @@ final class ActivityTranscriptTests: XCTestCase {
         XCTAssertEqual(answered.map(\.kind), [.tool, .question, .userMessage, .question])
     }
 
+    func testCodexChoicesReplaceTheBlockerAndKeepTheLiveQuestionFromRepeating() {
+        let questions = [["title": "Choose a project", "options": ["Store", "Blog"]], ["title": "Which branch?"]]
+        let native = line(["type": "response_item", "payload": ["type": "function_call", "name": "request_user_input_async",
+                           "call_id": "choices", "arguments": line(["questions": questions])]])
+        let entries = ActivityTranscript.parse(lines: [codexQuestion("a"), native], agent: .codex, chatPrompt: "")
+        let chat = ActivityView.conversation(entries, showTools: false, question: "Which project?")
+        XCTAssertEqual(chat.map(\.body), ["Choose a project\n- Store\n- Blog\n\nWhich branch?"])
+        let rejected = line(["type": "response_item", "payload": ["type": "function_call_output", "call_id": "choices",
+                             "output": line(["accepted": false])]])
+        let fallback = ActivityTranscript.parse(lines: [codexQuestion("a"), native, rejected], agent: .codex, chatPrompt: "")
+        XCTAssertEqual(fallback.filter { $0.kind == .question }.map(\.body), ["Which project?"])
+    }
+
+    func testClaudeCardOwnsTheQuestionUntilAnswered() {
+        let questions = [["question": "Choose a project", "options": [["label": "Store"], ["label": "Blog"]]]] as [[String: Any]]
+        let call = line(["message": ["role": "assistant", "content": [
+            ["type": "tool_use", "id": "a", "name": "need_human", "input": ["reason": "Which project?"]],
+            ["type": "tool_use", "id": "b", "name": "AskUserQuestion", "input": ["questions": questions]]]]])
+        let answer = line(["type": "user", "message": ["role": "user", "content": [["type": "tool_result", "tool_use_id": "b"]]],
+                           "toolUseResult": ["questions": questions, "answers": ["Choose a project": "Blog"]]])
+        let waiting = ActivityTranscript.parse(lines: [call], agent: .claude, chatPrompt: "")
+        XCTAssertTrue(ActivityView.conversation(waiting, showTools: false, question: nil, heldID: "b").isEmpty)
+        let entries = ActivityTranscript.parse(lines: [call, answer], agent: .claude, chatPrompt: "")
+        let chat = ActivityView.conversation(entries, showTools: false, question: nil)
+        XCTAssertEqual(chat.map(\.kind), [.question, .userMessage])
+        XCTAssertEqual(chat.map(\.body), ["Choose a project\n- Store\n- Blog", "Blog"])
+    }
+
     func testCodexMCPResultTakesPrecedenceOverTheWrapper() {
         let call = line(["type": "response_item", "payload": ["type": "custom_tool_call", "name": "exec",
                         "call_id": "outer", "input": #"await tools.mcp__agenticious__need_human({reason:"Which project?"})"#]])
