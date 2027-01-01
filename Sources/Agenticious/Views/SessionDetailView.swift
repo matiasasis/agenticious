@@ -115,7 +115,7 @@ struct SessionDetailView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
-            TaskHeading(type: session.displayedTaskType, title: session.displayTitle, details: session.taskDetails, size: .large) {
+            TaskHeading(type: session.displayedTaskType, title: session.headingTitle, details: session.headingDetails, size: .large) {
                 store.renamingSession = session
             }
 
