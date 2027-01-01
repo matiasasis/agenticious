@@ -413,7 +413,7 @@ struct SessionRow: View {
         .overlay(alignment: .trailing) { selectionPointer(color: color) }
         .contentShape(RoundedRectangle(cornerRadius: 12))
         .onHover { isHovered = $0 }
-        .help(session.displayTitle)
+        .help(session.headingTitle)
     }
 
     private func selectionPointer(color: Color) -> some View {
@@ -568,7 +568,7 @@ struct SessionCard: View {
             .backgroundTask(session.backgroundTask, isCompact: preferences.isCompact)
             .contentShape(shape)
             .onHover { isHovered = $0 }
-            .help(session.displayTitle)
+            .help(session.headingTitle)
     }
 }
 
@@ -647,7 +647,7 @@ private struct TaskCardContent: View {
         HStack(spacing: 7) {
             if !showsHeader { StatusIcon(status: status) }
             TaskHeading(type: fields[.preset] ? session.displayedTaskType : nil,
-                        title: session.displayTitle,
+                        title: session.headingTitle,
                         details: session.cardDetails, size: small ? .compact : .regular)
         }
     }

@@ -498,10 +498,15 @@ your current selection. Paused and ended sessions stay stopped, and History stay
 
 #### Run titles
 
-A new run starts with a short preview of the preset’s task title. The agent suggests
+In 1.19.0, a new run starts with a short preview of the preset’s task title. The agent suggests
 a 4–10 word title from your opening request using `set_title`. The preset name appears in small
 type above the title. The first suggestion stays in place as you follow up. Older runs and runs
 without a suggestion keep the preview.
+
+**Unreleased** — New cards and the run header show up to the first six words of your
+request, with an ellipsis if the preview is cut short. Once you or the agent name the run,
+your original input appears below the title. If the first turn ends without a title,
+the run uses the preset’s usual preview.
 
 Double-click the title in the run details or click the pencil. You can also right-click a card in
 the sidebar, Queue or History and choose **Rename**. Edit the title and choose **Save**.
