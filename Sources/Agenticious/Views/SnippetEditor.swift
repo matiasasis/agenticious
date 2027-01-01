@@ -13,30 +13,18 @@ struct SnippetEditor: View {
     var maxHeight: CGFloat = 320
     var focusOnAppear = false
     var focusRequested: Binding<Bool> = .constant(false)
-    var highlightsFocus = false
+    var onFocusChange: ((Bool) -> Void)?
     /// Text sent here replaces what's typed as one edit, so ⌘Z brings the typing back, and the box takes focus.
     var replacements: AnyPublisher<String, Never>?
     var onPasteImages: (([PastedImage]) -> Void)?
     var onSubmit: (() -> Void)?
     @Environment(\.textScale) private var textScale
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isFocused = false
 
     var body: some View {
         let font = font.scaled(textScale)
         SnippetTextArea(text: $text, font: font, minHeight: minHeight, maxHeight: maxHeight, focusOnAppear: focusOnAppear,
-                        focusRequested: focusRequested, onFocusChange: highlightsFocus ? { isFocused = $0 } : nil,
+                        focusRequested: focusRequested, onFocusChange: onFocusChange,
                         replacements: replacements, onPasteImages: onPasteImages, onSubmit: onSubmit)
-            .background {
-                if highlightsFocus {
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(AgenticiousStyle.violet.opacity(0.07))
-                        .strokeBorder(AgenticiousStyle.violet.opacity(0.8), lineWidth: 1.5)
-                        .padding(.vertical, 3)
-                        .opacity(isFocused ? 1 : 0)
-                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: isFocused)
-                }
-            }
             .overlay(alignment: .topLeading) {
                 if text.isEmpty {
                     Text(placeholder).font(Font(font)).foregroundStyle(.secondary)

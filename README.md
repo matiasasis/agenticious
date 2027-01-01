@@ -117,6 +117,9 @@ Click an agent in the sidebar or on Home and start typing. A colored outline
 shows which reply box has keyboard focus. If you have a draft, the cursor goes to its end.
 Click the same sidebar card again to return to the box. Terminal and permission prompts keep their usual controls.
 
+**Unreleased** — The focus outline is thinner and softer. It surrounds your message,
+attachments and the controls below them.
+
 | To | In the reply box |
 | --- | --- |
 | Send a screenshot or copied image | Paste with **⌘V**. You can send an image alone or add a question. |
