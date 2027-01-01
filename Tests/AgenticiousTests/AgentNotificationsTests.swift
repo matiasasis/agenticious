@@ -21,7 +21,7 @@ final class AgentNotificationsTests: XCTestCase {
         XCTAssertNil(AgentAlert.transition(from: .starting, to: .working))
         XCTAssertNil(AgentAlert.transition(from: .working, to: .exited(0)))
         XCTAssertNil(AgentAlert.transition(from: .working, to: .paused))
-        XCTAssertNil(AgentAlert.transition(from: .yourTurn, to: .needsYou("Reply")))
+        XCTAssertEqual(AgentAlert.transition(from: .yourTurn, to: .needsYou("Reply")), .needsYou)
         XCTAssertNil(AgentAlert.transition(from: .needsYou("Approve"), to: .yourTurn))
         // One alert per wait: a plan review followed by Claude's own notice, a second request, or the answer.
         XCTAssertNil(AgentAlert.transition(from: .needsYou("Review the agent's plan"), to: .permissionRequired("Claude needs your permission")))

@@ -95,7 +95,7 @@ let tools: [[String: Any]] = [
     ],
     [
         "name": "finish",
-        "description": "In Task mode, mark the whole task complete with a two-sentence summary. Do not call this after an ongoing iteration.",
+        "description": "In Task mode, mark every planned step done with update_chunk first, then mark the whole task complete with a two-sentence summary. Do not call this after an ongoing iteration.",
         "inputSchema": [
             "type": "object",
             "properties": ["summary": ["type": "string"]],

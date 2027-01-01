@@ -83,7 +83,7 @@ struct StatusColorSettings: View {
 
     static let examples: [StatusKind: AgentSession] = {
         let statuses: [SessionStatus] = [
-            .working, .yourTurn, .waiting, .needsYou("Which workspace should I use?"), .permissionRequired("Run the tests"),
+            .working, .waiting, .needsYou("Which workspace should I use?"), .permissionRequired("Run the tests"),
             .done(nil), .ended("Stopped"), .starting, .paused, .interrupted,
             .notStarted(LaunchFailure(output: [], resuming: false)), .exited(1), .exited(0)
         ]

@@ -694,7 +694,7 @@ final class SessionStore: ObservableObject {
                         stamp = current
                         isBaseline = false
                         let changed = isNew && (current.modified ?? .distantPast) > session.lastReplyAt
-                        if let status = turn.signInTransition(from: session.status, since: max(started, session.lastReplyAt), changed: changed) {
+                        if let status = turn.statusTransition(from: session.status, since: max(started, session.lastReplyAt), changed: changed) {
                             applyTranscriptStatus(status, to: session)
                         } else if changed, turn == .ended, [.starting, .working].contains(session.status) {
                             let oldStatus = session.status
@@ -737,7 +737,7 @@ final class SessionStore: ObservableObject {
             if !result.isUnchanged {
                 session.startupProgress.update(from: result)
                 let changed = isNewActivity && (result.stamp?.modified ?? .distantPast) > session.lastReplyAt
-                let signIn = result.codexTurn.signInTransition(from: session.status, since: max(started, session.lastReplyAt), changed: changed)
+                let signIn = result.codexTurn.statusTransition(from: session.status, since: max(started, session.lastReplyAt), changed: changed)
                 if let status = signIn ?? Self.status(after: result.entries, turnEnded: changed && result.codexTurn == .ended,
                                                       from: session.status, agent: session.agent) {
                     applyTranscriptStatus(status, to: session)
@@ -753,10 +753,10 @@ final class SessionStore: ObservableObject {
 
     private func applyTranscriptStatus(_ status: SessionStatus, to session: AgentSession) {
         let oldStatus = session.presentedStatus
-        session.status = status
+        if status == .yourTurn { session.settleReply() } else { session.status = status }
         notifyTransition(from: oldStatus, for: session)
         updateBadge()
-        if status == .yourTurn { sendQueuedSoon(to: session) }
+        if session.canTakeQueuedMessage { sendQueuedSoon(to: session) }
     }
 
     /// What an agent without a plan is doing, from its activity log: working once anything shows, but waiting for you
@@ -766,7 +766,7 @@ final class SessionStore: ObservableObject {
                                    agent: AgentKind) -> SessionStatus? {
         guard [.starting, .working].contains(status) else { return nil }
         if let last = entries.last, last.kind == .error, !last.requiresSignIn {
-            return .needsYou("\(agent.displayName) stopped: " + String(last.body.prefix(160)))
+            return .turnFailed("\(agent.displayName) stopped: " + String(last.body.prefix(160)))
         }
         if turnEnded { return .yourTurn }
         return status == .starting && !entries.isEmpty ? .working : nil
@@ -936,15 +936,23 @@ final class SessionStore: ObservableObject {
         session.lastActivity = Date()
         let oldStatus = session.presentedStatus
 
+        if event.name == "CodexStop" {
+            guard session.agent == .codex, session.isRunning,
+                  let thread = payload["session_id"] as? String, !thread.isEmpty,
+                  session.conversationID == nil || session.conversationID == thread else { return Data("{}".utf8) }
+            session.conversationID = thread
+            let reply = EventInterpreter.stopHookReply(payload, for: session) ?? [:]
+            return try? JSONSerialization.data(withJSONObject: reply)
+        }
+        // A turn boundary releases held cards. Decide before that, while we can still see them.
+        if event.name == "Stop", session.agent == .claude, session.isRunning,
+           let reply = EventInterpreter.stopHookReply(payload, for: session) {
+            return try? JSONSerialization.data(withJSONObject: reply)
+        }
+
         if Self.movesPastQuestion(event.name, payload) { session.releaseQuestion() }
         PermissionInterpreter.observe(event.name, payload, in: session)
         if PermissionRequest.agentID(in: payload) == nil { checkTerminalMenus(of: session) }
-
-        if event.name == "Stop", let reply = EventInterpreter.stopHookReply(payload, for: session) {
-            session.status = .working
-            updateBadge()
-            return try? JSONSerialization.data(withJSONObject: reply)
-        }
 
         EventInterpreter.apply(event.name, payload, to: session)
         notifyTransition(from: oldStatus, for: session, noticed: event.name == "Notification")
@@ -973,7 +981,8 @@ final class SessionStore: ObservableObject {
         switch action {
         case .open: notifications.requestedSession = id
         case .reply: _ = try? reply(text ?? "", to: session)
-        case .resume: resume(session)
+        case .resume:
+            if session.isRunning { notifications.requestedSession = id } else { resume(session) }
         case .archive:
             if !session.unapprovedCleanup.isEmpty { notifications.requestedSession = id }
             archive(session)
@@ -1008,7 +1017,7 @@ final class SessionStore: ObservableObject {
         guard let question = session.pendingQuestion else { return }
         session.pendingQuestion = nil
         question.respond(PendingQuestion.hookReply(input: question.input, answers: answers))
-        session.status = .working
+        session.beginHumanTurn()
         updateBadge()
     }
 
@@ -1017,7 +1026,7 @@ final class SessionStore: ObservableObject {
         guard payload["agent_id"] == nil else { return false }
         switch event {
         case "PreToolUse": return payload["tool_name"] as? String != "AskUserQuestion"
-        case "PostToolUse", "Stop", "StopFailure", "UserPromptSubmit": return true
+        case "PostToolUse", "Stop", "StopFailure", "Interrupt", "UserPromptSubmit": return true
         default: return false
         }
     }
@@ -1130,7 +1139,7 @@ final class SessionStore: ObservableObject {
         } else {
             terminal.send(txt: message)
         }
-        session.status = .working
+        session.beginHumanTurn()
         session.lastReplyAt = Date()
         updateBadge()
         if duringTurn { return pressReturn(in: terminal, of: session) }

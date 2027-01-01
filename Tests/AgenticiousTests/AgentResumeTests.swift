@@ -110,7 +110,8 @@ final class AgentResumeTests: XCTestCase {
                        "the reply reaches Claude as the hook's output; an unreachable app is an empty one")
 
         let authentication = try XCTUnwrap(hooks["StopFailure"]?.first)
-        XCTAssertEqual(authentication["matcher"] as? String, "authentication_failed")
+        XCTAssertNil(authentication["matcher"])
+        XCTAssertNotNil(hooks["Interrupt"])
         let hook = try XCTUnwrap((authentication["hooks"] as? [[String: Any]])?.first?["command"] as? String)
         XCTAssertTrue(hook.hasSuffix("/StopFailure' >/dev/null 2>&1 || true"))
 
@@ -149,12 +150,18 @@ final class AgentResumeTests: XCTestCase {
                 XCTAssertFalse(spec.environment.contains { $0.hasPrefix("AD_RESUME_PROMPT=") })
                 XCTAssertFalse(spec.arguments.last!.contains(#""$AD_RESUME_PROMPT""#))
                 session.prepareToResume()
-                XCTAssertEqual(session.status, .yourTurn)
+                XCTAssertEqual(session.status, session.isOngoing ? .yourTurn : .done("Complete"))
             }
         }
         let unknown = AgentSession(task: "Interrupted", agent: .codex, project: .none, directory: folder)
         let spec = try AgentLauncher(socket: "/tmp/agenticious-test.sock").spec(for: unknown, resuming: true)
         XCTAssertNil(unknown.resumePrompt)
+        unknown.prepareToResume()
+        XCTAssertEqual(unknown.status, AgentSession.chooseConversation)
+        XCTAssertFalse(unknown.statusOpensReplyBox)
+        EventInterpreter.apply("codex-notify", ["thread-id": "selected"], to: unknown)
+        XCTAssertEqual(unknown.status, .needsYou(unknown.mission.stoppedReason))
+        XCTAssertTrue(unknown.statusOpensReplyBox)
         XCTAssertFalse(spec.arguments.last!.contains(#""$AD_CONVERSATION""#))
         XCTAssertFalse(spec.arguments.last!.contains(#""$AD_RESUME_PROMPT""#))
     }
@@ -190,7 +197,7 @@ final class AgentResumeTests: XCTestCase {
         EventInterpreter.apply("UserPromptSubmit", [:], to: session)
         XCTAssertEqual(session.status, .working)
         EventInterpreter.apply("Stop", [:], to: session)
-        XCTAssertEqual(session.status, .yourTurn)
+        XCTAssertEqual(session.status, .needsYou(session.mission.stoppedReason))
     }
 
     @MainActor

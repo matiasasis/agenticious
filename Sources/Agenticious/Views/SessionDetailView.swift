@@ -234,9 +234,9 @@ struct SessionDetailView: View {
             Banner(kind: kind, text: "\(session.agent.displayName) has background work or a scheduled wakeup. No input needed.",
                    systemImage: "clock")
         case .yourTurn:
-            let message = session.isOngoing ? "Continue whenever you like."
-                : "\(session.agent.displayName) replied and is waiting for your next message."
-            Banner(kind: kind, text: message, systemImage: "text.bubble")
+            Banner(kind: kind, text: "Continue whenever you like.", systemImage: "text.bubble")
+        case let .turnFailed(message):
+            Banner(kind: kind, text: message, systemImage: "exclamationmark.triangle.fill")
         case let .done(summary):
             Banner(kind: kind, text: summary ?? "The agent marked the task complete.", systemImage: "checkmark.seal.fill")
         case let .ended(reason):
@@ -250,7 +250,7 @@ struct SessionDetailView: View {
             Banner(kind: kind, text: "You paused this agent. Resume to continue where it left off, or End agent to clean up.",
                    systemImage: "pause.circle")
         case .interrupted:
-            Banner(kind: kind, text: session.isMarkedFinished
+            Banner(kind: kind, text: session.isRunning ? "The turn was interrupted. Send a message to continue." : session.isMarkedFinished
                    ? "This agent was interrupted. Resume to continue where it left off."
                    : "Agenticious closed while this agent was running. Resume to continue, or Archive to put it away.",
                    systemImage: "pause.circle")

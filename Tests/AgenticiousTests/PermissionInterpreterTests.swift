@@ -21,7 +21,8 @@ final class PermissionInterpreterTests: XCTestCase {
     private let notice: [String: Any] = ["notification_type": "permission_prompt", "message": "Claude needs your permission"]
 
     private func session(_ agent: AgentKind = .claude) -> AgentSession {
-        let session = AgentSession(task: "Tidy the build", agent: agent, project: .none, directory: URL(fileURLWithPath: "/code/app"))
+        let session = AgentSession(task: "Tidy the build", agent: agent, project: .none, directory: URL(fileURLWithPath: "/code/app"),
+                                   taskType: TaskType(template: TaskTemplate(name: "Pair", sessionMode: .ongoing)))
         session.isRunning = true
         session.status = .working
         return session

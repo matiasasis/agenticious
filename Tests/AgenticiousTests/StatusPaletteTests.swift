@@ -5,7 +5,7 @@ import XCTest
 final class StatusPaletteTests: XCTestCase {
     func testOnlyAnIdleOngoingSessionShowsReady() {
         XCTAssertEqual(SessionStatus.yourTurn.kind(ongoing: true).label, "Ready")
-        XCTAssertEqual(SessionStatus.yourTurn.kind(ongoing: false).label, "Your turn")
+        XCTAssertEqual(SessionStatus.yourTurn.kind(ongoing: false).label, "Interrupted")
         XCTAssertEqual(SessionStatus.needsYou("Pick one").kind(ongoing: true), .needsYou)
         XCTAssertEqual(SessionStatus.permissionRequired("Test").kind(ongoing: true), .permissionRequired)
         XCTAssertEqual(SessionStatus.waiting.kind(ongoing: true), .waiting)
@@ -38,7 +38,7 @@ final class StatusPaletteTests: XCTestCase {
         palette[.permissionRequired] = 0x102030
         let restored = try XCTUnwrap(StatusPalette(rawValue: palette.rawValue))
         XCTAssertEqual(restored[.ready], 0x2480CE)
-        XCTAssertEqual(restored[.yourTurn], StatusKind.yourTurn.defaultRGB)
+        XCTAssertEqual(restored[.interrupted], StatusKind.interrupted.defaultRGB)
         XCTAssertEqual(restored[.needsYou], StatusKind.needsYou.defaultRGB)
         XCTAssertEqual(restored.foreground(.permissionRequired), .primary)
         XCTAssertEqual(restored.color(.permissionRequired).statusRGB, 0x102030)

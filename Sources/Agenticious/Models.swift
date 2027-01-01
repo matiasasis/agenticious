@@ -35,7 +35,7 @@ struct Project: Codable, Identifiable, Hashable {
 }
 
 enum StatusKind: String, CaseIterable {
-    case working, ready, needsYou, permissionRequired, waiting, yourTurn
+    case working, ready, needsYou, permissionRequired, waiting
     case done, ended, starting, paused, interrupted, notStarted, failed, exited
 
     var label: String {
@@ -46,7 +46,6 @@ enum StatusKind: String, CaseIterable {
         case .needsYou: "Needs you"
         case .permissionRequired: "Permission required"
         case .ready: "Ready"
-        case .yourTurn: "Your turn"
         case .done: "Done"
         case .ended: "Ended"
         case .failed: "Failed"
@@ -72,12 +71,13 @@ enum SessionStatus: Equatable {
     case yourTurn
     case done(String?)
     case ended(String)
+    case turnFailed(String)
     case exited(Int32?)
     /// The process ended before anything showed the CLI running, so there is no conversation to resume.
     case notStarted(LaunchFailure)
     /// The human paused the agent. Its conversation and worktree stay, so Resume continues it.
     case paused
-    /// Agenticious quit while the agent was still going. Resuming reopens its conversation.
+    /// A turn was cancelled or the app closed while it was running.
     case interrupted
 
     var label: String { kind(ongoing: false).label }
@@ -89,7 +89,8 @@ enum SessionStatus: Equatable {
         case .waiting: .waiting
         case .needsYou, .signInRequired: .needsYou
         case .permissionRequired: .permissionRequired
-        case .yourTurn: ongoing ? .ready : .yourTurn
+        case .yourTurn: ongoing ? .ready : .interrupted
+        case .turnFailed: .failed
         case .done: .done
         case .ended: .ended
         case let .exited(code): code == 0 ? .exited : .failed
@@ -97,6 +98,10 @@ enum SessionStatus: Equatable {
         case .paused: .paused
         case .interrupted: .interrupted
         }
+    }
+
+    var acceptsTurnEnd: Bool {
+        self == .working || self == .starting || requiresSignIn
     }
 
     var requiresSignIn: Bool {
@@ -134,7 +139,7 @@ enum SessionStatus: Equatable {
     var sortRank: Int {
         switch self {
         case .needsYou, .signInRequired, .permissionRequired: 0
-        case .yourTurn, .notStarted: 1
+        case .yourTurn, .notStarted, .turnFailed: 1
         case .working, .starting, .waiting: 2
         case .paused, .interrupted: 3
         case .done: 4
@@ -192,8 +197,9 @@ final class AgentSession: ObservableObject, Identifiable {
     @Published var status: SessionStatus = .starting {
         didSet {
             if status != oldValue { inlineQuestion = nil }
-            if status.isFinished || status == .yourTurn || status == .paused || status == .interrupted {
-                isOpeningTurn = false
+            switch status {
+            case .yourTurn, .paused, .interrupted, .turnFailed: isOpeningTurn = false
+            default: if status.isFinished { isOpeningTurn = false }
             }
             if let startupPrompt, status != .needsYou(startupPrompt.reason) { self.startupPrompt = nil }
             if case .ended = status { releasePermissions() }
@@ -212,7 +218,10 @@ final class AgentSession: ObservableObject, Identifiable {
     /// Commands the agent registered to undo what it made outside its worktree. Ones that ran cleanly are dropped.
     @Published var cleanupTasks: [CleanupTask] = []
 
+    var mission = MissionProgress()
     var planSource: PlanSource = .none
+    static let chooseConversation = SessionStatus.needsYou("Choose the conversation to resume in the terminal.")
+
     /// A permission menu is waiting in the terminal, and only there. A subagent can be the one waiting on it.
     var isAwaitingPermission = false
     /// What `status` became when a request of the main agent's went to the terminal. While `status` is still that,
@@ -495,6 +504,11 @@ final class AgentSession: ObservableObject, Identifiable {
 
     private(set) var inlineQuestion: String?
 
+    func settleReply() {
+        isOpeningTurn = false
+        status = statusAfterReply
+    }
+
     func askHuman(_ reason: String) {
         isAwaitingPermission = false
         status = .needsYou(reason)
@@ -503,9 +517,9 @@ final class AgentSession: ObservableObject, Identifiable {
 
     /// The agent's turn is over and it asked nothing: a queued message would otherwise pass for the answer.
     var canTakeQueuedMessage: Bool {
-        guard hasReplyTarget, !isAwaitingPermission else { return false }
+        guard hasReplyTarget, !isAwaitingPermission, !mission.denied else { return false }
         if case .done = status { return true }
-        return status == .yourTurn || status == .waiting
+        return isOngoing && status == .yourTurn
     }
 
     /// The agent is in the middle of a turn, where both CLIs take a message and read it at their next step.
@@ -534,6 +548,8 @@ final class AgentSession: ObservableObject, Identifiable {
     var statusOpensReplyBox: Bool {
         if case .done = status { return isComposingFollowUp && !isAwaitingPermission && !isArchiving }
         if status.requiresSignIn { return false }
+        if case .turnFailed = status { return !isAwaitingPermission }
+        if status == .interrupted { return !isAwaitingPermission }
         if case .permissionRequired = status { return false }
         return status == .yourTurn || (status.needsAttention && !isAwaitingPermission)
     }
@@ -587,9 +603,17 @@ final class AgentSession: ObservableObject, Identifiable {
     }
 
     func prepareToResume() {
-        status = resumePrompt == nil ? .yourTurn : .starting
+        mission = MissionProgress()
         isMarkedFinished = false
         isAwaitingPermission = false
+        if agent == .codex && conversationID == nil {
+            status = Self.chooseConversation
+            isAwaitingPermission = true
+        } else if isOngoing {
+            status = .yourTurn
+        } else if !canMarkFinished {
+            status = .starting
+        }
         releaseHeldRequests()
         terminalMenus = []
         startupProgress = StartupProgress()

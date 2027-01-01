@@ -287,11 +287,11 @@ final class ActivityTranscriptTests: XCTestCase {
     }
 
     /// A refused model is the agent's only activity: it waits for you, rather than looking busy.
-    func testAnAgentThatStoppedOnAnErrorNeedsYou() {
+    func testAnAgentThatStoppedOnAnErrorShowsFailed() {
         let error = ActivityEntry(id: "error-t1", kind: .error, title: "Codex stopped", body: "The model is not supported.")
         let reply = ActivityEntry(id: "m1", kind: .message, title: "Codex", body: "Looking.")
-        XCTAssertEqual(SessionStore.status(after: [error], from: .starting, agent: .codex), .needsYou("Codex stopped: The model is not supported."))
-        XCTAssertEqual(SessionStore.status(after: [reply, error], from: .working, agent: .codex), .needsYou("Codex stopped: The model is not supported."))
+        XCTAssertEqual(SessionStore.status(after: [error], from: .starting, agent: .codex), .turnFailed("Codex stopped: The model is not supported."))
+        XCTAssertEqual(SessionStore.status(after: [reply, error], from: .working, agent: .codex), .turnFailed("Codex stopped: The model is not supported."))
         XCTAssertEqual(SessionStore.status(after: [error, reply], from: .starting, agent: .codex), .working)
         XCTAssertNil(SessionStore.status(after: [error, reply], from: .working, agent: .codex))
         XCTAssertNil(SessionStore.status(after: [], from: .starting, agent: .codex))
@@ -303,7 +303,7 @@ final class ActivityTranscriptTests: XCTestCase {
         func event(_ type: String) -> String { #"{"type":"event_msg","payload":{"type":"\#(type)"}}"# }
         let reply = #"{"type":"response_item","payload":{"type":"message","role":"assistant","content":[]}}"#
         XCTAssertEqual(ActivityTranscript.codexTurn(lines: [event("task_started"), reply, event("task_complete"), ""]), .ended)
-        XCTAssertEqual(ActivityTranscript.codexTurn(lines: [event("task_started"), event("turn_aborted")]), .ended)
+        XCTAssertEqual(ActivityTranscript.codexTurn(lines: [event("task_started"), event("turn_aborted")]), .interrupted)
         XCTAssertEqual(ActivityTranscript.codexTurn(lines: [event("task_complete"), event("task_started"), reply]), .started,
                        "a follow-up turn is still running")
         XCTAssertEqual(ActivityTranscript.codexTurn(lines: [reply]), .unknown)
@@ -323,16 +323,16 @@ final class ActivityTranscriptTests: XCTestCase {
         let result = ActivityTranscript.read(agent: .codex, sessionID: UUID(), conversationID: nil, directory: "/tmp", cached: file)
         let turn = ActivityTranscript.codexTurn(at: file)
         XCTAssertEqual(result.codexTurn, turn)
-        XCTAssertEqual(turn.signInTransition(from: .working, since: .distantPast, changed: false), .signInRequired(.codex))
-        XCTAssertNil(turn.signInTransition(from: .starting, since: .distantFuture, changed: true))
+        XCTAssertEqual(turn.statusTransition(from: .working, since: .distantPast, changed: false), .signInRequired(.codex))
+        XCTAssertNil(turn.statusTransition(from: .starting, since: .distantFuture, changed: true))
         XCTAssertNil(SessionStore.status(after: result.entries, from: .working, agent: .codex))
-        XCTAssertNil(turn.signInTransition(from: .needsYou("Review"), since: .distantPast, changed: true))
+        XCTAssertNil(turn.statusTransition(from: .needsYou("Review"), since: .distantPast, changed: true))
         let retry = ActivityTranscript.codexTurn(lines: [failure, started])
-        XCTAssertEqual(retry.signInTransition(from: .signInRequired(.codex), since: .distantPast, changed: true), .working)
+        XCTAssertEqual(retry.statusTransition(from: .signInRequired(.codex), since: .distantPast, changed: true), .working)
         let finished = ActivityTranscript.codexTurn(lines: [failure, started, other])
-        XCTAssertEqual(finished, .ended)
-        XCTAssertNil(finished.signInTransition(from: .working, since: .distantPast, changed: true))
-        XCTAssertEqual(finished.signInTransition(from: .signInRequired(.codex), since: .distantPast, changed: true), .yourTurn)
+        XCTAssertEqual(finished, .failed("Refresh failed"))
+        XCTAssertEqual(finished.statusTransition(from: .working, since: .distantPast, changed: true), .turnFailed("Refresh failed"))
+        XCTAssertEqual(finished.statusTransition(from: .signInRequired(.codex), since: .distantPast, changed: true), .turnFailed("Refresh failed"))
     }
 
     func testClaudeCompactionSummaryIsADividerNotYourMessage() {

@@ -129,7 +129,10 @@ struct SessionDatabase {
                 title: row.string("title")
             )
             let status = Self.decode(row.string("status"), detail: row.string("status_detail"))
-            session.status = status.isFinished || status == .paused ? status : .interrupted
+            switch status {
+            case .paused, .turnFailed: session.status = status
+            default: session.status = status.isFinished ? status : .interrupted
+            }
             session.isMarkedFinished = row.bool("is_marked_finished")
             session.lastActivity = Date(timeIntervalSince1970: row.double("last_activity") ?? 0)
             session.worktreeRemoved = row.bool("worktree_removed")
@@ -183,6 +186,7 @@ struct SessionDatabase {
         case let .needsYou(reason): ("needs_you", reason)
         case let .permissionRequired(reason): ("permission_required", reason)
         case .yourTurn: ("your_turn", nil)
+        case let .turnFailed(message): ("turn_failed", message)
         case let .done(summary): ("done", summary)
         case let .ended(reason): ("ended", reason)
         case let .exited(code): ("exited", code.map(String.init))
@@ -203,6 +207,7 @@ struct SessionDatabase {
         case "needs_you": .needsYou(detail ?? "")
         case "permission_required": .permissionRequired(detail ?? "")
         case "your_turn": .yourTurn
+        case "turn_failed": .turnFailed(detail ?? "The turn failed.")
         case "working": .working
         case "waiting": .waiting
         case "starting": .starting

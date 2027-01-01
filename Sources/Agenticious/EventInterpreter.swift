@@ -6,6 +6,10 @@ enum EventInterpreter {
     static func apply(_ name: String, _ payload: [String: Any], to session: AgentSession) {
         // Claude's hooks carry its session id (a new one after /clear); Codex's notify carries its thread id.
         if let conversation = payload["session_id"] as? String ?? payload["thread-id"] as? String {
+            if session.status == AgentSession.chooseConversation {
+                session.isAwaitingPermission = false
+                session.status = .working
+            }
             session.conversationID = conversation
         }
         if let transcript = payload["transcript_path"] as? String {
@@ -16,6 +20,7 @@ enum EventInterpreter {
             let tool = payload["tool"] as? String
             guard name == "mcp", ["set_plan", "set_title", "set_pull_requests", "add_cleanup"].contains(tool) else { return }
         }
+        if name == "Stop", isSubagent(payload) { return }
         if (name == "Stop" || name == "codex-notify"), let reason = endedReason(payload) {
             end(reason, in: session)
             return
@@ -30,7 +35,7 @@ enum EventInterpreter {
         }
         switch name {
         case "UserPromptSubmit":
-            session.status = .working
+            session.beginHumanTurn()
         case "PreToolUse":
             toolStarted(payload, in: session)
         // A tool that ran and failed reports PostToolUseFailure instead; either way a permission wait is over.
@@ -38,10 +43,14 @@ enum EventInterpreter {
             toolFinished(payload, in: session)
         case "Notification":
             notified(payload, session: session)
+        case "Interrupt":
+            guard !isSubagent(payload), !session.status.isFinished, session.status != .paused else { return }
+            if session.terminalMenus.isEmpty { session.isAwaitingPermission = false }
+            session.status = .interrupted
         case "StopFailure":
-            guard session.agent == .claude, !isSubagent(payload), !session.status.isFinished,
-                  payload["error"] as? String == "authentication_failed" else { return }
-            session.status = .signInRequired(.claude)
+            guard session.agent == .claude, !isSubagent(payload), !session.status.isFinished, session.status != .paused else { return }
+            session.status = payload["error"] as? String == "authentication_failed"
+                ? .signInRequired(.claude) : .turnFailed(payload["error_details"] as? String ?? "Claude couldn’t finish this turn.")
         case "Stop":
             turnFinished(session, hasBackgroundWork: hasBackgroundWork(payload))
         case "codex-notify":
@@ -53,31 +62,11 @@ enum EventInterpreter {
         }
     }
 
-    /// Claude's Stop hook can refuse to stop. If the agent never posted a plan, or its plan still has open chunks,
-    /// send it back once to report, so the step boxes don't stay empty or grey after it has answered.
     static func stopHookReply(_ payload: [String: Any], for session: AgentSession) -> [String: Any]? {
-        let alreadyNudged = payload["stop_hook_active"] as? Bool ?? false
-        guard !session.isOngoing, !alreadyNudged, !session.status.isFinished, !session.status.needsAttention,
-              endedReason(payload) == nil,
-              !hasBackgroundWork(payload), let reason = stopNudge(for: session) else { return nil }
-
+        guard !isSubagent(payload), endedReason(payload) == nil, !hasBackgroundWork(payload),
+              let reason = session.continuationReason(alreadyContinued: payload["stop_hook_active"] as? Bool == true)
+        else { return nil }
         return ["decision": "block", "reason": reason]
-    }
-
-    private static func stopNudge(for session: AgentSession) -> String? {
-        let closing = "Then call finish if the whole task is complete, end if work was cancelled or handed off, or need_human if you're waiting on the human. " +
-            "Don't repeat your previous answer."
-
-        switch session.planSource {
-        case .none:
-            return "Agenticious: you haven't posted a plan. Call set_plan with the steps you took (1-2 is fine for a quick " +
-                "question), mark each finished one done with update_chunk. " + closing
-        case .agent where session.hasOpenChunks:
-            return "Agenticious: your plan still has chunks that aren't marked done. Call update_chunk for each chunk " +
-                "you finished. " + closing
-        default:
-            return nil
-        }
     }
 
     // MARK: - Hook events
@@ -156,8 +145,8 @@ enum EventInterpreter {
         let message = payload["message"] as? String ?? "Needs your input"
 
         if isIdleReminder(payload, message: message) {
-            if !session.status.needsAttention && !session.status.isFinished && session.status != .waiting {
-                session.status = .yourTurn
+            if session.status == .working || session.status == .starting {
+                session.settleReply()
             }
         } else if isPermissionPrompt(payload, message: message) {
             session.isAwaitingPermission = true
@@ -200,12 +189,13 @@ enum EventInterpreter {
     }
 
     private static func turnFinished(_ session: AgentSession, hasBackgroundWork: Bool = false) {
-        guard !session.status.isFinished, !session.status.needsAttention else { return }
+        guard session.status == .working || session.status == .starting || session.status == .waiting else { return }
 
+        if session.terminalMenus.isEmpty { session.isAwaitingPermission = false }
         if hasBackgroundWork {
             session.status = .waiting
         } else {
-            session.status = session.allChunksDone && !session.isOngoing ? .done(nil) : .yourTurn
+            session.settleReply()
         }
     }
 
@@ -243,6 +233,7 @@ enum EventInterpreter {
             let title = (item as? [String: Any])?["title"] as? String ?? item as? String ?? "Chunk \(index + 1)"
             return Chunk(id: index + 1, title: title, status: previous[title] ?? .pending)
         }
+        session.mission.inheritedCompletePlan = false
         session.planSource = .agent
         session.status = .working
     }
@@ -252,6 +243,7 @@ enum EventInterpreter {
               let position = session.chunks.firstIndex(where: { $0.id == index }) else { return }
 
         let status = ChunkStatus(rawValue: arguments["status"] as? String ?? "")
+        session.mission.inheritedCompletePlan = false
         session.chunks[position].status = status ?? .inProgress
         session.chunks[position].note = arguments["note"] as? String
         session.recordPullRequests(in: arguments["note"] as? String ?? "")
@@ -259,14 +251,15 @@ enum EventInterpreter {
     }
 
     private static func finish(_ arguments: [String: Any], in session: AgentSession) {
+        guard !session.status.needsAttention, session.pendingQuestion == nil, session.pendingPermissions.isEmpty,
+              session.terminalMenus.isEmpty, !session.isAwaitingPermission else { return }
         if session.isOngoing {
             session.recordPullRequests(in: arguments["summary"] as? String ?? "")
             session.status = .yourTurn
             return
         }
-        for index in session.chunks.indices where session.chunks[index].status != .done {
-            session.chunks[index].status = .done
-        }
+        guard !session.hasOpenChunks, !session.mission.denied,
+              [.working, .waiting, .starting].contains(session.status) else { return }
         session.recordPullRequests(in: arguments["summary"] as? String ?? "")
         session.status = .done(arguments["summary"] as? String)
         NewWorkspace.recordFinished(session.task, by: session.agent, summary: arguments["summary"] as? String, in: session.project)

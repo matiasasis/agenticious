@@ -50,6 +50,7 @@ struct AgentLauncher {
             // A fixed session id makes the conversation resumable even if the app quits before Claude reports anything.
             let conversation = resuming ? #" --resume "$AD_CONVERSATION" --"# + resumePrompt : #" --session-id "$AD_CONVERSATION" -- "$AD_PROMPT""#
             command = #"exec claude --settings "$AD_SETTINGS" --mcp-config "$AD_MCP" --append-system-prompt "$AD_SYSPROMPT""#
+                + (session.isOngoing ? "" : #" -c "$AD_STOP""#)
                 + (session.isWorkInvestigation ? " --permission-mode plan" : "")
                 + modelFlags(for: session, into: &variables) + conversation
         case .codex:
@@ -60,9 +61,17 @@ struct AgentLauncher {
             variables["AD_NOTIFY"] = "notify=[" + (Self.curl(socket: socket, timeout: 5) + ["-o", "/dev/null", hookURL(session, "codex-notify"), "--data-binary"])
                 .map { #""\#(tomlEscaped($0))""# }.joined(separator: ",") + "]"
             variables["AD_PROMPT"] = "Agenticious session ID: \(session.id.uuidString)\n" + ChunkingPrompt.inlined(with: session.prompt, isOngoing: session.isOngoing)
+            if !session.isOngoing {
+                // Keep the command identical across sessions so Codex can remember the user's hook review.
+                let post = Self.shellCommand(["/usr/bin/curl", "-fs", "--noproxy", "*", "--unix-socket", socket,
+                                              "-m", "4", "--data-binary", "@-"])
+                let stop = post + #" "http://localhost/hook/$AGENTICIOUS_SESSION/CodexStop" || /usr/bin/printf '{}'"#
+                variables["AD_STOP"] = #"hooks.Stop=[{hooks=[{type="command",command="\#(tomlEscaped(stop))",timeout=5}]}]"#
+            }
             // Codex reports its thread id only when a turn completes. Without one, `codex resume` shows its picker for this folder.
             let conversation = !resuming ? #" -- "$AD_PROMPT""# : session.conversationID == nil ? "" : #" -- "$AD_CONVERSATION""# + resumePrompt
             command = "exec codex" + (resuming ? " resume" : "") + #" -c "$AD_MCP_CMD" -c "$AD_MCP_ENV" -c "$AD_NOTIFY""#
+                + (session.isOngoing ? "" : #" -c "$AD_STOP""#)
                 + (session.isWorkInvestigation ? " --sandbox read-only" : "")
                 + codexImageFlags(images, into: &variables) + modelFlags(for: session, into: &variables) + conversation
         }
@@ -143,7 +152,8 @@ struct AgentLauncher {
                 // answers first wins. No matcher (every tool) and no `onFailure`, which would turn a failure into a deny.
                 "PermissionRequest": [hookEntry(session, "PermissionRequest", passReplyToClaude: true, timeout: 86_400)],
                 "Notification": [hookEntry(session, "Notification")],
-                "StopFailure": [hookEntry(session, "StopFailure", matcher: "authentication_failed")],
+                "StopFailure": [hookEntry(session, "StopFailure")],
+                "Interrupt": [hookEntry(session, "Interrupt")],
                 "Stop": [hookEntry(session, "Stop", passReplyToClaude: true)],
                 "SubagentStart": [hookEntry(session, "SubagentStart")],
                 "SubagentStop": [hookEntry(session, "SubagentStop")],
