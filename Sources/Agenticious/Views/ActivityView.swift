@@ -78,7 +78,7 @@ struct ActivityView: View {
                         let lastRefusal = visibleEntries.last(where: \.modelUnavailable)?.id
                         ForEach(visibleEntries) { entry in
                             ActivityCard(entry: entry, agent: session.agent, isRunning: session.isRunning,
-                                         endsTurn: turnEnds.contains(entry.id))
+                                         endsTurn: turnEnds.contains(entry.id), directory: session.directory)
                             if entry.id == lastRefusal { ModelUnavailableNote(agent: session.agent) }
                         }
                         if session.isWorking && loadedSession == session.id { ReplyingIndicator(agent: session.agent) }
@@ -168,6 +168,7 @@ struct ActivityCard: View {
     var isRunning = false
     /// The agent's last words before it was your turn, which get a copy button.
     var endsTurn = false
+    var directory: URL?
     @AppStorage(ConversationStyle.key) private var style = ConversationStyle.simple
     @Environment(\.textScale) private var textScale
 
@@ -200,7 +201,7 @@ struct ActivityCard: View {
             }
             .padding(.vertical, 4)
         case .message:
-            let reply = MarkdownBlocks.reply(entry.body, agent: agent)
+            let reply = MarkdownBlocks.reply(entry.body, agent: agent, directory: directory)
             VStack(alignment: .leading, spacing: 8) {
                 ActivityMarkdown(blocks: reply.blocks)
                 if endsTurn { CopyButton(text: reply.copyText, label: "Copy reply").frame(maxWidth: .infinity, alignment: .trailing) }
@@ -342,6 +343,8 @@ private struct ActivityMarkdown: View {
                 switch block {
                 case let .paragraph(text):
                     LinkedMarkdownText(text: text)
+                case let .gallery(images):
+                    ReplyGallery(images: images).id(images.map(\.url))
                 case let .citation(citation):
                     FileCitationView(citation: citation)
                 case let .status(name, title):

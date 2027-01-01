@@ -3,6 +3,7 @@ import Foundation
 /// The block-level Markdown agents write in their replies. The text inside each block stays inline Markdown.
 enum MarkdownBlock: Equatable {
     case paragraph(String)
+    case gallery([ReplyImage])
     case citation(CodexFileCitation)
     case status(name: String, title: String)
     case heading(level: Int, text: String)
@@ -60,7 +61,7 @@ enum MarkdownBlocks {
         reply(text, agent: nil).blocks
     }
 
-    static func reply(_ text: String, agent: AgentKind?) -> (blocks: [MarkdownBlock], copyText: String) {
+    static func reply(_ text: String, agent: AgentKind?, directory: URL? = nil) -> (blocks: [MarkdownBlock], copyText: String) {
         var lines = text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
         var blocks: [MarkdownBlock] = []
         var hasDirectives = false
@@ -89,6 +90,16 @@ enum MarkdownBlocks {
                 }
                 index += 1
                 blocks.append(.code(code.joined(separator: "\n")))
+            } else if agent != nil, trimmed.contains("!["), let images = imageContent(trimmed, directory: directory) {
+                flushParagraph()
+                if images.hasText { blocks.append(.paragraph(line)) }
+                if case .gallery(let preceding) = blocks.last {
+                    blocks.removeLast()
+                    blocks.append(.gallery(preceding + images.items))
+                } else {
+                    blocks.append(.gallery(images.items))
+                }
+                index += 1
             } else if agent == .codex, let directive = codexDirective(trimmed) {
                 flushParagraph()
                 blocks.append(directive.block)
@@ -153,6 +164,22 @@ enum MarkdownBlocks {
         }
         flushParagraph()
         return (blocks, hasDirectives ? lines.joined(separator: "\n") : text)
+    }
+
+    private static func imageContent(_ text: String, directory: URL?) -> (items: [ReplyImage], hasText: Bool)? {
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        guard let parsed = try? AttributedString(markdown: text, options: options) else { return nil }
+        var items: [ReplyImage] = []
+        var hasText = false
+        for run in parsed.runs {
+            let caption = String(parsed[run.range].characters)
+            if let destination = run.imageURL, let image = ReplyImage(destination: destination, caption: caption, directory: directory) {
+                items.append(image)
+            } else if !caption.allSatisfy(\.isWhitespace) {
+                hasText = true
+            }
+        }
+        return items.isEmpty ? nil : (items, hasText)
     }
 
     private static func codexDirective(_ line: String) -> (block: MarkdownBlock, copyText: String)? {

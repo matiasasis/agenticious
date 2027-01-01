@@ -47,6 +47,11 @@ The **+** button shares local file paths with the agent. Pasted images are saved
 folder when sent. Check attachments for sensitive information before sending them or including
 them in a report.
 
+**Unreleased** — [Images in agent replies](README.md#images-in-agent-replies) can display local
+files outside the workspace. Check what is visible before sharing your screen. Previews read the
+file at its current path, so a replacement can change what appears in an old conversation.
+Agenticious does not fetch remote Markdown images.
+
 Recent task inputs are saved locally by project and preset. Use **Remove from recent** to
 forget an input in Summon. The provider’s own conversation logs are separate. Screenshots
 from `--snapshot-dir` can include visible task text, file paths and terminal output. Inspect

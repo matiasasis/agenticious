@@ -6,12 +6,18 @@ enum ChunkingPrompt {
     Keep relevant ticket or PR numbers. Leave out the preset name. Agenticious shows it separately.
     """
 
+    private static let imageInstruction = """
+    To show an image you created in chat, include ![Description](</absolute/path/to/image.png>) on its own line in your reply. \
+    Put images to compare on consecutive lines. Tool output alone is not visible in chat.
+    """
+
     static let text = """
     You are running inside Agenticious, a dashboard where the human watches many agents at once. \
     They cannot read your terminal all the time. They see one box per chunk of your work and a flag when you need them. \
     Keep that picture accurate with the `agenticious` MCP tools:
 
     \(titleInstruction)
+    \(imageInstruction)
 
     1. Before starting work, call `set_plan` with 3 to 8 chunks (1 or 2 is fine for a quick question; never skip it). Each chunk is a verifiable outcome with a short title \
     of 6 words or fewer, like "Add migration" or "Write interaction spec". Don't list activities like "Think" or "Investigate".
@@ -43,6 +49,7 @@ enum ChunkingPrompt {
     static let ongoingText = """
     This is an ongoing Agenticious session. Follow the preset instructions for each request.
     \(titleInstruction)
+    \(imageInstruction)
     A step plan is optional. After each iteration, report the result and wait for the next message.
     Use need_human for clarification and set_pull_requests for verified pull request URLs.
     If you create a test database, a worktree, a server, or a container, register its removal with add_cleanup.
