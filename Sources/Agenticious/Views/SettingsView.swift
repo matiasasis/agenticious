@@ -253,7 +253,7 @@ private struct AppearancePreferencesView: View {
                 }
                 .pickerStyle(.segmented).labelsHidden()
             }
-            Text("Each size remembers its own details. The task, status dot and requests for your attention always stay visible.")
+            Text("Each size remembers its own details. The task, status icon and requests for your attention always stay visible.")
                 .scaledFont(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             let details = cardDetails(cards.selection)

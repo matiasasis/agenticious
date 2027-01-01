@@ -9,10 +9,29 @@ enum StatusSwatch: Int, CaseIterable {
 }
 
 extension StatusKind {
+    var symbol: String {
+        switch self {
+        case .working: "gearshape.fill"
+        case .ready: "bubble.left.fill"
+        case .needsYou: "hand.raised.fill"
+        case .permissionRequired: "lock.shield.fill"
+        case .waiting: "hourglass"
+        case .yourTurn: "arrowshape.turn.up.left.fill"
+        case .done: "checkmark"
+        case .ended: "stop.fill"
+        case .starting: "play.fill"
+        case .paused: "pause.fill"
+        case .interrupted: "bolt.fill"
+        case .notStarted: "exclamationmark.triangle.fill"
+        case .failed: "xmark"
+        case .exited: "rectangle.portrait.and.arrow.right"
+        }
+    }
+
     var defaultRGB: Int {
         switch self {
         case .working: StatusSwatch.purple.rawValue
-        case .ready: StatusSwatch.softGray.rawValue
+        case .ready: StatusSwatch.lime.rawValue
         case .needsYou, .permissionRequired: StatusSwatch.orange.rawValue
         case .waiting: StatusSwatch.teal.rawValue
         case .yourTurn: StatusSwatch.blue.rawValue

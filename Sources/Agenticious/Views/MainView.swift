@@ -607,10 +607,6 @@ private struct TaskCardContent: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var dot: some View {
-        StatusDot(status: status).accessibilityLabel(status.label)
-    }
-
     private var header: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 6) {
@@ -637,19 +633,19 @@ private struct TaskCardContent: View {
     @ViewBuilder
     private var statusLabel: some View {
         if !fields[.status] {
-            dot
+            StatusIcon(status: status)
         } else if small {
-            StatusLabel(status: status, showsWorkingDots: true)
+            StatusLabel(status: status)
                 .foregroundStyle(palette.foreground(status))
                 .scaledFont(.system(size: 10, weight: .semibold))
         } else {
-            StatusPill(status: status, showsWorkingDots: true)
+            StatusPill(status: status)
         }
     }
 
     private var heading: some View {
         HStack(spacing: 7) {
-            if !showsHeader { dot }
+            if !showsHeader { StatusIcon(status: status) }
             TaskHeading(type: fields[.preset] ? session.displayedTaskType : nil,
                         title: session.displayTitle,
                         details: session.cardDetails, size: small ? .compact : .regular)

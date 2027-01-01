@@ -20,10 +20,20 @@ final class StatusPaletteTests: XCTestCase {
         XCTAssertEqual(SessionStatus.exited(0).kind(ongoing: true), .exited)
     }
 
+    func testEachStatusHasADistinctSystemSymbol() {
+        XCTAssertEqual(StatusKind.ready.symbol, "bubble.left.fill")
+        XCTAssertEqual(StatusKind.done.symbol, "checkmark")
+        XCTAssertEqual(StatusKind.ended.symbol, "stop.fill")
+        XCTAssertEqual(Set(StatusKind.allCases.map(\.symbol)).count, StatusKind.allCases.count)
+        for status in StatusKind.allCases {
+            XCTAssertNotNil(NSImage(systemSymbolName: status.symbol, accessibilityDescription: nil), status.label)
+        }
+    }
+
     func testCustomColorsRoundTripIndependentlyAndResetToDefaults() throws {
         var palette = StatusPalette()
         XCTAssertEqual(palette[.working], 0xC27DF5)
-        XCTAssertEqual(palette[.ready], 0xACA9BB)
+        XCTAssertEqual(palette[.ready], 0xB8F261)
         palette[.ready] = Color(rgb: 0x2480CE).statusRGB
         palette[.permissionRequired] = 0x102030
         let restored = try XCTUnwrap(StatusPalette(rawValue: palette.rawValue))
