@@ -188,6 +188,21 @@ final class ToolCallViewTests: XCTestCase {
     }
 
     @MainActor
+    func testNarrowReplyShowsEveryImageAfterLoading() throws {
+        let folder = try XCTUnwrap(Bundle.module.resourceURL)
+        let text = "![First](BundleIcon.png)\n![Second](ClaudeIcon.png)\n![Third](BundleIcon.png)"
+        let entry = ActivityEntry(id: "reply", kind: .message, title: "Agent", body: text)
+        let view = host(ActivityCard(entry: entry, agent: .codex, directory: folder), width: 320)
+        for _ in 0..<10 where button("Third", in: view) == nil { settle(view) }
+        let frames = try ["First", "Second", "Third"].map { title in
+            try XCTUnwrap(button(title, in: view)?.accessibilityFrame?(), title)
+        }
+        XCTAssertTrue(frames.allSatisfy { $0.height > 0 })
+        XCTAssertFalse(frames[0].intersects(frames[1]))
+        XCTAssertFalse(frames[1].intersects(frames[2]))
+    }
+
+    @MainActor
     func testConversationSnapshot() throws {
         guard let path = ProcessInfo.processInfo.environment["REPLY_SNAPSHOT_DIR"] else { return }
         var entries = [

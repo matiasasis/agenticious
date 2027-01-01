@@ -46,7 +46,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 | Start a task or a conversation | [Summon and workspaces](#summon-and-workspaces) · [Model selection](#model-selection) · [Ongoing sessions](#ongoing-sessions) |
 | Reuse a workflow | [Task presets](#task-presets-and-skills) · [Skills](#skills) · [Shortcuts](#shortcuts) · [Stream Deck](#stream-deck) |
 | Run agents in parallel | [Worktrees](#worktrees) · [Folder trust](#folder-trust) · [Subagents](#subagents) |
-| Follow progress and respond | [Activity and terminal](#activity-and-terminal) · [Replies and attachments](#replies-and-attachments) · [Queued messages](#queued-messages) · [Permission requests](#permission-requests) · [Pull request links](#pull-request-links) |
+| Follow progress and respond | [Activity and terminal](#activity-and-terminal) · [Images in agent replies](#images-in-agent-replies) · [Replies and attachments](#replies-and-attachments) · [Queued messages](#queued-messages) · [Permission requests](#permission-requests) · [Pull request links](#pull-request-links) |
 | Find, resume or finish work | [Queue and History](#navigation-and-menu-bar) · [Resume all interrupted](#resume-all-interrupted) · [Run titles](#run-titles) · [Footer](#the-footer) · [Archiving](#archiving) · [Cleanup](#cleanup-tasks) · [Work to review](#work-to-review) · [Ended tasks](#ended-tasks) |
 | Customize the app | [Theme](#theme) · [Cards and status colors](#settings-and-the-menu-bar) · [Text size](#text-size) · [Notifications](#notifications-and-sounds) |
 | Check connections and usage | [Coding agents](#coding-agents-and-the-welcome-guide) · [Providers](#provider-diagnostics) · [Usage and refresh intervals](#usage-and-background-refresh) |
@@ -752,6 +752,20 @@ below it.
 Activity reads the session's local Claude or Codex JSONL log about twice a second while visible, less often when the log is long. Claude sessions are matched by conversation ID. Codex uses its reported conversation ID or a unique marker added to new Agenticious prompts, never just the workspace folder. Older Codex sessions without a known ID may need to finish a turn before activity becomes available. Private reasoning records are not displayed. Provider log formats may change; when a log is unavailable, use the terminal.
 
 The view reads up to the latest 4 MiB, shows at most 200 entries, and labels content truncated beyond 32 KiB per field. Activity history comes from the provider's log, so disabling or deleting those logs also removes that history from this view. No additional transcript copy is saved by Agenticious.
+
+#### Images in agent replies
+
+**Unreleased** — In Activity and Conversation, Claude and Codex can show local images in their
+replies. Click a preview to see the original in Quick Look. Use the arrow keys to compare images
+in a gallery. Right-click a preview for **Copy Image**, **Save Image As…** or **Show in Finder**.
+
+If you see only a filename, ask the agent to include a Markdown image on its own line, such as
+`![Dashboard](</tmp/Dashboard preview.png>)`. Put several images on consecutive lines for a gallery.
+Relative paths start in the session’s working folder. **Copy reply** keeps the Markdown.
+
+Previews read local PNG, JPEG, GIF, WebP, HEIC and TIFF files up to 64 MiB each. Web images
+aren’t downloaded. If a local file disappears, reopening the conversation shows **Image unavailable**.
+Save a copy before cleaning up temporary files or archiving a worktree.
 
 ### Summon and workspaces
 
