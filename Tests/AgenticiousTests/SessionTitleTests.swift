@@ -17,9 +17,9 @@ final class SessionTitleTests: XCTestCase {
         }
     }
 
-    func testPlaceholderSurvivesSubmissionAndInvalidSuggestions() {
+    func testOpeningWordsSurviveSubmissionAndInvalidSuggestions() {
         let session = chat("Review the migration\nCheck the release date")
-        XCTAssertEqual(session.headingTitle, "Waiting for title…")
+        XCTAssertEqual(session.headingTitle, "Review the migration Check the release…")
         XCTAssertTrue(session.headingDetails.isEmpty)
         XCTAssertTrue(session.cardDetails.isEmpty)
         EventInterpreter.apply("UserPromptSubmit", [:], to: session)
@@ -27,13 +27,21 @@ final class SessionTitleTests: XCTestCase {
             EventInterpreter.apply("mcp", ["tool": "set_title", "args": ["title": title]], to: session)
         }
         XCTAssertNil(session.title)
-        XCTAssertEqual(session.headingTitle, "Waiting for title…")
+        XCTAssertEqual(session.headingTitle, "Review the migration Check the release…")
         XCTAssertTrue(session.cardDetails.isEmpty)
     }
 
-    func testFirstValidSuggestionReplacesThePlaceholderWithoutChangingTheRequest() {
+    func testOpeningTitleSkipsCodeAndBoundsLongWords() {
+        let request = "Contains exactly six words after code"
+        XCTAssertEqual(chat("```swift\nprint(42)\n```\n" + request).headingTitle, request)
+        let longWord = String(repeating: "🌳", count: 60)
+        XCTAssertEqual(chat(longWord).headingTitle, String(longWord.prefix(47)) + "…")
+    }
+
+    func testFirstValidSuggestionReplacesThePreviewWithoutChangingTheRequest() {
         let input = "Can we review all the details of the migration for the next release?"
         let session = chat(input)
+        XCTAssertEqual(session.headingTitle, "Can we review all the details…")
         XCTAssertEqual(session.displayTitle, "Can we review all the details of the migration for…")
         session.status = .needsYou("Which release?")
         for title in ["Chat - Review   the\nmigration for PR #123", "A later suggestion"] {
@@ -51,7 +59,7 @@ final class SessionTitleTests: XCTestCase {
         let preset = try XCTUnwrap(TaskTemplate.defaults.first { $0.id == "reviewComments" })
         let session = AgentSession(task: preset.title(for: "PR #42"), agent: .claude, project: .none,
                                    directory: FileManager.default.temporaryDirectory, taskType: TaskType(template: preset, input: "PR #42"))
-        XCTAssertEqual(session.headingTitle, "Waiting for title…")
+        XCTAssertEqual(session.headingTitle, "PR #42")
         XCTAssertTrue(session.headingDetails.isEmpty)
         XCTAssertEqual(session.displayTitle, "PR #42")
         session.suggestTitle("Resolve & merge - Address feedback on PR #42")
@@ -86,6 +94,7 @@ final class SessionTitleTests: XCTestCase {
 
     func testCodeOnlyRequestKeepsTheSnippetOutOfTheTitle() {
         let session = chat("```swift\nprint(42)\n```")
+        XCTAssertEqual(session.headingTitle, "Untitled")
         XCTAssertEqual(session.displayTitle, "Untitled")
         XCTAssertTrue(session.taskDetails.contains("print(42)"))
     }
@@ -115,6 +124,8 @@ final class SessionTitleTests: XCTestCase {
         let preset = TaskTemplate(name: "Research", titlePattern: "Weekly check")
         let session = AgentSession(task: "Weekly check", agent: .claude, project: .none, directory: URL(fileURLWithPath: "/tmp"),
                                    taskType: TaskType(template: preset, input: "Read the changelog"))
+        XCTAssertEqual(session.headingTitle, "Read the changelog")
+        XCTAssertTrue(session.cardDetails.isEmpty)
         session.suggestTitle("Compare new deployment options")
         session.isMarkedFinished = true
         var history = SessionHistory()

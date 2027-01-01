@@ -289,19 +289,29 @@ final class AgentSession: ObservableObject, Identifiable {
     private(set) lazy var taskDetails = displayedTaskType.details(for: task)
 
     private var isWaitingForTitle: Bool { title == nil && isOpeningTurn && !isMarkedFinished }
-    var headingTitle: String { isWaitingForTitle ? "Waiting for title…" : displayTitle }
+    var headingTitle: String { isWaitingForTitle ? openingTitle : displayTitle }
     var headingDetails: String { isWaitingForTitle ? "" : taskDetails }
     var cardDetails: String { title == nil && headingTitle == headingDetails ? "" : headingDetails }
+
+    private lazy var openingTitle: String = {
+        let input = TaskTemplate.withoutSnippets(taskDetails)
+        guard let preview = Self.preview(input, wordLimit: 6) else { return fallbackTitle }
+        return preview.count > 48 ? String(preview.prefix(47)) + "…" : preview
+    }()
 
     private lazy var fallbackTitle: String = {
         let name = displayedTaskType.name
         let prefix = [name + " - ", name + ":", name + " "].first {
             task.range(of: $0, options: [.anchored, .caseInsensitive]) != nil
         }
-        let words = task.dropFirst(prefix?.count ?? 0).split(maxSplits: 10, whereSeparator: \.isWhitespace)
-        guard !words.isEmpty else { return "Untitled" }
-        return words.prefix(10).joined(separator: " ") + (words.count > 10 ? "…" : "")
+        return Self.preview(task.dropFirst(prefix?.count ?? 0), wordLimit: 10) ?? "Untitled"
     }()
+
+    private static func preview(_ text: some StringProtocol, wordLimit: Int) -> String? {
+        let words = text.split(maxSplits: wordLimit, whereSeparator: \.isWhitespace)
+        guard !words.isEmpty else { return nil }
+        return words.prefix(wordLimit).joined(separator: " ") + (words.count > wordLimit ? "…" : "")
+    }
 
     func suggestTitle(_ suggestion: String) {
         guard title == nil else { return }
