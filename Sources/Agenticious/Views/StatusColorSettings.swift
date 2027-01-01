@@ -47,7 +47,7 @@ struct StatusColorSettings: View {
     private func statusButton(_ kind: StatusKind) -> some View {
         Button { selected = kind } label: {
             HStack(spacing: 8) {
-                StatusDot(status: kind)
+                StatusIcon(status: kind).accessibilityHidden(true)
                 Text(kind.label).scaledFont(.callout).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

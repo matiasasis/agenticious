@@ -48,7 +48,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 | Run agents in parallel | [Worktrees](#worktrees) · [Folder trust](#folder-trust) · [Subagents](#subagents) |
 | Follow progress and respond | [Activity and terminal](#activity-and-terminal) · [Images in agent replies](#images-in-agent-replies) · [Replies and attachments](#replies-and-attachments) · [Queued messages](#queued-messages) · [Permission requests](#permission-requests) · [Pull request links](#pull-request-links) |
 | Find, resume or finish work | [Queue and History](#navigation-and-menu-bar) · [Resume all interrupted](#resume-all-interrupted) · [Run titles](#run-titles) · [Footer](#the-footer) · [Archiving](#archiving) · [Cleanup](#cleanup-tasks) · [Work to review](#work-to-review) · [Ended tasks](#ended-tasks) |
-| Customize the app | [Theme](#theme) · [Cards and status colors](#settings-and-the-menu-bar) · [Text size](#text-size) · [Notifications](#notifications-and-sounds) |
+| Customize the app | [Theme](#theme) · [Cards](#settings-and-the-menu-bar) · [Status icons and colors](#status-icons) · [Text size](#text-size) · [Notifications](#notifications-and-sounds) |
 | Check connections and usage | [Coding agents](#coding-agents-and-the-welcome-guide) · [Providers](#provider-diagnostics) · [Usage and refresh intervals](#usage-and-background-refresh) |
 | Fix a startup issue or update | [Startup problems](#when-an-agent-doesnt-start) · [Updates](#updates) |
 
@@ -609,8 +609,16 @@ Messages and confirmations appear in the app and let you copy their text.
 Under **Agent**, **Badge with logo** shows the name and logo,
 **Plain text** shows the name alone and **Hidden** leaves it off the card. Existing choices are preserved.
 The preview sits beside the list of details in wide windows and below it in narrow ones.
-On Home and sidebar cards, three dots appear one at a time after **Working**. With Reduce Motion
+In 1.18.0, Home and sidebar cards show three dots one at a time after **Working**. With Reduce Motion
 turned on in macOS, all three dots stay visible.
+
+#### Status icons
+
+**Unreleased** — Each status has its own icon, even when you hide **Status text**.
+Look for a lime speech bubble when a conversation is **Ready**, a green checkmark
+for **Done** and a gray stop square for **Ended**. A rotating gear replaces the animated dots for
+**Working**. Turn on Reduce Motion in macOS to keep it still. Your custom status colors still apply.
+Choose **Soft gray** for Ready to match the previous default.
 
 In **Appearance → Status colors**, select a status and choose a swatch or **Custom** color.
 The preview shows the result on a card. **Restore defaults** resets all status colors.

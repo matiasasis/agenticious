@@ -41,20 +41,14 @@ final class SessionRowLayoutTests: XCTestCase {
         }
     }
 
-    func testWorkingDotsAppearOneAtATimeAndRepeat() {
-        let frames = [0, 0.5, 1, 1.5, 2].map(WorkingDots.dots(after:))
-        XCTAssertEqual(frames, ["", ".", "..", "...", ""])
-    }
-
-    func testOnlyWorkingCardsReserveSpaceForThreeDots() {
-        func width(_ status: StatusKind, card: Bool) -> CGFloat {
-            let label = StatusLabel(status: status, showsWorkingDots: card)
-            return NSHostingView(rootView: label).fittingSize.width
+    func testStatusIconsKeepTheSameFootprintAtEachTextSize() {
+        for scale: CGFloat in [1, 1.5] {
+            for status in StatusKind.allCases {
+                let icon = StatusIcon(status: status).environment(\.textScale, scale)
+                let size = NSHostingView(rootView: icon).fittingSize
+                XCTAssertEqual(size, CGSize(width: 14 * scale, height: 14 * scale), status.label)
+            }
         }
-
-        let dots = NSHostingView(rootView: Text(verbatim: "...")).fittingSize.width
-        XCTAssertEqual(width(.working, card: true), width(.working, card: false) + dots, accuracy: 1)
-        XCTAssertEqual(width(.waiting, card: true), width(.waiting, card: false))
     }
 
     func testDoneCardKeepsItsActionsAtOppositeEdges() throws {
