@@ -45,6 +45,7 @@ enum EventInterpreter {
             notified(payload, session: session)
         case "Interrupt":
             guard !isSubagent(payload), !session.status.isFinished, session.status != .paused else { return }
+            if session.terminalMenus.isEmpty { session.isAwaitingPermission = false }
             session.status = .interrupted
         case "StopFailure":
             guard session.agent == .claude, !isSubagent(payload), !session.status.isFinished, session.status != .paused else { return }
@@ -145,7 +146,7 @@ enum EventInterpreter {
 
         if isIdleReminder(payload, message: message) {
             if session.status == .working || session.status == .starting {
-                session.status = session.statusAfterReply
+                session.settleReply()
             }
         } else if isPermissionPrompt(payload, message: message) {
             session.isAwaitingPermission = true
@@ -194,7 +195,7 @@ enum EventInterpreter {
         if hasBackgroundWork {
             session.status = .waiting
         } else {
-            session.status = session.statusAfterReply
+            session.settleReply()
         }
     }
 

@@ -69,7 +69,7 @@ final class SessionTitleTests: XCTestCase {
     }
 
     func testMissingTitleFallsBackToThePreviewAcrossFollowUpsAndResumes() {
-        for status: SessionStatus in [.yourTurn, .done(nil), .ended("Cancelled"), .exited(1), .paused, .interrupted] {
+        for status: SessionStatus in [.yourTurn, .turnFailed("Offline"), .done(nil), .ended("Cancelled"), .exited(1), .paused, .interrupted] {
             let session = chat("Review the migration\nCheck the release date")
             session.status = status
             XCTAssertEqual(session.headingTitle, "Review the migration Check the release date")
@@ -78,6 +78,15 @@ final class SessionTitleTests: XCTestCase {
             XCTAssertEqual(session.headingTitle, session.displayTitle)
             XCTAssertEqual(session.headingDetails, session.taskDetails)
         }
+    }
+
+    func testAnUnfinishedTaskLeavesTheOpeningPreviewWhenItsTurnEnds() {
+        let task = AgentSession(task: "Review the migration and check the release date", agent: .codex, project: .none,
+                                directory: FileManager.default.temporaryDirectory)
+        XCTAssertNotEqual(task.headingTitle, task.displayTitle)
+        EventInterpreter.apply("codex-notify", [:], to: task)
+        XCTAssertEqual(task.statusKind, .needsYou)
+        XCTAssertEqual(task.headingTitle, task.displayTitle)
     }
 
     func testCardsKeepTheOriginalInputThroughSuggestionAndRename() {

@@ -753,7 +753,7 @@ final class SessionStore: ObservableObject {
 
     private func applyTranscriptStatus(_ status: SessionStatus, to session: AgentSession) {
         let oldStatus = session.presentedStatus
-        session.status = status == .yourTurn ? session.statusAfterReply : status
+        if status == .yourTurn { session.settleReply() } else { session.status = status }
         notifyTransition(from: oldStatus, for: session)
         updateBadge()
         if session.canTakeQueuedMessage { sendQueuedSoon(to: session) }

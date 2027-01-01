@@ -197,8 +197,9 @@ final class AgentSession: ObservableObject, Identifiable {
     @Published var status: SessionStatus = .starting {
         didSet {
             if status != oldValue { inlineQuestion = nil }
-            if status.isFinished || status == .yourTurn || status == .paused || status == .interrupted {
-                isOpeningTurn = false
+            switch status {
+            case .yourTurn, .paused, .interrupted, .turnFailed: isOpeningTurn = false
+            default: if status.isFinished { isOpeningTurn = false }
             }
             if let startupPrompt, status != .needsYou(startupPrompt.reason) { self.startupPrompt = nil }
             if case .ended = status { releasePermissions() }
@@ -502,6 +503,11 @@ final class AgentSession: ObservableObject, Identifiable {
     }
 
     private(set) var inlineQuestion: String?
+
+    func settleReply() {
+        isOpeningTurn = false
+        status = statusAfterReply
+    }
 
     func askHuman(_ reason: String) {
         isAwaitingPermission = false
