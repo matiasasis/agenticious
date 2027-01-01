@@ -494,6 +494,10 @@ final class AgentSession: ObservableObject, Identifiable {
         return isOngoing || (startupPrompt == nil && [.starting, .working, .waiting].contains(status))
     }
 
+    var canFocusReply: Bool {
+        showsReplyBox && startupPrompt == nil && statusKind != .permissionRequired && !isAwaitingPermission && terminalMenus.isEmpty
+    }
+
     var hasReplyTarget: Bool {
         isRunning && !isArchiving && !isMarkedFinished && !status.requiresSignIn && terminalView != nil
             && pendingQuestion == nil && pendingPermissions.isEmpty && terminalMenus.isEmpty && startupPrompt == nil

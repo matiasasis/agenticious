@@ -77,6 +77,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 - **[Queued messages](#queued-messages)** let you write while the agent works. Each one goes out when the agent’s turn ends.
 - **[Theme](#theme)** and **[Conversation style](#conversation-style)** set how the app looks and how much of the agent’s work you see.
 - **[Replies and attachments](#replies-and-attachments)** let you send screenshots, attach files and check context usage.
+  **Unreleased** — Click an agent in the sidebar or on Home to start typing in its reply box.
 - **[Cleanup tasks](#cleanup-tasks)** let you review commands when you finish a task or approve them together in **Cleanup**.
 - **[The footer](#the-footer)** opens History, Cleanup and Work to review from any screen.
 - **[Work to review](#work-to-review)** finds changes in idle Git worktrees. Ask an agent what’s worth keeping after cleanup or run an optional project check.
@@ -107,6 +108,10 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 In **Activity** or **Conversation**, use the reply box when the agent asks for input or finishes a turn.
 For a **Done** task, choose **Continue** first. You can also write while the agent
 works: your message [waits in a queue](#queued-messages) until the agent’s turn ends.
+
+**Unreleased** — Click an agent in the sidebar or on Home and start typing. A colored outline
+shows which reply box has keyboard focus. If you have a draft, the cursor goes to its end.
+Click the same sidebar card again to return to the box. Terminal and permission prompts keep their usual controls.
 
 | To | In the reply box |
 | --- | --- |

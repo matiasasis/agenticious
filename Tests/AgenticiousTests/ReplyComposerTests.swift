@@ -44,6 +44,96 @@ final class ReplyComposerTests: XCTestCase {
     }
 
     @MainActor
+    func testAnOngoingSessionCanQueueMessagesWithoutTakingFocusFromPrompts() {
+        let chat = AgentSession(task: "Chat", agent: .codex, project: .none, directory: FileManager.default.temporaryDirectory,
+                                taskType: TaskType(template: TaskTemplate(name: "Chat", sessionMode: .ongoing), input: "Hi"))
+        chat.isRunning = true
+        chat.status = .permissionRequired("Run a command")
+        XCTAssertTrue(chat.showsReplyBox)
+        XCTAssertFalse(chat.canFocusReply)
+
+        chat.status = .working
+        chat.startupPrompt = .folderTrust(.codex)
+        XCTAssertTrue(chat.showsReplyBox)
+        XCTAssertFalse(chat.canFocusReply)
+        chat.startupPrompt = nil
+        XCTAssertTrue(chat.canFocusReply)
+    }
+
+    @MainActor
+    func testCardClicksFocusOnlyTheSelectedReplyAndPreserveDrafts() throws {
+        _ = NSApplication.shared
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("test.sqlite")
+        let database = try SessionDatabase(url: url)
+        for task in ["Review the checkout flow", "Update the pricing page"] {
+            let session = AgentSession(task: task, agent: .codex, project: .none, directory: folder)
+            try database.save(session)
+        }
+        let store = SessionStore(databaseURL: url, port: 0)
+        XCTAssertEqual(store.sessions.count, 2)
+        let ready = try XCTUnwrap(store.sessions.first)
+        let busy = try XCTUnwrap(store.sessions.last)
+        ready.isRunning = true
+        ready.terminalView = AgentTerminalView(frame: .zero)
+        ready.status = .yourTurn
+        busy.isRunning = true
+        busy.status = .working
+        busy.replyDraft.text = "Check the mobile layout too 📱"
+        let host = NSHostingView(rootView: MainView().agenticiousEnvironment(store))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 1080, height: 680),
+                              styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+        window.contentView = host
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+
+        func settle() {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.25))
+            host.layoutSubtreeIfNeeded()
+        }
+
+        func open(_ session: AgentSession) throws {
+            let row = NSHostingView(rootView: SessionRow(session: session, isSelected: store.selectedSession === session)
+                .frame(width: 280).environmentObject(store).environment(\.accessibilityEnabled, true))
+            let sidebar = NSWindow(contentRect: CGRect(origin: .zero, size: row.fittingSize),
+                                   styleMask: .borderless, backing: .buffered, defer: false)
+            sidebar.contentView = row
+            row.layoutSubtreeIfNeeded()
+            let controls = row.accessibilityChildren() as? [AnyObject] ?? []
+            let card = try XCTUnwrap(controls.first { $0.accessibilityLabel?().contains(session.task) == true })
+            XCTAssertEqual(card.accessibilityPerformPress?(), true)
+            settle()
+            XCTAssertEqual(store.selection, .session(session.id))
+        }
+
+        settle()
+        try open(ready)
+        let editor = try XCTUnwrap(window.firstResponder as? NSTextView)
+        editor.insertText("Test the new flow", replacementRange: editor.selectedRange())
+        XCTAssertEqual(ready.replyDraft.text, "Test the new flow")
+        XCTAssertTrue(window.makeFirstResponder(nil))
+        ready.status = .working
+        settle()
+        XCTAssertFalse(window.firstResponder === editor)
+        try open(ready)
+        XCTAssertTrue(window.firstResponder === editor)
+        try open(busy)
+        let other = try XCTUnwrap(window.firstResponder as? NSTextView)
+        XCTAssertEqual(other.string, busy.replyDraft.text)
+        XCTAssertEqual(other.selectedRange(), NSRange(location: busy.replyDraft.text.utf16.count, length: 0))
+        try open(ready)
+        XCTAssertEqual((window.firstResponder as? NSTextView)?.string, "Test the new flow")
+
+        busy.isRunning = false
+        busy.status = .done(nil)
+        settle()
+        try open(busy)
+        XCTAssertNil(findEditor(in: host))
+        XCTAssertFalse(busy.replyDraft.focusRequested)
+    }
+
+    @MainActor
     func testComposerSendsMultilineReplyOnlyWhenReady() async throws {
         _ = NSApplication.shared
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

@@ -382,7 +382,7 @@ struct SessionRow: View {
     var body: some View {
         let color = palette.color(session.statusKind)
         VStack(alignment: .leading, spacing: preferences.isCompact ? 4 : 7) {
-            Button { store.selection = .session(session.id) } label: {
+            Button { store.openCard(session) } label: {
                 TaskCardContent(session: session, fields: preferences.fields, compact: preferences.isCompact, sidebar: true)
                     .contentShape(Rectangle())
             }
@@ -436,7 +436,7 @@ struct SessionRow: View {
     @ViewBuilder
     private var branchButton: some View {
         if preferences.fields[.branch], let branch = session.worktree {
-            Button { store.selection = .session(session.id) } label: {
+            Button { store.openCard(session) } label: {
                 BranchLabel(worktree: branch, isRemoved: session.worktreeRemoved).truncationMode(.middle)
             }
             .buttonStyle(.plain)
@@ -535,7 +535,7 @@ private struct OverviewView: View {
                         }
                         LazyVGrid(columns: columns, spacing: 16) {
                             ForEach(group.sessions) { session in
-                                Button { store.selection = .session(session.id) } label: {
+                                Button { store.openCard(session) } label: {
                                     SessionCard(session: session)
                                 }
                                 .buttonStyle(.plain)
