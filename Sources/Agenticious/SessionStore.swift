@@ -348,6 +348,11 @@ final class SessionStore: ObservableObject {
         requestCleanup([session], action: .end)
     }
 
+    func openCard(_ session: AgentSession) {
+        selection = .session(session.id)
+        session.replyDraft.focusRequested = session.canFocusReply
+    }
+
     func show(_ list: AgentList) {
         selection = list == .finished ? .history : .overview
     }

@@ -20,6 +20,7 @@ struct MessageComposer<Actions: View>: View {
         VStack(spacing: 0) {
             SnippetEditor(text: $draft.text, placeholder: placeholder, font: .systemFont(ofSize: 14),
                           minHeight: minHeight, maxHeight: maxHeight, focusOnAppear: focusOnAppear,
+                          focusRequested: $draft.focusRequested, highlightsFocus: isFlat,
                           replacements: replacements, onPasteImages: { draft.images += $0 }, onSubmit: onSubmit)
                 .onHeightChange { onEditorHeightChange?($0) }
                 .accessibilityLabel(voiceOverLabel)

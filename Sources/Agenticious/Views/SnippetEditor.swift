@@ -12,16 +12,31 @@ struct SnippetEditor: View {
     var minHeight: CGFloat = 40
     var maxHeight: CGFloat = 320
     var focusOnAppear = false
+    var focusRequested: Binding<Bool> = .constant(false)
+    var highlightsFocus = false
     /// Text sent here replaces what's typed as one edit, so ⌘Z brings the typing back, and the box takes focus.
     var replacements: AnyPublisher<String, Never>?
     var onPasteImages: (([PastedImage]) -> Void)?
     var onSubmit: (() -> Void)?
     @Environment(\.textScale) private var textScale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isFocused = false
 
     var body: some View {
         let font = font.scaled(textScale)
         SnippetTextArea(text: $text, font: font, minHeight: minHeight, maxHeight: maxHeight, focusOnAppear: focusOnAppear,
+                        focusRequested: focusRequested, onFocusChange: highlightsFocus ? { isFocused = $0 } : nil,
                         replacements: replacements, onPasteImages: onPasteImages, onSubmit: onSubmit)
+            .background {
+                if highlightsFocus {
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(AgenticiousStyle.violet.opacity(0.07))
+                        .strokeBorder(AgenticiousStyle.violet.opacity(0.8), lineWidth: 1.5)
+                        .padding(.vertical, 3)
+                        .opacity(isFocused ? 1 : 0)
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: isFocused)
+                }
+            }
             .overlay(alignment: .topLeading) {
                 if text.isEmpty {
                     Text(placeholder).font(Font(font)).foregroundStyle(.secondary)
@@ -40,6 +55,8 @@ private struct SnippetTextArea: NSViewRepresentable {
     let minHeight: CGFloat
     let maxHeight: CGFloat
     let focusOnAppear: Bool
+    @Binding var focusRequested: Bool
+    let onFocusChange: ((Bool) -> Void)?
     let replacements: AnyPublisher<String, Never>?
     let onPasteImages: (([PastedImage]) -> Void)?
     let onSubmit: (() -> Void)?
@@ -51,6 +68,7 @@ private struct SnippetTextArea: NSViewRepresentable {
         textView.onSubmit = onSubmit
         textView.onPasteImages = onPasteImages
         textView.focusOnAppear = focusOnAppear
+        textView.onFocusChange = onFocusChange
         textView.delegate = context.coordinator
         textView.isRichText = false
         textView.allowsUndo = true
@@ -91,6 +109,7 @@ private struct SnippetTextArea: NSViewRepresentable {
         textView.onSubmit = onSubmit
         textView.onPasteImages = onPasteImages
         textView.insertionPointColor = NSColor(theme.palette.lime)
+        if focusRequested { textView.focusAtEnd(whenRequested: $focusRequested) }
         guard textView.string != text || styleChanged else { return }
         if textView.string != text { textView.string = text }
         context.coordinator.highlight(textView)
@@ -167,9 +186,32 @@ extension NSTextView {
 /// SwiftUI's focus state doesn't reach an AppKit text view, so the first field takes focus itself once it's in a window.
 private final class FocusingTextView: NSTextView {
     var focusOnAppear = false
+    var onFocusChange: ((Bool) -> Void)?
 
     var onPasteImages: (([PastedImage]) -> Void)?
     var onSubmit: (() -> Void)?
+
+    func focusAtEnd(whenRequested request: Binding<Bool>) {
+        DispatchQueue.main.async { [weak self] in
+            guard request.wrappedValue, let self, let window else { return }
+            request.wrappedValue = false
+            guard window.makeFirstResponder(self) else { return }
+            setSelectedRange(NSRange(location: string.utf16.count, length: 0))
+            scrollRangeToVisible(selectedRange())
+        }
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        guard super.becomeFirstResponder() else { return false }
+        onFocusChange?(true)
+        return true
+    }
+
+    override func resignFirstResponder() -> Bool {
+        guard super.resignFirstResponder() else { return false }
+        onFocusChange?(false)
+        return true
+    }
 
     override func keyDown(with event: NSEvent) {
         guard let onSubmit, event.keyCode == kVK_Return || event.keyCode == kVK_ANSI_KeypadEnter,

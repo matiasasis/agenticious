@@ -28,6 +28,7 @@ struct QueuedMessage: Identifiable {
 @Observable
 final class MessageDraft {
     var text = ""
+    var focusRequested = false
     var images: [PastedImage] = []
     private(set) var files: [URL] = []
 
