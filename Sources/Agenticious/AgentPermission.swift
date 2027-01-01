@@ -67,7 +67,7 @@ struct PermissionRequest: Identifiable {
                 return request.fingerprint == fingerprint
             }
             return Set([match?.id].compactMap { $0 })
-        case "Stop", "StopFailure", "UserPromptSubmit":
+        case "Stop", "StopFailure", "Interrupt", "UserPromptSubmit":
             // The main agent's turn ended or a new one began: nothing of its own can still be asking. Its background
             // subagents can, so theirs stay.
             return agentID == nil ? Set(pending.filter { !$0.isFromSubagent }.map(\.id)) : []
@@ -285,13 +285,14 @@ enum PermissionInterpreter {
         pending.respond(pending.request.hookReply(for: decision))
         // A subagent's answer says nothing about what the main agent is doing.
         guard !pending.request.isFromSubagent else { return true }
+        if case .deny = decision { session.mission.denied = true }
         if pending.request.stopsTurn(decision) {
             // Claude ends the turn without a Stop hook, so nothing else of the main agent can still be asking.
             session.releasePermissions { !$0.isFromSubagent }
             session.forgetMainToolCalls()
             session.isAwaitingPermission = false
             if !session.status.isFinished {
-                session.status = .yourTurn
+                session.status = session.isOngoing ? .yourTurn : .interrupted
                 // A subagent's menu handed to the terminal earlier is still there: this answer was not for it.
                 if let menu = session.terminalMenus.first { awaitTerminal(.permissionRequired(menu.terminalReason), in: session) }
             }
@@ -338,7 +339,7 @@ enum PermissionInterpreter {
     static func observe(_ event: String, _ payload: [String: Any], in session: AgentSession) {
         session.trackToolCall(event, payload)
         session.settleTerminalMenus(event, payload)
-        let turnBoundary = ["Stop", "StopFailure", "UserPromptSubmit"].contains(event) && PermissionRequest.agentID(in: payload) == nil
+        let turnBoundary = ["Stop", "StopFailure", "Interrupt", "UserPromptSubmit"].contains(event) && PermissionRequest.agentID(in: payload) == nil
         if turnBoundary { session.forgetMainToolCalls() }
         let over = PermissionRequest.ended(by: event, payload, among: session.pendingPermissions.map(\.request))
         let released = session.releasePermissions { over.contains($0.id) }

@@ -63,6 +63,8 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
   Drag workspaces into your preferred order. Summon uses the same order.
 - **Session mode** lets you choose between a task the agent finishes and an ongoing conversation you end yourself.
 - **Step cards** show the plan and progress of agents in Task mode.
+- **Unreleased** — [Unfinished tasks](#ongoing-sessions) can keep working after a reply. A task that stops
+  without finishing shows **Needs you** with a reason.
 - **[Sign-in alerts](#signing-in-again)** show how to get a running Claude Code or Codex agent moving again when it loses access.
 - **[Files in Codex replies](#activity-and-terminal)** let you show a file in Finder or open a shared document in your browser.
 - **[Codex status updates](#activity-and-terminal)** show what happened in the browser alongside the reply.
@@ -163,6 +165,9 @@ Finishing a task with messages in its queue continues the task instead of archiv
 messages. The queue lasts until you quit Agenticious or archive the agent. If the agent stops, its queue goes out
 after you resume it and its turn ends.
 
+**Unreleased** — Messages stay queued during background waits, after a denied request or interruption,
+and when a task stops with unfinished steps. Check the last reply before sending a queued message yourself.
+
 ## Run
 
 Building from source requires Swift 6.2 or later for SwiftTerm 1.99.6. The [packaged app](#download) includes its terminal.
@@ -211,13 +216,13 @@ seconds if the app is briefly unavailable. The MCP bridge retries too, then keep
 | Signal | Claude Code | Codex |
 |---|---|---|
 | Chunk plan | `agenticious` MCP tools (`set_plan`, `update_chunk`); falls back to mirroring its TodoWrite list | `agenticious` MCP tools |
-| Needs you | `Notification` hook (other prompts / idle), `need_human` tool | `need_human` tool |
+| Needs you | `Notification` hook for prompts, `need_human` tool | `need_human` tool |
 | Sign-in required | `StopFailure` with `authentication_failed`, cleared by `auth_success` | `task_complete` with `unauthorized` in the session log |
 | Permission required | `PermissionRequest` hook, held open while its card shows in Activity; `Notification` hook (`permission_prompt`) when only the terminal can answer | — |
 | Tool finished | `PostToolUse` / `PostToolUseFailure` hooks, which also end a permission wait | — |
 | Turn finished | `Stop` hook; background tasks or scheduled wakeups show as Waiting | `notify` (agent-turn-complete), or the turn's end in its session log when that notice is lost |
 | Plan limits | `statusLine` command (`rate_limits`) | session logs |
-| Done (Task mode) | `finish` tool | `finish` tool |
+| Done (Task mode) | `finish` tool or every step complete at turn end | Same |
 | Cleanup on end | `add_cleanup` tool | `add_cleanup` tool |
 | Subagents | `SubagentStart` / `SubagentStop` hooks and tool hooks carrying `agent_id` | — |
 | Start-up | Until the login shell runs the CLI: its process, terminal mode and screen (waiting for an answer, or ended before the CLI started). Then the folder-trust, sign-in and update screens | same |
@@ -238,6 +243,13 @@ Agent launch uses per-session settings apart from [folder trust](#folder-trust).
 `~/Library/Application Support/Agenticious/sessions/<id>/` and passed with `--settings` / `--mcp-config`. Codex uses `-c` overrides.
 The Codex overrides replace your own `notify` setting for sessions started from Agenticious, and the Claude
 settings replace your own `statusLine` there (it shows the model and both limits instead).
+
+**Unreleased** — For [unfinished tasks](#ongoing-sessions), Agenticious can ask the provider to continue
+through its `Stop` hook. Codex receives a per-launch hook that posts once to the private socket.
+Use `/hooks` in Codex to review the command before trusting it. Agenticious leaves your trust settings alone.
+If the hook is disabled, untrusted or unavailable, the completion notice or session log still flags unfinished work.
+Claude reports interruptions through `Interrupt` and other turn failures through `StopFailure`.
+Codex records them in its session log.
 
 ### Signing in again
 
@@ -943,7 +955,25 @@ Agents report **Ended** with the `end` tool when you cancel work, ask them to st
 ## Ongoing sessions
 
 In **Settings → Task presets**, edit a preset and choose **Task** for a job with a clear finish or **Ongoing**
-to work together over multiple turns. The three ongoing starters have different instructions.
+to work together over multiple turns.
+
+In 1.19.0 a task can show **Your turn** after an ordinary reply.
+
+**Unreleased** — Only an ongoing conversation becomes **Ready**. You can follow up whenever you like.
+A task keeps its goal across replies.
+
+- If steps remain open or no plan was reported, the [stop hook](#how-it-knows-what-the-agent-is-doing)
+  can ask the agent to continue twice. Completing more steps or sending new instructions resets that limit.
+  Each continuation can use more of your provider allowance.
+- **Needs you** shows a required question, a blocked step or the reason the agent stopped short.
+  Read its last reply and give direction in Activity. Optional questions can appear while the agent works.
+- **Waiting** means background work or a scheduled wakeup is pending. **Permission required** keeps its own controls.
+- A cancelled turn shows **Interrupted**. Other turn errors show **Failed**. If the terminal is still running,
+  send a new message to retry. Otherwise choose **Resume**. Sign-in prompts have [separate instructions](#signing-in-again).
+- Open steps keep a task from becoming **Done**, even if the agent reports completion early.
+  Cancelling the task or handing it off uses [Ended](#ended-tasks).
+
+The three ongoing starters have different instructions.
 
 - **Chat** researches a question or talks through an idea. It waits for an explicit request before changing code.
 - **Iterate** implements a change without requiring a ticket, runs relevant checks and waits for feedback.

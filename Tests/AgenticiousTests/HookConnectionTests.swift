@@ -261,9 +261,9 @@ final class HookConnectionTests: XCTestCase {
         // Answered there with a No and a note, Claude replies in text: its turn ending is the next thing heard.
         let stopped = try post("Stop", ["stop_hook_active": true])
         try await eventually("the turn's end") { stopped.response != nil }
-        XCTAssertEqual(session.status, .yourTurn)
+        XCTAssertEqual(session.status, .needsYou(session.mission.stoppedReason))
         XCTAssertFalse(session.isAwaitingPermission)
-        XCTAssertEqual(store.attentionCount, 0)
+        XCTAssertEqual(store.attentionCount, 1)
 
         // The hook process dies (No or Esc in the terminal, or its timeout): the card goes, the reply box stays shut.
         session.isAwaitingPermission = false
@@ -326,10 +326,10 @@ final class HookConnectionTests: XCTestCase {
         var session: AgentSession { sessions[0] }
 
         /// Agents are saved oldest first, and all run.
-        init(agents: Int = 1, taskType: TaskType? = nil) throws {
+        init(agents: Int = 1, agent: AgentKind = .claude, taskType: TaskType? = nil) throws {
             let folder = folder, url = folder.appendingPathComponent("test.sqlite")
             let saved = (0..<agents).map {
-                AgentSession(task: "Tidy the build", agent: .claude, project: .none, directory: folder,
+                AgentSession(task: "Tidy the build", agent: agent, project: .none, directory: folder,
                              startedAt: Date(timeIntervalSince1970: Double($0 + 1)), taskType: taskType)
             }
             let database = try SessionDatabase(url: url)
@@ -358,6 +358,35 @@ final class HookConnectionTests: XCTestCase {
             try await eventually("the socket") { UnixSocket.answers(store.socketPath) }
             return try HookClient(socket: store.socketPath, path: "/hook/\(session.id.uuidString)/\(event)", payload: payload)
         }
+    }
+
+    @MainActor
+    func testCodexStopOnlyContinuesItsOwnTaskAndNotifySettlesItOnce() async throws {
+        let bench = try Bench(agent: .codex)
+        defer { bench.close() }
+        let session = bench.session
+        session.conversationID = "thread"
+        func stop(_ thread: String, active: Bool) async throws -> [String: String] {
+            let response = try await bench.post("CodexStop", ["session_id": thread, "stop_hook_active": active])
+            try await eventually("the stop decision") { response.response != nil }
+            return try JSONDecoder().decode([String: String].self, from: Data(try XCTUnwrap(response.body).utf8))
+        }
+        let unrelated = try await stop("other", active: false)
+        XCTAssertTrue(unrelated.isEmpty)
+        for active in [false, true] {
+            let decision = try await stop("thread", active: active)
+            XCTAssertEqual(decision["decision"], "block")
+            XCTAssertEqual(decision["reason"], ChunkingPrompt.continuation)
+            XCTAssertEqual(session.status, .working)
+        }
+        let exhausted = try await stop("thread", active: true)
+        XCTAssertTrue(exhausted.isEmpty)
+        for _ in 0..<2 {
+            let notify = try await bench.post("codex-notify", ["thread-id": "thread"])
+            try await eventually("turn ended") { notify.response != nil }
+            XCTAssertEqual(session.status, .needsYou(session.mission.stoppedReason))
+        }
+        XCTAssertEqual(bench.alerts, [.needsYou])
     }
 
     @MainActor
@@ -461,7 +490,7 @@ final class HookConnectionTests: XCTestCase {
         try await eventually("the prompt") { second.response != nil }
         let stopped = try await bench.post("Stop", ["stop_hook_active": true, "background_tasks": [[String: Any]]()])
         try await eventually("the turn's end") { stopped.response != nil }
-        XCTAssertEqual(session.status, .yourTurn)
+        XCTAssertEqual(session.status, .needsYou(session.mission.stoppedReason))
         XCTAssertTrue(session.canReplyInline)
     }
 
@@ -554,8 +583,8 @@ final class HookConnectionTests: XCTestCase {
         try await card()
         store.decide(.allow, on: session.pendingPermissions[0].id, in: session)
         _ = try await bench.post("Notification", ["notification_type": "idle_prompt", "message": "Claude is waiting for your input"])
-        try await eventually("the idle notice") { session.status == .yourTurn }
-        XCTAssertEqual(bench.alerts, [.yourTurn])
+        try await eventually("the idle notice") { session.status == .needsYou(session.mission.stoppedReason) }
+        XCTAssertEqual(bench.alerts, [.needsYou])
 
         // A subagent's request alerts at once even there: its menu is not in the terminal, and nothing else announces it.
         session.status = .working

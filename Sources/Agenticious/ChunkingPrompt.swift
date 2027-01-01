@@ -32,7 +32,7 @@ enum ChunkingPrompt {
     Use `blocked` plus a note when you can't continue it.
     3. \(questionInstruction)
     4. If the plan changes, call `set_plan` again. Keep the titles of chunks you already finished.
-    5. When the whole task is finished, call `finish` with a two-sentence summary of what changed.
+    5. Mark each completed step done. When the whole task is finished, call `finish` with a two-sentence summary of what changed.
     If the human asks you to stop, cancel, or leave the work to another session, call `end` with the reason instead. \
     This clears the old question and shows Ended without marking unfinished steps complete. Do not call `need_human` again \
     after the decision is resolved. Call `set_plan` when deliberately starting work again.
@@ -48,6 +48,14 @@ enum ChunkingPrompt {
     Agenticious runs those commands when the task is ended or archived.
 
     These calls are cheap and don't replace your normal work or your normal replies.
+    """
+
+    static let continuation = """
+    Agenticious still has unfinished work. Check the original request and latest instructions. \
+    Respect every stop, denial and scope limit. Do not repeat completed actions. \
+    If cancelled or handed off, call end. If you need a human, ask once with need_human and wait. \
+    Otherwise continue the remaining authorized work. Reconcile the plan with set_plan and update_chunk, \
+    then call finish only when the mission is complete. Do not repeat your previous reply.
     """
 
     static let resume = "Continue the unfinished task from where you left off. Review the conversation and current progress, then proceed with the remaining work."

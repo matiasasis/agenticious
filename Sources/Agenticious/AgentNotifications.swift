@@ -11,10 +11,12 @@ enum AgentAlert: String, CaseIterable {
         case .permissionRequired:
             // One alert per wait: a plan review or question followed by Claude's own notice is still the same wait.
             return old.needsAttention ? nil : .permissionRequired
-        case .needsYou, .yourTurn:
-            if old.needsAttention { return nil }
-            if case .yourTurn = old { return nil }
-            return new == .yourTurn ? .yourTurn : .needsYou
+        case .needsYou:
+            return old.needsAttention ? nil : .needsYou
+        case .yourTurn:
+            return old.needsAttention || old == .yourTurn ? nil : .yourTurn
+        case .turnFailed:
+            return old == new ? nil : .failed
         case .done:
             if case .done = old { return nil }
             return .completed

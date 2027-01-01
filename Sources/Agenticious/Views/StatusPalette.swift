@@ -16,7 +16,6 @@ extension StatusKind {
         case .needsYou: "hand.raised.fill"
         case .permissionRequired: "lock.shield.fill"
         case .waiting: "hourglass"
-        case .yourTurn: "arrowshape.turn.up.left.fill"
         case .done: "checkmark"
         case .ended: "stop.fill"
         case .starting: "play.fill"
@@ -34,7 +33,6 @@ extension StatusKind {
         case .ready: StatusSwatch.lime.rawValue
         case .needsYou, .permissionRequired: StatusSwatch.orange.rawValue
         case .waiting: StatusSwatch.teal.rawValue
-        case .yourTurn: StatusSwatch.blue.rawValue
         case .done: StatusSwatch.green.rawValue
         case .ended, .starting, .exited: StatusSwatch.gray.rawValue
         case .paused, .interrupted: StatusSwatch.brown.rawValue

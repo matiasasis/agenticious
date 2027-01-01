@@ -15,7 +15,9 @@ final class EventInterpreterTests: XCTestCase {
     func testClaudeAuthenticationFailureAndRecoveryAreSpecificToTheMainAgent() {
         let session = session()
         let success = ["notification_type": "auth_success"]
-        EventInterpreter.apply("StopFailure", ["error": "rate_limit"], to: session)
+        EventInterpreter.apply("StopFailure", ["error": "rate_limit", "error_details": "Try later"], to: session)
+        XCTAssertEqual(session.status, .turnFailed("Try later"))
+        EventInterpreter.apply("UserPromptSubmit", [:], to: session)
         EventInterpreter.apply("StopFailure", ["error": "authentication_failed", "agent_id": "child"], to: session)
         XCTAssertEqual(session.status, .working)
         EventInterpreter.apply("StopFailure", ["error": "authentication_failed"], to: session)
@@ -141,7 +143,7 @@ final class EventInterpreterTests: XCTestCase {
         EventInterpreter.apply("PreToolUse", ["tool_name": "Bash"], to: session)
         XCTAssertEqual(session.status, .working)
         EventInterpreter.apply("Stop", ["background_tasks": [], "session_crons": [], "stop_hook_active": true], to: session)
-        XCTAssertEqual(session.status, .yourTurn)
+        XCTAssertEqual(session.status, .needsYou(session.mission.stoppedReason))
     }
 
     @MainActor
@@ -211,16 +213,18 @@ final class EventInterpreterTests: XCTestCase {
     }
 
     @MainActor
-    func testOrdinaryStopsAndCodexNotificationsKeepExistingBehavior() async {
+    func testAnUnfinishedTaskNeedsDirectionAfterRetriesOrWithoutAHook() async {
         let session = session()
         XCTAssertNotNil(EventInterpreter.stopHookReply([:], for: session))
+        XCTAssertNotNil(EventInterpreter.stopHookReply(["stop_hook_active": true], for: session))
         XCTAssertNil(EventInterpreter.stopHookReply(["stop_hook_active": true], for: session))
         EventInterpreter.apply("Stop", [:], to: session)
-        XCTAssertEqual(session.status, .yourTurn)
+        XCTAssertEqual(session.status, .needsYou(session.mission.stoppedReason))
         EventInterpreter.apply("UserPromptSubmit", [:], to: session)
         XCTAssertEqual(session.status, .working)
         EventInterpreter.apply("codex-notify", [:], to: session)
-        XCTAssertEqual(session.status, .yourTurn)
+        XCTAssertEqual(session.status, .needsYou(session.mission.stoppedReason))
+        EventInterpreter.apply("UserPromptSubmit", [:], to: session)
         session.chunks[1].status = .done
         EventInterpreter.apply("Stop", ["background_tasks": [], "session_crons": []], to: session)
         XCTAssertEqual(session.status, .done(nil))

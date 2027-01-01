@@ -62,16 +62,18 @@ struct ContextUsage: Equatable {
 }
 
 enum CodexTurn: Equatable {
-    case unknown, started, ended, signInRequired(Date?)
+    case unknown, started, ended, interrupted, failed(String), signInRequired(Date?)
 
-    func signInTransition(from status: SessionStatus, since start: Date, changed: Bool) -> SessionStatus? {
+    func statusTransition(from status: SessionStatus, since start: Date, changed: Bool) -> SessionStatus? {
         switch self {
         case .signInRequired(let time):
             guard time.map({ $0 >= start }) ?? changed,
                   [.starting, .working, .yourTurn, .waiting].contains(status) else { return nil }
             return .signInRequired(.codex)
         case .started where status == .signInRequired(.codex): return .working
-        case .ended where status == .signInRequired(.codex): return .yourTurn
+        case .interrupted where changed && status.acceptsTurnEnd: return .interrupted
+        case .failed(let message) where changed && status.acceptsTurnEnd: return .turnFailed(message)
+        case .ended where changed && status == .signInRequired(.codex): return .yourTurn
         default: return nil
         }
     }
@@ -221,12 +223,17 @@ enum ActivityTranscript {
                   let event = object["payload"] as? [String: Any] else { continue }
             switch event["type"] as? String {
             case "task_complete":
-                guard codexRequiresSignIn(event) else { return .ended }
+                guard codexRequiresSignIn(event) else {
+                    if let error = event["error"] as? [String: Any] {
+                        return .failed(error["message"] as? String ?? "Codex couldn’t finish this turn.")
+                    }
+                    return .ended
+                }
                 let timestamp = object["timestamp"] as? String
                 return .signInRequired(timestamp.flatMap {
                     (try? Date($0, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))) ?? (try? Date($0, strategy: .iso8601))
                 })
-            case "turn_aborted": return .ended
+            case "turn_aborted": return .interrupted
             case "task_started": return .started
             default: continue
             }
@@ -275,7 +282,7 @@ enum ActivityTranscript {
             guard let openingPrompt else { return nil }
             let body = text(content).trimmingCharacters(in: .whitespacesAndNewlines)
             if entries.isEmpty, body == openingPrompt { return nil }
-            guard !body.isEmpty, body != ChunkingPrompt.resume,
+            guard !body.isEmpty, body != ChunkingPrompt.resume, body != ChunkingPrompt.continuation,
                   !providerPrefixes.contains(where: body.hasPrefix) else { return nil }
             let images = (content as? [[String: Any]] ?? []).filter { $0["type"] as? String == "image" }.count
             let sent = SentAttachments.split(body, imageCount: images, imageNumbers: imageNumbers as? [Int] ?? [])
