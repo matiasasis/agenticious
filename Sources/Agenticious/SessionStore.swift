@@ -54,6 +54,9 @@ struct Composer: Identifiable {
 final class SessionStore: ObservableObject {
     static let defaultPort: UInt16 = 47821
     private static let favoritesKey = "favoriteProjects"
+    private static let orderKey = "workspaceOrder"
+    private let workspaceDefaults: UserDefaults
+    private var workspaceOrder: [Project]
 
     @Published private(set) var sessions: [AgentSession] = []
     @Published private(set) var favorites: [Project]
@@ -118,7 +121,8 @@ final class SessionStore: ObservableObject {
 
     /// Only the app registers shortcuts and watches keys: a store built in a test reads the same presets file.
     /// A test may also name its own port, 0 for any free one. A test's database folder also holds its socket.
-    init(databaseURL: URL? = nil, registersHotkeys: Bool = false, port: UInt16? = nil, presets: TaskPresetStore? = nil) {
+    init(databaseURL: URL? = nil, registersHotkeys: Bool = false, port: UInt16? = nil,
+         presets: TaskPresetStore? = nil, workspaceDefaults: UserDefaults = .standard) {
         self.presets = presets ?? TaskPresetStore()
         self.port = port ?? ProcessInfo.processInfo.environment["AGENTICIOUS_PORT"].flatMap(UInt16.init) ?? Self.defaultPort
         let support = databaseURL?.deletingLastPathComponent()
@@ -127,7 +131,9 @@ final class SessionStore: ObservableObject {
         socketPath = databaseURL == nil ? ProcessInfo.processInfo.environment["AGENTICIOUS_SOCKET"] ?? EventEndpoint.socketPath(in: support)
             : EventEndpoint.socketPath(in: support)
         recordsFolderTrust = databaseURL == nil
-        favorites = (UserDefaults.standard.stringArray(forKey: Self.favoritesKey) ?? []).map(Project.init(path:))
+        self.workspaceDefaults = workspaceDefaults
+        favorites = (workspaceDefaults.stringArray(forKey: Self.favoritesKey) ?? []).map(Project.init(path:))
+        workspaceOrder = (workspaceDefaults.stringArray(forKey: Self.orderKey) ?? []).map(Project.init(path:))
         promptHistory = PromptHistory { [presets = self.presets] in presets.loadError == nil ? Set(presets.presets.map(\.id)) : nil }
         openDatabase(url: databaseURL)
         startServer()
@@ -353,13 +359,20 @@ final class SessionStore: ObservableObject {
         return session(id)
     }
 
-    /// Favorites first (in the user's order, even when empty), then other folders that have agents, then "No project".
     var projectGroups: [ProjectGroup] {
-        let others = Set(sessions.map(\.project)).subtracting(favorites + [.none]).sorted { $0.name < $1.name }
-
-        return favorites.map { group($0, isFavorite: true) }
-            + others.map { group($0, isFavorite: false) }
+        let saved = Set(favorites)
+        return orderedWorkspaces(including: sessions).map { group($0, isFavorite: saved.contains($0)) }
             + [group(.none, isFavorite: false)]
+    }
+
+    var visibleWorkspaces: [Project] {
+        orderedWorkspaces(including: visibleSessions)
+    }
+
+    private func orderedWorkspaces(including agents: [AgentSession]) -> [Project] {
+        var remaining = Set(agents.map(\.project)).union(favorites).subtracting([.none])
+        let ordered = (workspaceOrder + favorites).filter { remaining.remove($0) != nil }
+        return ordered + remaining.sorted { ($0.name, $0.id) < ($1.name, $1.id) }
     }
 
     private func group(_ project: Project, isFavorite: Bool) -> ProjectGroup {
@@ -369,22 +382,34 @@ final class SessionStore: ObservableObject {
         return ProjectGroup(project: project, sessions: members, isFavorite: isFavorite)
     }
 
-    // MARK: - Favorites
-
     func addFavorite(_ url: URL) -> Project {
         let project = Project(path: url.standardizedFileURL.path)
-        if !favorites.contains(project) { favorites.append(project) }
-        saveFavorites()
+        if !favorites.contains(project) {
+            saveWorkspaces(visibleWorkspaces.filter { $0 != project } + [project], saved: Set(favorites).union([project]))
+        }
         return project
     }
 
     func removeFavorite(_ project: Project) {
-        favorites.removeAll { $0 == project }
-        saveFavorites()
+        saveWorkspaces(visibleWorkspaces.filter { $0 != project }, saved: Set(favorites).subtracting([project]))
     }
 
-    private func saveFavorites() {
-        UserDefaults.standard.set(favorites.compactMap(\.path), forKey: Self.favoritesKey)
+    @discardableResult
+    func moveWorkspace(_ project: Project, to target: Project) -> Bool {
+        var order = visibleWorkspaces
+        guard let from = order.firstIndex(of: project), let to = order.firstIndex(of: target), from != to else { return false }
+        order.remove(at: from)
+        order.insert(project, at: to)
+        saveWorkspaces(order, saved: Set(favorites))
+        return true
+    }
+
+    private func saveWorkspaces(_ order: [Project], saved: Set<Project>) {
+        // A removed folder can still have agents in the queue. Moving it must not save it again.
+        workspaceOrder = order.count == saved.count ? [] : order
+        favorites = order.filter(saved.contains)
+        workspaceDefaults.set(favorites.compactMap(\.path), forKey: Self.favoritesKey)
+        workspaceDefaults.set(workspaceOrder.compactMap(\.path), forKey: Self.orderKey)
     }
 
     // MARK: - Sessions

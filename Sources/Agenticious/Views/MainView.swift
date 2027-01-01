@@ -120,6 +120,10 @@ struct MainView: View {
 private struct Sidebar: View {
     @EnvironmentObject private var store: SessionStore
     @State private var collapsed: Set<Project.ID> = []
+    @Namespace private var workspaceList
+    @State private var frames: [Project: CGRect] = [:]
+    @GestureState private var drag: WorkspaceDrag?
+    private let spacing: CGFloat = 18
 
     // Stacked rather than set as the list's safe-area insets: on macOS 27 a click in a ScrollView with insets
     // lands as far below the button as the insets are tall, so Summon agent opened from the card underneath it.
@@ -133,7 +137,9 @@ private struct Sidebar: View {
     }
 
     private var workspaces: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        let groups = store.visibleProjectGroups
+        let projects = groups.map(\.project).filter { $0 != .none }
+        return VStack(alignment: .leading, spacing: spacing) {
             if store.visibleSessions.isEmpty {
                 Text("Queue clear. Summon an agent to get started.")
                     .scaledFont(.caption).foregroundStyle(.secondary).padding(.horizontal, 4)
@@ -145,14 +151,15 @@ private struct Sidebar: View {
                     .labelStyle(.iconOnly).buttonStyle(.plain)
                     .tooltip("Add a workspace: open a folder or create a new one")
             }.foregroundStyle(.secondary).padding(.horizontal, 4)
-            ForEach(store.visibleProjectGroups) { group in
+            ForEach(groups) { group in
                 let isCollapsed = collapsed.contains(group.id)
                 // No project isn't a folder like the rest, so a line sets it apart.
-                if group.project == .none, store.visibleProjectGroups.count > 1 {
+                if group.project == .none, !projects.isEmpty {
                     Rectangle().fill(AgenticiousStyle.violet.opacity(0.18)).frame(height: 1).padding(.horizontal, 4)
                 }
                 VStack(spacing: 8) {
-                    ProjectHeader(group: group, isCollapsed: isCollapsed) {
+                    ProjectHeader(group: group, projects: projects, isCollapsed: isCollapsed,
+                                  reorder: reorder(group.project, in: projects)) {
                         if isCollapsed { collapsed.remove(group.id) } else { collapsed.insert(group.id) }
                     }
                     if !isCollapsed {
@@ -162,8 +169,33 @@ private struct Sidebar: View {
                         }
                     }
                 }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(workspaceList)) } action: { frames[group.project] = $0 }
+                .onDisappear { frames[group.project] = nil }
+                .opacity(drag?.source == group.project ? 0.5 : 1)
+                .overlay(alignment: drag?.down == true ? .bottom : .top) {
+                    if let drag, drag.target == group.project {
+                        Capsule().fill(AgenticiousStyle.lime).frame(height: 2)
+                            .offset(y: drag.down ? spacing / 2 : -spacing / 2).allowsHitTesting(false)
+                    }
+                }
             }
-        }.padding(12)
+        }
+        .coordinateSpace(name: workspaceList)
+        .padding(12)
+    }
+
+    private func reorder(_ project: Project, in projects: [Project]) -> some Gesture {
+        func destination(at point: CGPoint) -> Project? {
+            projects.first { $0 != project && frames[$0]?.insetBy(dx: 0, dy: -spacing / 2).contains(point) == true }
+        }
+
+        return DragGesture(minimumDistance: 5, coordinateSpace: .named(workspaceList))
+            .updating($drag) { value, state, _ in
+                state = WorkspaceDrag(source: project, target: destination(at: value.location), down: value.translation.height > 0)
+            }
+            .onEnded { value in
+                if let target = destination(at: value.location) { store.moveWorkspace(project, to: target) }
+            }
     }
 
     private var header: some View {
@@ -219,47 +251,31 @@ private struct Sidebar: View {
     }
 }
 
-private struct ProjectHeader: View {
+private struct WorkspaceDrag {
+    let source: Project
+    let target: Project?
+    let down: Bool
+}
+
+private struct ProjectHeader<Reorder: Gesture>: View {
     @EnvironmentObject private var store: SessionStore
     let group: ProjectGroup
+    let projects: [Project]
     let isCollapsed: Bool
+    let reorder: Reorder
     let toggle: () -> Void
     @State private var editsCleanup = false
 
     var body: some View {
         HStack(spacing: 6) {
-            Button { if !group.sessions.isEmpty { toggle() } } label: {
-                HStack(spacing: 6) {
-                    // Always laid out, even with nothing to fold, so every project name lines up.
-                    Image(systemName: "chevron.right")
-                        .scaledFont(.caption.weight(.bold))
-                        .foregroundStyle(.secondary)
-                        .rotationEffect(.degrees(isCollapsed ? 0 : 90))
-                        .frame(width: 12)
-                        .opacity(group.sessions.isEmpty ? 0 : 1)
-                    HStack(spacing: 8) {
-                        ProjectSymbol(project: group.project, size: 20)
-                            .scaledFont(.system(size: 15, weight: .semibold))
-                        VStack(alignment: .leading, spacing: 1) {
-                            if group.project.path == nil {
-                                Text("IDEAS & QUESTIONS")
-                                    .scaledFont(.system(size: 9, weight: .bold, design: .monospaced))
-                                    .tracking(0.6)
-                                    .foregroundStyle(.secondary)
-                            }
-                            ProjectOwner(project: group.project)
-                            Text(group.project.name)
-                                .scaledFont(.system(size: 15, weight: .semibold))
-                                .lineLimit(1)
-                        }
-                    }
-                }
-                .contentShape(Rectangle())
+            if group.project == .none || projects.count < 2 {
+                title
+                Spacer()
+            } else {
+                title
+                    .highPriorityGesture(reorder)
+                    .accessibilityActions { moveActions }
             }
-            .buttonStyle(.plain)
-            .help(group.project.path ?? "Ideas and questions that don't need a codebase")
-
-            Spacer()
 
             // Short, so long project names keep their room; the tooltip and VoiceOver say the rest.
             Button { store.composer = Composer(project: group.project, isProjectFixed: true) } label: {
@@ -275,16 +291,72 @@ private struct ProjectHeader: View {
         }
         .padding(.horizontal, 2)
         .contextMenu {
+            if group.project != .none, projects.count > 1 {
+                moveActions
+                Divider()
+            }
             if group.isFavorite {
-                Button("Remove from favorites") { store.removeFavorite(group.project) }
+                Button("Remove workspace") { store.removeFavorite(group.project) }
             } else if let path = group.project.path {
-                Button("Add to favorites") { _ = store.addFavorite(URL(fileURLWithPath: path)) }
+                Button("Add workspace") { _ = store.addFavorite(URL(fileURLWithPath: path)) }
             }
             if group.project.path != nil {
                 Button("Cleanup commands…") { editsCleanup = true }
             }
         }
         .sheet(isPresented: $editsCleanup) { WorkspaceCleanupSheet(project: group.project) }
+    }
+
+    @ViewBuilder
+    private var moveActions: some View {
+        if let index = projects.firstIndex(of: group.project) {
+            if index > 0 {
+                Button("Move up") { store.moveWorkspace(group.project, to: projects[index - 1]) }
+            }
+            if index + 1 < projects.count {
+                Button("Move down") { store.moveWorkspace(group.project, to: projects[index + 1]) }
+            }
+        }
+    }
+
+    private var title: some View {
+        Button { if !group.sessions.isEmpty { toggle() } } label: {
+            HStack(spacing: 6) {
+                // Always laid out, even with nothing to fold, so every project name lines up.
+                Image(systemName: "chevron.right")
+                    .scaledFont(.caption.weight(.bold))
+                    .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(isCollapsed ? 0 : 90))
+                    .frame(width: 12)
+                    .opacity(group.sessions.isEmpty ? 0 : 1)
+                HStack(spacing: 8) {
+                    ProjectSymbol(project: group.project, size: 20)
+                        .scaledFont(.system(size: 15, weight: .semibold))
+                    VStack(alignment: .leading, spacing: 1) {
+                        if group.project.path == nil {
+                            Text("IDEAS & QUESTIONS")
+                                .scaledFont(.system(size: 9, weight: .bold, design: .monospaced))
+                                .tracking(0.6)
+                                .foregroundStyle(.secondary)
+                        }
+                        ProjectOwner(project: group.project)
+                        Text(group.project.name)
+                            .scaledFont(.system(size: 15, weight: .semibold))
+                            .lineLimit(1)
+                    }
+                }
+                if group.project != .none, projects.count > 1 {
+                    Spacer(minLength: 0)
+                    Image(systemName: "line.3.horizontal")
+                        .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+                        .padding(.horizontal, 4)
+                        .accessibilityHidden(true).help("Drag to reorder")
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(group.project.path ?? "Ideas and questions that don't need a codebase")
     }
 }
 

@@ -463,9 +463,8 @@ struct NewTaskSheet: View {
             !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// Favorites, "No project", and the preset project in case it isn't a favorite.
     private var projectChoices: [Project] {
-        var choices = store.favorites + [.none]
+        var choices = store.visibleWorkspaces + [.none]
         if !choices.contains(project) { choices.insert(project, at: 0) }
         return choices
     }
