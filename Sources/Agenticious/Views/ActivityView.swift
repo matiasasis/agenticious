@@ -21,11 +21,19 @@ struct ActivityView: View {
         }
     }
 
-    private var visibleEntries: [ActivityEntry] {
-        showTools ? entries : entries.filter { $0.kind != .tool }
+    static func conversation(_ entries: [ActivityEntry], showTools: Bool, question: String?) -> [ActivityEntry] {
+        var visible = showTools ? entries : entries.filter { $0.kind != .tool }
+        // The dashboard can hear the question before the provider writes it to the log.
+        guard let question else { return visible }
+        let turn = visible.reversed().prefix { $0.kind != .userMessage }
+        if !turn.contains(where: { $0.kind == .question && $0.body == question }) {
+            visible.append(.question(id: "pending", text: question))
+        }
+        return visible
     }
 
     var body: some View {
+        let visibleEntries = Self.conversation(entries, showTools: showTools, question: session.inlineQuestion)
         VStack(spacing: 0) {
             HStack {
                 Label(session.isOngoing ? "Conversation" : "Live activity", systemImage: session.isOngoing ? "bubble.left.and.bubble.right" : "waveform.path")
@@ -108,7 +116,7 @@ struct ActivityView: View {
                     }
                 }
                 .onChange(of: session.id) { _, _ in follower.reset() }
-                .onChange(of: entries) { _, _ in if followLatest, follower.isAtLatest { proxy.scrollTo("latest", anchor: .bottom) } }
+                .onChange(of: visibleEntries) { _, _ in if followLatest, follower.isAtLatest { proxy.scrollTo("latest", anchor: .bottom) } }
                 .onChange(of: session.isWorking) { _, _ in if followLatest, follower.isAtLatest { proxy.scrollTo("latest", anchor: .bottom) } }
                 .onChange(of: followLatest) { _, follows in
                     guard follows else { return }
@@ -163,6 +171,7 @@ struct ActivityView: View {
 }
 
 struct ActivityCard: View {
+    @Environment(\.statusPalette) private var palette
     let entry: ActivityEntry
     let agent: AgentKind
     var isRunning = false
@@ -178,26 +187,27 @@ struct ActivityCard: View {
             CompactionDivider(entry: entry, agent: agent)
         case .tool:
             ToolCallView(entry: entry, isRunning: isRunning)
+        case .question:
+            AttentionLabel(reason: entry.body, symbol: StatusKind.needsYou.symbol, kind: .needsYou)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 14).padding(.vertical, 12)
+                .background(palette.color(.needsYou).opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.color(.needsYou).opacity(0.35)))
         case .userMessage:
-            VStack(alignment: .leading, spacing: 8) {
-                if let question = entry.inReplyTo {
-                    AttentionLabel(reason: question, symbol: "hand.raised.fill", kind: .needsYou)
-                        .textSelection(.enabled)
-                }
-                // Your side of the conversation is the right one, in a bubble as wide as what you typed.
-                TrailingBubbleLayout(maxWidth: 620 * textScale, leadingInset: 80) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        if !entry.body.isEmpty || entry.attachments.isEmpty {
-                            ClampedText(text: entry.body, limit: ToolCallLimits.message, size: style == .code ? 12.5 : 13,
-                                        isMonospaced: style == .code, fillsWidth: false, name: "message")
-                        }
-                        if !entry.attachments.isEmpty { SentAttachmentsView(attachments: entry.attachments) }
+            // Your side of the conversation is the right one, in a bubble as wide as what you typed.
+            TrailingBubbleLayout(maxWidth: 620 * textScale, leadingInset: 80) {
+                VStack(alignment: .leading, spacing: 10) {
+                    if !entry.body.isEmpty || entry.attachments.isEmpty {
+                        ClampedText(text: entry.body, limit: ToolCallLimits.message, size: style == .code ? 12.5 : 13,
+                                    isMonospaced: style == .code, fillsWidth: false, name: "message")
                     }
-                    .padding(.horizontal, 14).padding(.vertical, 10)
-                    .background(AgenticiousStyle.violet.opacity(0.2), in: RoundedRectangle(cornerRadius: 14))
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(AgenticiousStyle.violet.opacity(0.55)))
-                    .accessibilityElement(children: .contain).accessibilityLabel(entry.displayTitle)
+                    if !entry.attachments.isEmpty { SentAttachmentsView(attachments: entry.attachments) }
                 }
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .background(AgenticiousStyle.violet.opacity(0.2), in: RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(AgenticiousStyle.violet.opacity(0.55)))
+                .accessibilityElement(children: .contain).accessibilityLabel(entry.displayTitle)
             }
             .padding(.vertical, 4)
         case .message:

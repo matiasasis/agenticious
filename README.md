@@ -68,6 +68,7 @@ See [all releases](https://github.com/matiasasis/agenticious/releases) for downl
 - **[Codex status updates](#activity-and-terminal)** show what happened in the browser alongside the reply.
 - **"Needs you" and "Permission required" float to the top** with the reason. You also get a dock badge, a sound and a menu-bar counter.
   An ongoing session that has replied shows **Ready**: follow up whenever you like.
+- **Unreleased** — [Needs you questions](#activity-and-terminal) appear in the conversation and stay there after you answer.
 - **Messages you can copy**: the app's messages and confirmations open in its own window and follow your text size.
 - **Approve in place**: when Claude asks to run a command or change a file, the request is pinned at the top of
   Activity. Review the details there or answer in the terminal. Codex approvals stay in the terminal.
@@ -741,8 +742,12 @@ When a long conversation fills the agent’s memory, Claude or Codex summarizes 
 part and carries on from that summary. Activity marks the spot with a **Context compacted** divider.
 Click it to read Claude’s summary. Codex doesn’t save a readable copy, so its divider has nothing to open.
 
-Questions appear in large text above the reply box. In ongoing sessions, **Conversation**
-shows the question from the agent’s log above your answer even when tool calls are hidden.
+In 1.19.0, **Needs you** questions appear above the reply box. When Agenticious recognizes
+the question in the agent’s log, it also shows it above your answer.
+
+**Unreleased** — When an agent asks for input, look for the raised hand in **Activity** or
+**Conversation**. Reply in the usual box. The question stays where the agent asked it, even
+with **Show tool calls** off. The sidebar and header still show what the agent needs while it waits.
 
 Use the [reply box](#replies-and-attachments) for messages and files. Choose **Terminal** or
 **Respond in terminal** for startup prompts, Codex approvals and raw output. Switching tabs keeps

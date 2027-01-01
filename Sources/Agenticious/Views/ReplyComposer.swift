@@ -24,7 +24,7 @@ struct ReplyComposer: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if !session.queue.isEmpty { MessageQueueView(session: session) }
-            if let attention = session.presentedStatus.attention {
+            if session.inlineQuestion == nil, let attention = session.presentedStatus.attention {
                 AttentionLabel(reason: attention.reason, symbol: attention.symbol, kind: session.statusKind)
                     .lineLimit(4).padding(.horizontal, 14).padding(.top, 10)
             }

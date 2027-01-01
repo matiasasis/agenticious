@@ -190,6 +190,7 @@ final class AgentSession: ObservableObject, Identifiable {
     @Published var backgroundTask: String?
     @Published var status: SessionStatus = .starting {
         didSet {
+            if status != oldValue { inlineQuestion = nil }
             if let startupPrompt, status != .needsYou(startupPrompt.reason) { self.startupPrompt = nil }
             if case .ended = status { releasePermissions() }
             if isComposingFollowUp && status != oldValue { isComposingFollowUp = false }
@@ -472,6 +473,14 @@ final class AgentSession: ObservableObject, Identifiable {
     /// Permission menus, startup prompts and held questions take keystrokes as choices, so they're answered elsewhere.
     var canReplyInline: Bool {
         hasReplyTarget && statusOpensReplyBox
+    }
+
+    private(set) var inlineQuestion: String?
+
+    func askHuman(_ reason: String) {
+        isAwaitingPermission = false
+        status = .needsYou(reason)
+        inlineQuestion = reason.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// The agent's turn is over and it asked nothing: a queued message would otherwise pass for the answer.

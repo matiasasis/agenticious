@@ -24,7 +24,7 @@ enum ChunkingPrompt {
     2. Call `update_chunk` with status `in_progress` when you start a chunk and `done` when you finish it. \
     Use `blocked` plus a note when you can't continue it.
     3. When you need a decision, an approval, credentials, or information from the human, call `need_human` \
-    with a one-line question first. Then ask it in the terminal and wait.
+    with a one-line question and wait. Agenticious shows the question in chat, so ask it only once.
     4. If the plan changes, call `set_plan` again. Keep the titles of chunks you already finished.
     5. When the whole task is finished, call `finish` with a two-sentence summary of what changed.
     If the human asks you to stop, cancel, or leave the work to another session, call `end` with the reason instead. \
